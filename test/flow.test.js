@@ -3196,3 +3196,68 @@ test('admins and officials tick each athlete\'s inspection at the weigh-in', asy
   await post(admin, `${weighIn}/${alpha.id}/inspection`, { inspected: '1' }, `/admin/competitions/${compId}/registrations`);
   assert.equal(regOf(db, 'Alpha').inspected_at, null, 'only once registration has closed');
 });
+
+test('coaches upload many athletes\' documents and photos at once, each saved to its own athlete', async () => {
+  const { readSheet } = require('read-excel-file/node');
+  const { db, app } = await setup();
+  // "Ana Locked" has an approved entry with her document; "Ana Other" is another club's.
+  const { club } = await closedCompetitionWithFighters(db, app, [['T', 'Locked'], ['D', 'Other']]);
+  const alpha = await addFighter(club, { first_name: 'Bea', last_name: 'Alpha' }, { withDocument: false });
+  const bravo = await addFighter(club, { first_name: 'Cy', last_name: 'Bravo' }, { withDocument: false });
+  const locked = db.prepare("SELECT id FROM fighters WHERE last_name = 'Locked'").get().id;
+  const other = db.prepare("SELECT id FROM fighters WHERE last_name = 'Other'").get().id;
+  const page = '/club/fighters/upload';
+
+  // One row per athlete, missing documents first, the locked one without a document box.
+  const form = (await club.get(page)).text;
+  assert.match(form, new RegExp(`data-id="${alpha}" data-first="Bea" data-last="Alpha"`));
+  assert.ok(form.indexOf(`data-id="${alpha}"`) < form.indexOf(`data-id="${locked}"`), 'missing documents first');
+  assert.match(form, /badge closed">Locked</);
+  assert.doesNotMatch(form, new RegExp(`name="document_${locked}"`));
+  assert.doesNotMatch(form, new RegExp(`data-id="${other}"`), 'only the club\'s own athletes');
+
+  const _csrf = await csrfFrom(club, page);
+  const before = db.prepare('SELECT COUNT(*) AS n FROM activity_log').get().n;
+  const saved = await club.post(page).field('_csrf', _csrf)
+    .attach(`document_${alpha}`, TINY_PNG, 'Alpha Bea - card.png')
+    .attach(`photo_${alpha}`, TINY_PNG, 'alpha bea photo.png')
+    .attach(`document_${bravo}`, Buffer.from('%PDF-1.7 a scanned certificate'), 'bravo.pdf')
+    .attach(`photo_${bravo}`, Buffer.from('not a picture'), 'bravo.png')
+    .attach(`document_${locked}`, TINY_PNG, 'locked.png')
+    .attach(`document_${other}`, TINY_PNG, 'other.png');
+  assert.equal(saved.headers.location, page);
+  const hasDocument = (id) => Boolean(db.prepare('SELECT 1 FROM fighter_documents WHERE fighter_id = ?').get(id));
+  const hasPhoto = (id) => Boolean(db.prepare('SELECT 1 FROM fighter_photos WHERE fighter_id = ?').get(id));
+  assert.ok(hasDocument(alpha) && hasPhoto(alpha));
+  assert.ok(hasDocument(bravo) && !hasPhoto(bravo), 'a file that isn\'t a JPG or PNG is no photo');
+  // Another club's athlete is ignored: nothing logged for them.
+  const logged = db.prepare('SELECT summary FROM activity_log ORDER BY id').all().slice(before).map((r) => r.summary).join('\n');
+  assert.doesNotMatch(logged, /Other/);
+  assert.match(logged, /Uploaded a photo of Bea Alpha/);
+  const after = (await club.get(page)).text;
+  assert.match(after, /Saved 2 documents and 1 photo\./);
+  assert.match(after, /Not saved: Cy Bravo: the photo must be a JPG or PNG; Ana Locked: the document is locked by an approved entry\./);
+
+  // More than 20 files at once is refused, and nothing is saved.
+  const manyToken = await csrfFrom(club, page);
+  let many = club.post(page).field('_csrf', manyToken);
+  for (let i = 0; i < 21; i += 1) many = many.attach(`photo_${bravo}`, TINY_PNG, `p${i}.png`);
+  assert.equal((await many).headers.location, page);
+  assert.match((await club.get(page)).text, /Save at most 20 files at a time\./);
+  assert.ok(!hasPhoto(bravo));
+
+  // The naming list gives the file names that match each athlete exactly.
+  const names = await club.get('/club/fighters/file-names.xlsx').buffer(true).parse((res, cb) => {
+    const chunks = [];
+    res.on('data', (c) => chunks.push(c));
+    res.on('end', () => cb(null, Buffer.concat(chunks)));
+  });
+  assert.match(names.headers['content-type'], /spreadsheetml/);
+  const rows = await readSheet(names.body);
+  assert.deepEqual(rows.find((r) => r[0] === 'Alpha').slice(2, 4).map((v) => v.split(' - ')[0]), ['Alpha Bea', 'Alpha Bea']);
+  assert.ok(rows.find((r) => r[0] === 'Alpha')[3].endsWith(' - photo'));
+
+  // Coaches waiting for a club can't reach it.
+  const waiting = await signUpCoach(app, 'waiting@test.test');
+  assert.equal((await waiting.get(page)).status, 302);
+});

@@ -11,7 +11,7 @@ const { WIN_TYPES } = require('./bracket');
 const { createMailer } = require('./mailer');
 const { logActivity } = require('./activity');
 const { createLiveUpdates } = require('./live');
-const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
+const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
 const { MAX_IMPORT_BYTES } = require('./athleteImport');
 const { competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
 const publicRoutes = require('./routes/public');
@@ -180,6 +180,16 @@ function createApp({
     tooBig: 'A photo is over the 5 MB limit.',
     read: multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_COMPETITION_PHOTO_BYTES, files: MAX_COMPETITION_PHOTOS, fields: 5 } }).array('photos', MAX_COMPETITION_PHOTOS),
   });
+  // A club's batch of athlete documents and photos: fields document_<id> and photo_<id>.
+  // Each file may be a 5 MB document; the route checks photos' own 1 MB limit.
+  uploads.push({
+    path: /^\/club\/fighters\/upload$/,
+    tooBig: 'A file is over the 5 MB limit. Documents can be up to 5 MB and photos up to 1 MB.',
+    tooMany: `Save at most ${BATCH_UPLOAD_FILES} files at a time.`,
+    maxRequest: BATCH_UPLOAD_BYTES,
+    back: '/club/fighters/upload',
+    read: multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_DOCUMENT_BYTES, files: BATCH_UPLOAD_FILES, fields: 5 } }).any(),
+  });
   // The new-competition form carries an optional logo, files and photos.
   // The route checks the logo's and photos' own, smaller limits.
   uploads.push({
@@ -194,12 +204,21 @@ function createApp({
     if (req.method !== 'POST' || !req.session.userId || !req.is('multipart/form-data')) return next();
     const upload = uploads.find((u) => u.path.test(req.path));
     if (!upload) return next();
+    // Too big as a whole: read it through without keeping it, then say so. Nothing is
+    // saved, so this needs no CSRF check.
+    if (upload.maxRequest && Number(req.headers['content-length']) > upload.maxRequest) {
+      req.session.flash = [...(req.session.flash || []), { type: 'error', text: `That's too much at once. Save at most ${BATCH_UPLOAD_FILES} files (${BATCH_UPLOAD_BYTES / 1024 / 1024} MB) at a time.` }];
+      req.on('end', () => res.redirect(upload.back));
+      req.resume();
+      return undefined;
+    }
     return upload.read(req, res, (error) => {
       if (error) {
+        const tooMany = upload.tooMany || `Attach at most ${MAX_NEW_COMPETITION_FILES} files and ${MAX_COMPETITION_PHOTOS} photos at once.`;
         const messages = {
           LIMIT_FILE_SIZE: upload.tooBig,
-          LIMIT_FILE_COUNT: `Attach at most ${MAX_NEW_COMPETITION_FILES} files and ${MAX_COMPETITION_PHOTOS} photos at once.`,
-          LIMIT_UNEXPECTED_FILE: `Attach at most ${MAX_NEW_COMPETITION_FILES} files and ${MAX_COMPETITION_PHOTOS} photos at once.`,
+          LIMIT_FILE_COUNT: tooMany,
+          LIMIT_UNEXPECTED_FILE: tooMany,
         };
         req.uploadError = messages[error.code] || 'That upload could not be read. Please try again.';
       }

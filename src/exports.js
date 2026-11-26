@@ -85,4 +85,4 @@ async function sendXlsx(res, filename, sheets) {
   return res.send(buffer);
 }
 
-module.exports = { entriesSheets, weighInSheets, resultsSheets, toXlsx, sendXlsx, weighLabel };
+module.exports = { sheet, entriesSheets, weighInSheets, resultsSheets, toXlsx, sendXlsx, weighLabel };

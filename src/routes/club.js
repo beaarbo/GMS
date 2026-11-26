@@ -27,7 +27,8 @@ const {
   REGISTRATION_SELECT,
 } = require('../services');
 const { POOMSAE_EVENTS, hasKyorugi, hasPoomsae, placeEntry, entryResult } = require('../poomsae');
-const { documentLabel, documentTypeFor, detectFileType, detectIconType, detectPhotoType, sendDocument, sendPhoto } = require('../documents');
+const { documentLabel, documentTypeFor, acceptedDocument, acceptedDocumentText, detectIconType, detectPhotoType, sendDocument, sendPhoto, MAX_ICON_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES } = require('../documents');
+const { sheet, sendXlsx } = require('../exports');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const { clean, toArray, requireRole, notFound, wrap } = require('./helpers');
 const { COLUMNS, MAX_IMPORT_ROWS, ImportError, readRows, previewImport, templateXlsx, templateCsv } = require('../athleteImport');
@@ -240,6 +241,86 @@ function documentPage(req, res, fighter, status = 200, error = null) {
   });
 }
 
+// Upload documents and photos: every athlete on one page, each with a file box for
+// their document and photo, saved together with one press. public/app.js can match
+// many picked files to the rows by name first; without it the rows work alone.
+// Nothing is kept until Save all, and each file gets the single upload's checks.
+const fileNameOf = (f) => `${f.last_name} ${f.first_name}`;
+
+function batchAthletes(req) {
+  const { db } = req.app.locals;
+  return db
+    .prepare(
+      `SELECT f.*, (SELECT d.doc_type FROM fighter_documents d WHERE d.fighter_id = f.id) AS document_type,
+         (SELECT p.uploaded_at FROM fighter_photos p WHERE p.fighter_id = f.id) AS photo_at
+       FROM fighters f WHERE f.club_id = ? ORDER BY document_type IS NOT NULL, f.last_name, f.first_name`
+    )
+    .all(req.user.club_id)
+    .map((f) => ({ ...f, label: documentLabel(documentTypeFor(f.belt_rank)), locked: documentLocked(db, f.id) }));
+}
+
+router.get('/fighters/upload', (req, res) => {
+  res.render('club/batch_upload', {
+    title: 'Upload documents and photos',
+    fighters: batchAthletes(req),
+    maxFiles: BATCH_UPLOAD_FILES,
+    maxBytes: BATCH_UPLOAD_BYTES,
+    documentsText: acceptedDocumentText(req.site.documentTypes),
+  });
+});
+
+router.post('/fighters/upload', (req, res) => {
+  const { db } = req.app.locals;
+  const back = '/club/fighters/upload';
+  if (req.uploadError) {
+    req.flash('error', req.uploadError);
+    return res.redirect(back);
+  }
+  const saved = { document: 0, photo: 0 };
+  const refused = [];
+  (req.files || []).forEach((file) => {
+    const field = /^(document|photo)_(\d+)$/.exec(file.fieldname);
+    // Only the club's own athletes; anything else is ignored.
+    const fighter = field && ownFighter(req, field[2]);
+    if (!fighter || file.size === 0) return;
+    const name = `${fighter.first_name} ${fighter.last_name}`;
+    if (field[1] === 'document') {
+      if (documentLocked(db, fighter.id)) return refused.push(`${name}: the document is locked by an approved entry`);
+      const type = acceptedDocument(file.buffer, req.site.documentTypes);
+      if (!type) return refused.push(`${name}: ${file.originalname} isn't accepted, upload ${acceptedDocumentText(req.site.documentTypes)}`);
+      saveFighterDocument(db, fighter, { data: file.buffer, contentType: type.contentType, userId: req.user.id });
+      req.logActivity('document.uploaded', `Uploaded the ${documentLabel(documentTypeFor(fighter.belt_rank))} for ${name} (${req.user.club_name})`);
+      saved.document += 1;
+      return undefined;
+    }
+    const type = detectPhotoType(file.buffer);
+    if (!type) return refused.push(`${name}: the photo must be a JPG or PNG`);
+    if (file.size > MAX_ICON_BYTES) return refused.push(`${name}: the photo is over the 1 MB limit`);
+    saveFighterPhoto(db, fighter.id, { data: file.buffer, contentType: type.contentType, userId: req.user.id });
+    req.logActivity('athlete.photo', `Uploaded a photo of ${name} (${req.user.club_name})`);
+    saved.photo += 1;
+    return undefined;
+  });
+  const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  if (saved.document + saved.photo > 0) {
+    const parts = [[saved.document, 'document'], [saved.photo, 'photo']].filter(([n]) => n > 0).map(([n, one]) => count(n, one));
+    req.flash('success', `Saved ${parts.join(' and ')}.`);
+  }
+  if (refused.length > 0) req.flash('error', `Not saved: ${refused.join('; ')}.`);
+  if (saved.document + saved.photo + refused.length === 0) req.flash('error', 'Choose some files first.');
+  return res.redirect(back);
+});
+
+// The file names that match every athlete exactly, for clubs preparing their files on a computer.
+router.get('/fighters/file-names.xlsx', wrap(async (req, res) => {
+  const rows = batchAthletes(req)
+    .sort((a, b) => fileNameOf(a).localeCompare(fileNameOf(b)))
+    .map((f) => [f.last_name, f.first_name, `${fileNameOf(f)} - ${f.label}`, `${fileNameOf(f)} - photo`]);
+  return sendXlsx(res, 'athlete-file-names.xlsx', [
+    sheet('File names', ['Last name', 'First name', 'Document file name (then .pdf, .jpg or .png)', 'Photo file name (then .jpg or .png)'], rows, [18, 18, 44, 36]),
+  ]);
+}));
+
 router.get('/fighters/:id(\\d+)/document', (req, res) => {
   const fighter = ownFighter(req, req.params.id);
   if (!fighter) return notFound(res);
@@ -304,12 +385,8 @@ router.post('/fighters/:id(\\d+)/document', (req, res) => {
   }
   if (req.uploadError) return documentPage(req, res, fighter, 400, req.uploadError);
   if (!req.file) return documentPage(req, res, fighter, 400, 'Choose a file to upload.');
-  const type = detectFileType(req.file.buffer);
-  const allowed = { any: () => true, images: (t) => t.extension !== 'pdf', pdf: (t) => t.extension === 'pdf' }[req.site.documentTypes];
-  if (!type || !allowed(type)) {
-    const accepted = { any: 'a JPG, PNG, WebP or PDF', images: 'a JPG, PNG or WebP picture', pdf: 'a PDF' }[req.site.documentTypes];
-    return documentPage(req, res, fighter, 400, `That file type is not accepted. Upload ${accepted}.`);
-  }
+  const type = acceptedDocument(req.file.buffer, req.site.documentTypes);
+  if (!type) return documentPage(req, res, fighter, 400, `That file type is not accepted. Upload ${acceptedDocumentText(req.site.documentTypes)}.`);
 
   saveFighterDocument(db, fighter, { data: req.file.buffer, contentType: type.contentType, userId: req.user.id });
   const label = documentLabel(documentTypeFor(fighter.belt_rank));

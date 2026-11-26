@@ -610,3 +610,135 @@ document.addEventListener('change', (event) => {
     tick();
   });
 })();
+
+// Athletes › Upload documents and photos: many files picked (or dropped) at once go
+// into the rows of the athletes whose first and last names are in their file names.
+// Nothing is guessed silently: matched files show in their row's own file box, the
+// rest wait under "To check" for the coach to choose, and only Save all sends them.
+// Without this, each row's file boxes work on their own.
+(function batchUpload() {
+  const form = document.querySelector('[data-batch-upload]');
+  if (!form || !window.DataTransfer) return;
+  const pick = form.querySelector('[data-batch-pick]');
+  const picker = form.querySelector('[data-batch-files]');
+  const count = form.querySelector('[data-batch-count]');
+  const unmatchedBox = form.querySelector('[data-batch-unmatched]');
+  const unmatchedList = unmatchedBox.querySelector('ul');
+  const maxFiles = Number(form.dataset.maxFiles);
+  const maxBytes = Number(form.dataset.maxBytes);
+  pick.hidden = false;
+
+  // "José MARTÍNEZ_photo.JPG" → ["jose", "martinez", "photo"]
+  const words = (text) => String(text).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const rows = [...form.querySelectorAll('[data-batch-row]')].map((row) => ({
+    row,
+    id: row.dataset.id,
+    name: row.dataset.name,
+    names: [...words(row.dataset.first), ...words(row.dataset.last)],
+    input: { document: row.querySelector('input[name^="document_"]'), photo: row.querySelector('input[name^="photo_"]') },
+  }));
+  const PHOTO_WORDS = ['photo', 'picture', 'pic', 'headshot', 'portrait'];
+  const DOCUMENT_WORDS = ['card', 'grading', 'certificate', 'cert', 'document', 'doc'];
+
+  const setFile = (input, file) => {
+    const transfer = new DataTransfer();
+    if (file) transfer.items.add(file);
+    input.files = transfer.files;
+  };
+  const isPdf = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+
+  // Which of the athlete's two file boxes a file belongs in, or null when it doesn't fit.
+  function slotFor(row, file, nameWords) {
+    const empty = (kind) => row.input[kind] && row.input[kind].files.length === 0;
+    if (nameWords.some((w) => PHOTO_WORDS.includes(w))) return !isPdf(file) && empty('photo') ? 'photo' : null;
+    if (nameWords.some((w) => DOCUMENT_WORDS.includes(w)) || isPdf(file)) return empty('document') ? 'document' : null;
+    // A picture with neither word: the document first, as that's the one entries need.
+    if (empty('document')) return 'document';
+    return empty('photo') ? 'photo' : null;
+  }
+
+  function place(files) {
+    files.forEach((file) => {
+      const nameWords = words(file.name.replace(/\.[^.]+$/, ''));
+      const found = rows.filter((r) => r.names.length > 0 && r.names.every((w) => nameWords.includes(w)));
+      const kind = found.length === 1 ? slotFor(found[0], file, nameWords) : null;
+      if (kind) setFile(found[0].input[kind], file);
+      else addUnmatched(file);
+    });
+    picker.value = '';
+    update();
+  }
+
+  // A file that matched no one (or two people, or a full or locked slot): the coach picks.
+  function addUnmatched(file) {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = file.name;
+    const choose = document.createElement('select');
+    choose.setAttribute('aria-label', `Who ${file.name} belongs to`);
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = 'Choose the athlete…';
+    choose.append(none);
+    rows.forEach((r) => ['document', 'photo'].filter((kind) => r.input[kind]).forEach((kind) => {
+      if (kind === 'photo' && isPdf(file)) return;
+      const option = document.createElement('option');
+      option.value = `${r.id}:${kind}`;
+      option.textContent = `${r.name} · ${kind}`;
+      choose.append(option);
+    }));
+    const leave = document.createElement('button');
+    leave.type = 'button';
+    leave.className = 'btn secondary small';
+    leave.textContent = 'Leave out';
+    choose.addEventListener('change', () => {
+      const [id, kind] = choose.value.split(':');
+      const row = rows.find((r) => r.id === id);
+      if (!row) return;
+      setFile(row.input[kind], file);
+      item.remove();
+      update();
+    });
+    leave.addEventListener('click', () => { item.remove(); update(); });
+    item.append(label, choose, leave);
+    unmatchedList.append(item);
+  }
+
+  // How many files are ready, how many wait, and whether it's too much for one save.
+  function chosenFiles() {
+    return rows.flatMap((r) => Object.values(r.input).filter(Boolean).flatMap((input) => [...input.files]));
+  }
+  function update() {
+    const chosen = chosenFiles();
+    const bytes = chosen.reduce((sum, file) => sum + file.size, 0);
+    const waiting = unmatchedList.children.length;
+    const over = chosen.length > maxFiles || bytes > maxBytes;
+    rows.forEach((r) => r.row.classList.toggle('batch-filled', Object.values(r.input).some((input) => input && input.files.length > 0)));
+    unmatchedBox.hidden = waiting === 0;
+    const parts = [`${chosen.length} file${chosen.length === 1 ? '' : 's'} ready to save`];
+    if (waiting > 0) parts.push(`${waiting} to check below`);
+    if (over) parts.push(`too many for one save: at most ${maxFiles} files (${Math.round(maxBytes / 1024 / 1024)} MB), so save some first`);
+    count.textContent = chosen.length + waiting > 0 ? parts.join(' · ') : '';
+    count.classList.toggle('warn-text', over);
+    return over;
+  }
+
+  picker.addEventListener('change', () => place([...picker.files]));
+  const drop = pick.querySelector('.batch-drop');
+  ['dragenter', 'dragover'].forEach((type) => drop.addEventListener(type, (event) => { event.preventDefault(); drop.classList.add('dragging'); }));
+  ['dragleave', 'drop'].forEach((type) => drop.addEventListener(type, () => drop.classList.remove('dragging')));
+  drop.addEventListener('drop', (event) => {
+    event.preventDefault();
+    place([...event.dataTransfer.files]);
+  });
+  form.addEventListener('change', (event) => {
+    if (event.target.closest('[data-batch-row]')) update();
+  });
+  form.addEventListener('submit', (event) => {
+    if (update()) {
+      event.preventDefault();
+      count.scrollIntoView({ block: 'center' });
+    }
+  });
+})();

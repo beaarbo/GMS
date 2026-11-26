@@ -106,7 +106,29 @@ function clubInitials(name) {
   return words.slice(0, 2).map((w) => [...w][0].toUpperCase()).join('') || '?';
 }
 
+// Whether an athlete document is one the site accepts: its contents say what it
+// is, and the Settings page's document types (any, images or pdf) allow it.
+// Returns the type, or null; acceptedDocumentText says what to upload instead.
+const DOCUMENT_TYPE_RULES = { any: () => true, images: (t) => t.extension !== 'pdf', pdf: (t) => t.extension === 'pdf' };
+const ACCEPTED_DOCUMENT_TEXT = { any: 'a JPG, PNG, WebP or PDF', images: 'a JPG, PNG or WebP picture', pdf: 'a PDF' };
+
+function acceptedDocument(buffer, documentTypes) {
+  const type = detectFileType(buffer);
+  return type && (DOCUMENT_TYPE_RULES[documentTypes] || DOCUMENT_TYPE_RULES.any)(type) ? type : null;
+}
+
+const acceptedDocumentText = (documentTypes) => ACCEPTED_DOCUMENT_TEXT[documentTypes] || ACCEPTED_DOCUMENT_TEXT.any;
+
+// The Athletes page's batch upload: files per save, and the whole request's size,
+// which keeps a big batch from filling the server's memory.
+const BATCH_UPLOAD_FILES = 20;
+const BATCH_UPLOAD_BYTES = 60 * 1024 * 1024;
+
 module.exports = {
+  BATCH_UPLOAD_FILES,
+  BATCH_UPLOAD_BYTES,
+  acceptedDocument,
+  acceptedDocumentText,
   detectPhotoType,
   sendPhoto,
   MAX_DOCUMENT_BYTES,

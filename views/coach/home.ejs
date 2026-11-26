@@ -16,6 +16,7 @@
   <section class="card athletes-summary">
     <p><strong><%= athletes.total %></strong> athlete<%= athletes.total === 1 ? '' : 's' %><% if (needDocument && athletes.missing > 0) { %> · <strong><%= athletes.missing %></strong> need<%= athletes.missing === 1 ? 's' : '' %> a document before entering<% } %></p>
     <div class="actions">
+      <% if (needDocument && athletes.missing > 0) { %><a class="btn" href="/club/fighters/upload">Upload documents</a><% } %>
       <a class="btn<%= athletes.total === 0 ? '' : ' secondary' %>" href="<%= athletes.total === 0 ? '/club/fighters/new' : '/club' %>"><%= athletes.total === 0 ? 'Add your first athlete' : 'Athletes' %></a>
     </div>
   </section>
