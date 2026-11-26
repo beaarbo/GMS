@@ -652,7 +652,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 29);
+  assert.equal(db.pragma('user_version', { simple: true }), 30);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -817,7 +817,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 29);
+  assert.equal(db.pragma('user_version', { simple: true }), 30);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -991,7 +991,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 29);
+  assert.equal(db.pragma('user_version', { simple: true }), 30);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1329,7 +1329,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 29);
+  assert.equal(db.pragma('user_version', { simple: true }), 30);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1978,7 +1978,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 29);
+  assert.equal(db.pragma('user_version', { simple: true }), 30);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2473,7 +2473,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 29);
+  assert.equal(db.pragma('user_version', { simple: true }), 30);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -3156,4 +3156,43 @@ test('visitors find an athlete on the bout list, matching only names as shown', 
   assert.doesNotMatch(await find('ana alpha'), /Alpha A\./, 'a hidden full name is never confirmed');
   // Visitors get Competitions and News in the top bar.
   assert.match((await visitor.get('/')).text, /class="nav visitor-nav"[\s\S]*href="\/news">News</);
+});
+
+test('admins and officials tick each athlete\'s inspection at the weigh-in', async () => {
+  const { weighInSheets } = require('../src/exports');
+  const { db, app } = await setup();
+  const { compId, club } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['D', 'Bravo']]);
+  assert.ok(await createOfficialAccount(db, { full_name: 'Olive', email: 'olive@test.test', password: PASSWORD }));
+  const official = await login(app, 'olive@test.test');
+  const weighIn = `/admin/competitions/${compId}/weigh-in`;
+  const alpha = regOf(db, 'Alpha');
+
+  // Nobody is inspected yet: every row offers the tick, and the filter counts them.
+  let page = (await official.get(weighIn)).text;
+  assert.match(page, />Not inspected <strong>2<\/strong>/);
+  assert.match(page, new RegExp(`action="${weighIn}/${alpha.id}/inspection"[\\s\\S]*?name="inspected" value="1"[\\s\\S]*?aria-pressed="false"`));
+
+  // One tap ticks it, kept apart from the weigh-in result, and logged.
+  const ticked = await post(official, `${weighIn}/${alpha.id}/inspection`, { inspected: '1', show: 'uninspected' }, weighIn);
+  assert.equal(ticked.headers.location, `${weighIn}?show=uninspected#reg-${alpha.id}`);
+  assert.ok(regOf(db, 'Alpha').inspected_at);
+  assert.equal(regOf(db, 'Alpha').weigh_status, null, 'the weigh-in result is untouched');
+  page = (await official.get(weighIn)).text;
+  assert.match(page, />Not inspected <strong>1<\/strong>/);
+  assert.match(page, /class="tick ticked"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch((await official.get(`${weighIn}?show=uninspected`)).text, /Alpha, /, 'the filter leaves out inspected athletes');
+  assert.equal(weighInSheets(db, db.prepare('SELECT * FROM competitions WHERE id = ?').get(compId))[0].data.find((r) => r[4].value === 'Alpha')[8].value, 'Passed');
+  assert.match(db.prepare("SELECT summary FROM activity_log WHERE action = 'weighin.inspected'").get().summary, /Ticked the inspection of Ana Alpha/);
+
+  // Another tap clears it.
+  await post(official, `${weighIn}/${alpha.id}/inspection`, { inspected: '0' }, weighIn);
+  assert.equal(regOf(db, 'Alpha').inspected_at, null);
+
+  // Coaches can't tick, and nobody can before registration closes.
+  assert.equal((await post(club, `${weighIn}/${alpha.id}/inspection`, { inspected: '1' }, '/home')).status, 403);
+  assert.equal(regOf(db, 'Alpha').inspected_at, null);
+  db.prepare("UPDATE competitions SET status = 'open' WHERE id = ?").run(compId);
+  const admin = await login(app, 'admin@test.test');
+  await post(admin, `${weighIn}/${alpha.id}/inspection`, { inspected: '1' }, `/admin/competitions/${compId}/registrations`);
+  assert.equal(regOf(db, 'Alpha').inspected_at, null, 'only once registration has closed');
 });

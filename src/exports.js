@@ -53,9 +53,9 @@ function entriesSheets(db, competition) {
 // The approved kyorugi athletes in division order, with their weigh-in result
 // so far. Never a weight: the site doesn't keep one.
 function weighInSheets(db, competition) {
-  return [sheet('Weigh-in', ['Age group', 'Gender', 'Belt group', 'Weight class', 'Last name', 'First name', 'Club', 'Result'],
-    listWeighIns(db, competition.id).map((r) => [r.age_group, GENDERS[r.gender], r.belt_group, r.weight_class, r.last_name, r.first_name, r.club_name, weighLabel(r)]),
-    [16, 9, 12, 12, 16, 16, 22, 22])];
+  return [sheet('Weigh-in', ['Age group', 'Gender', 'Belt group', 'Weight class', 'Last name', 'First name', 'Club', 'Result', 'Inspection'],
+    listWeighIns(db, competition.id).map((r) => [r.age_group, GENDERS[r.gender], r.belt_group, r.weight_class, r.last_name, r.first_name, r.club_name, weighLabel(r), r.inspected_at ? 'Passed' : '']),
+    [16, 9, 12, 12, 16, 16, 22, 22, 12])];
 }
 
 // Medallists for every decided division, and the club medal table.

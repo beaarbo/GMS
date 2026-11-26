@@ -5,6 +5,7 @@ const express = require('express');
 const { formatEventDates, formatDay, GENDERS } = require('../divisions');
 const {
   courtList,
+  recordInspection,
   hasBoutList,
   loadBoutList,
   recordResult,
@@ -69,7 +70,7 @@ router.use('/competitions/:id(\\d+)/:page(weigh-in|results|mat|poomsae|athletes|
 
 // Weigh-in filters, kept across each step so the official stays on their list.
 function weighInFilters(source) {
-  const show = ['waiting', 'done', 'out'].includes(source.show) ? source.show : '';
+  const show = ['waiting', 'done', 'out', 'uninspected'].includes(source.show) ? source.show : '';
   const club = /^\d+$/.test(source.club || '') ? source.club : '';
   const weight = /^\d+$/.test(source.weight || '') ? source.weight : '';
   const q = clean(source.q, 60);
@@ -152,6 +153,7 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
     if (filters.show === 'waiting' && r.weigh_status) return false;
     if (filters.show === 'done' && r.weigh_status !== 'passed') return false;
     if (filters.show === 'out' && !['no_show', 'disqualified'].includes(r.weigh_status)) return false;
+    if (filters.show === 'uninspected' && r.inspected_at) return false;
     if (filters.club && String(r.club_id) !== filters.club) return false;
     if (filters.weight && String(r.weight_class_id) !== filters.weight) return false;
     return !search || `${r.first_name} ${r.last_name}`.toLowerCase().includes(search) || `${r.last_name} ${r.first_name}`.toLowerCase().includes(search);
@@ -174,6 +176,27 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
     drawn: hasBoutList(db, req.competition.id),
     pending,
   });
+});
+
+// The inspection tick: inspected=1 ticks, inspected=0 clears. Admins and officials only,
+// like the rest of the weigh-in. Back to the athlete's row, keeping the filters.
+router.post('/competitions/:id(\\d+)/weigh-in/:regId(\\d+)/inspection', (req, res) => {
+  const { db } = req.app.locals;
+  const filters = weighInFilters(req.body);
+  const registrationId = Number(req.params.regId);
+  const athlete = db
+    .prepare('SELECT f.first_name, f.last_name, c.name AS club FROM registrations r JOIN fighters f ON f.id = r.fighter_id JOIN clubs c ON c.id = r.club_id WHERE r.id = ? AND r.competition_id = ?')
+    .get(registrationId, req.competition.id);
+  if (!athlete) return notFound(res);
+  const inspected = req.body.inspected === '1';
+  const result = recordInspection(db, req.competition, registrationId, inspected);
+  const name = `${athlete.first_name} ${athlete.last_name}`;
+  if (!result.ok) req.flash('error', `${name}: ${result.error}`);
+  else {
+    req.logActivity(inspected ? 'weighin.inspected' : 'weighin.inspection_cleared', `${inspected ? 'Ticked' : 'Cleared'} the inspection of ${name} (${athlete.club}): ${req.competition.name}`, req.competition.id);
+    req.flash('success', inspected ? `${name} passed inspection.` : `Inspection cleared for ${name}.`);
+  }
+  return res.redirect(weighInPath(req.competition, filters, registrationId));
 });
 
 router.post('/competitions/:id(\\d+)/weigh-in/:regId(\\d+)', (req, res) => {

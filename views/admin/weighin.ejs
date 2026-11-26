@@ -27,6 +27,7 @@
     <%- link('waiting', 'Not weighed', counts.waiting) %>
     <%- link('done', 'Made weight', counts.passed) %>
     <%- link('out', 'No-show or disqualified', counts.no_show + counts.disqualified) %>
+    <%- link('uninspected', 'Not inspected', counts.total - counts.inspected) %>
   </p>
   <% if (counts.moved > 0) { %><p class="hint"><%= counts.moved %> athlete<%= counts.moved === 1 ? ' was' : 's were' %> moved to another weight class.</p><% } %>
 
@@ -66,7 +67,7 @@
     <% const keep = () => Object.entries(filters).filter(([, v]) => v).map(([k, v]) => `<input type="hidden" name="${k}" value="${escapeHtml(v)}">`).join(''); %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Athlete</th><th>Division</th><th>Weight class</th><th>Result</th><th></th></tr></thead>
+        <thead><tr><th>Athlete</th><th>Inspection</th><th class="wide-only">Division</th><th>Weight class</th><th>Result</th><th></th></tr></thead>
         <tbody>
           <% rows.forEach((r) => { const action = `/admin/competitions/${competition.id}/weigh-in/${r.id}`; const deciding = pending && pending.registrationId === r.id; %>
             <tr id="reg-<%= r.id %>" class="<%= deciding ? 'row-attention' : '' %>">
@@ -76,7 +77,22 @@
                   <%- include('../partials/athlete_photo', { url: r.photo_at ? `${athletePage}/photo?v=${encodeURIComponent(r.photo_at)}` : null, name: `${r.first_name} ${r.last_name}`, size: 'md' }) %>
                   <strong><%= r.last_name %>, <%= r.first_name %></strong>
                 </a><br><span class="club-name hint"><%- include('../partials/club_icon', { clubId: r.club_id, name: r.club_name, size: 'sm' }) %><%= r.club_name %></span></td>
-              <td><%= GENDERS[r.gender] %> · <%= r.age_group %> · <%= r.belt_group %></td>
+              <td>
+                <%# The inspection tick, apart from the weigh-in result: one tap ticks it, another clears it. %>
+                <% const name = `${r.first_name} ${r.last_name}`; %>
+                <% if (canEdit) { %>
+                  <form method="post" action="<%= action %>/inspection"<%- r.inspected_at ? ` data-confirm="Clear the inspection of ${escapeHtml(name)}?"` : '' %>>
+                    <input type="hidden" name="_csrf" value="<%= csrf %>"><%- keep() %>
+                    <input type="hidden" name="inspected" value="<%= r.inspected_at ? '0' : '1' %>">
+                    <button class="tick<%= r.inspected_at ? ' ticked' : '' %>" type="submit" aria-pressed="<%= r.inspected_at ? 'true' : 'false' %>" aria-label="<%= r.inspected_at ? `${name} passed inspection. Clear it` : `Mark ${name} as inspected` %>">
+                      <span class="tick-box" aria-hidden="true"><%= r.inspected_at ? '✓' : '' %></span><span><%= r.inspected_at ? 'Inspected' : 'Inspect' %></span>
+                    </button>
+                  </form>
+                <% } else if (r.inspected_at) { %>
+                  <span class="badge approved">Inspected</span>
+                <% } %>
+              </td>
+              <td class="wide-only"><%= GENDERS[r.gender] %> · <%= r.age_group %> · <%= r.belt_group %></td>
               <td class="nowrap"><strong><%= r.weight_class %></strong><% if (r.entered_weight_class) { %><br><span class="hint">Entered as <%= r.entered_weight_class %></span><% } %></td>
               <td>
                 <% if (r.weigh_status === 'passed') { %><span class="badge approved"><%= r.entered_weight_class ? 'Moved' : 'Made weight' %></span>
@@ -125,6 +141,7 @@
 </section>
 <%- include('../partials/how_page', { points: [
   'Weights aren\'t saved, only the result.',
+  'Tick Inspect once the athlete\'s kit and protectors have been checked. It\'s separate from the weight; tap it again to clear it.',
   drawn ? 'The bout list is drawn, so athletes stay in their weight class. An athlete over their class, or under it and not kept in it, is disqualified.' : 'An athlete outside their class can move to the class they fit, or be kept in theirs when they\'re lighter.',
   drawn ? 'A no-show or disqualified athlete gives their opponent a walkover; if they had a bye, their next opponent gets it as soon as they are known.' : 'No-shows and disqualified athletes are left out of the draw. You can also draw the bout list first and weigh in afterwards: anyone out then gives their opponent a walkover.',
 ] }) %>

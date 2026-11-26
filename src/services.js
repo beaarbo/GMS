@@ -1692,15 +1692,27 @@ function listWeighIns(db, competitionId) {
     .all(competitionId);
 }
 
+// Ticks (or, with inspected false, clears) that an approved athlete passed
+// inspection at the weigh-in. Like the weigh-in, only once registration has closed.
+function recordInspection(db, competition, registrationId, inspected) {
+  if (competition.status !== 'closed') return { ok: false, error: 'Close registration before the inspection.' };
+  const result = db
+    .prepare(`UPDATE registrations SET inspected_at = ${inspected ? "datetime('now')" : 'NULL'}
+              WHERE id = ? AND competition_id = ? AND status = 'approved'`)
+    .run(registrationId, competition.id);
+  return result.changes > 0 ? { ok: true } : { ok: false, error: 'That athlete is not on this weigh-in.' };
+}
+
 function weighInCounts(db, competitionId) {
-  const counts = { waiting: 0, passed: 0, moved: 0, no_show: 0, disqualified: 0, total: 0 };
-  db.prepare("SELECT weigh_status, entered_weight_class_id FROM registrations WHERE competition_id = ? AND status = 'approved'")
+  const counts = { waiting: 0, passed: 0, moved: 0, no_show: 0, disqualified: 0, total: 0, inspected: 0 };
+  db.prepare("SELECT weigh_status, entered_weight_class_id, inspected_at FROM registrations WHERE competition_id = ? AND status = 'approved'")
     .all(competitionId)
     .forEach((r) => {
       counts.total += 1;
       if (!r.weigh_status) counts.waiting += 1;
       else counts[r.weigh_status] += 1;
       if (r.entered_weight_class_id) counts.moved += 1;
+      if (r.inspected_at) counts.inspected += 1;
     });
   return counts;
 }
@@ -2513,6 +2525,7 @@ function cleanUpDocuments(db, days) {
 }
 
 module.exports = {
+  recordInspection,
   courtList,
   competitionStage,
   PASSWORD_COST,

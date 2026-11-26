@@ -186,6 +186,9 @@ CREATE TABLE IF NOT EXISTS registrations (
   merged_from TEXT,
   -- Taken out of a drawn bout list by an admin, for example after an injury.
   withdrawn_at TEXT,
+  -- When an admin or official ticked that the athlete passed inspection (kit,
+  -- protectors, nails) at the weigh-in. NULL until then.
+  inspected_at TEXT,
   withdrawal_note TEXT NOT NULL DEFAULT '',
   UNIQUE (competition_id, fighter_id)
 );
@@ -885,6 +888,13 @@ function migrateCourtPins(db) {
   })();
 }
 
+function migrateInspection(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'registrations', 'inspected_at', 'TEXT');
+    db.pragma('user_version = 30');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -915,6 +925,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 27) migrateCourtOrder(db);
   if (db.pragma('user_version', { simple: true }) < 28) migratePoomsaeCalls(db);
   if (db.pragma('user_version', { simple: true }) < 29) migrateCourtPins(db);
+  if (db.pragma('user_version', { simple: true }) < 30) migrateInspection(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.
