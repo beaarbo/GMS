@@ -114,6 +114,8 @@ function setTheme(next) {
         const fresh = page.querySelector(`[data-live-part="${part.dataset.livePart}"]`);
         if (fresh) part.innerHTML = fresh.innerHTML;
       });
+      // Pages can act on fresh content (the weigh-in's auto-print does).
+      document.dispatchEvent(new CustomEvent('live:updated'));
     } catch (error) {
       show('Reconnecting…', 'down');
     } finally {
@@ -743,11 +745,47 @@ document.addEventListener('change', (event) => {
   });
 })();
 
-// TA sheets (forms with data-print-pdf): fetch the PDF and open the print dialog from a
-// hidden frame, so the desk stays on its page. If the answer isn't a PDF (the sheet
-// wasn't ready), reload to show why. Without JavaScript the form opens the PDF in a tab.
+// TA sheets (forms with data-print-pdf): fetch the PDF and print it from a hidden frame,
+// so the desk stays on its page. If the answer isn't a PDF (the sheet wasn't ready),
+// reload to show why. Without JavaScript the form opens the PDF in a tab.
+//
+// Auto-print (the weigh-in's switch, remembered per computer): whenever the TA sheets
+// list shows sheets not printed yet, on load and after each live update, print them all.
+// In Chrome or Edge started with --kiosk-printing they go straight to the default
+// printer with no dialog. The server marks each printed, so they print once.
 (function printPdfForms() {
   if (!window.fetch || !window.URL || !URL.createObjectURL) return;
+
+  // Prints the PDF a form returns. Returns true once printing started; quiet skips the
+  // reload when the answer isn't a PDF (auto-print: another desk may have printed it).
+  async function printForm(form, { quiet = false } = {}) {
+    const response = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), credentials: 'same-origin' });
+    const blob = await response.blob();
+    if (!response.ok || blob.type !== 'application/pdf') {
+      if (!quiet) window.location.reload();
+      return false;
+    }
+    const url = URL.createObjectURL(blob);
+    let frame = document.getElementById('print-frame');
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.id = 'print-frame';
+      frame.className = 'print-frame';
+      frame.title = 'TA sheet to print';
+      document.body.append(frame);
+    }
+    frame.onload = () => {
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch (error) {
+        window.open(url, '_blank');
+      }
+    };
+    frame.src = url;
+    return true;
+  }
+
   document.addEventListener('submit', async (event) => {
     const form = event.target;
     if (event.defaultPrevented || !form.matches('[data-print-pdf]')) return;
@@ -755,34 +793,47 @@ document.addEventListener('change', (event) => {
     const button = form.querySelector('button');
     if (button) button.disabled = true;
     try {
-      const response = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), credentials: 'same-origin' });
-      const blob = await response.blob();
-      if (!response.ok || blob.type !== 'application/pdf') {
-        window.location.reload();
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      let frame = document.getElementById('print-frame');
-      if (!frame) {
-        frame = document.createElement('iframe');
-        frame.id = 'print-frame';
-        frame.className = 'print-frame';
-        frame.title = 'TA sheet to print';
-        document.body.append(frame);
-      }
-      frame.onload = () => {
-        try {
-          frame.contentWindow.focus();
-          frame.contentWindow.print();
-        } catch (error) {
-          window.open(url, '_blank');
-        }
-      };
-      frame.src = url;
+      await printForm(form);
     } catch (error) {
       form.submit();
     } finally {
       if (button) button.disabled = false;
     }
   });
+
+  const auto = document.querySelector('[data-auto-print]');
+  if (!auto) return;
+  const key = `gms-auto-print-${auto.dataset.competition}`;
+  const toggle = auto.querySelector('input[type="checkbox"]');
+  const status = auto.querySelector('[data-auto-print-status]');
+  auto.hidden = false;
+  try { toggle.checked = localStorage.getItem(key) === '1'; } catch (error) { /* private window: starts off */ }
+
+  let printing = false;
+  async function printNew() {
+    if (!toggle.checked || printing) return;
+    const all = document.querySelector('#ta-sheets form[data-print-pdf] input[name="pending"]');
+    if (!all) return;
+    const waiting = [...document.querySelectorAll('#ta-sheets tr.ta-to-print')].map((row) => row.dataset.taLabel).filter(Boolean);
+    printing = true;
+    try {
+      if (await printForm(all.closest('form'), { quiet: true })) {
+        const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        status.textContent = `Printed ${waiting.join('; ') || 'the waiting sheets'} at ${time}.`;
+      }
+    } catch (error) {
+      status.textContent = 'Couldn’t reach the site to print. It will try again with the next update.';
+    } finally {
+      printing = false;
+    }
+  }
+
+  toggle.addEventListener('change', () => {
+    try { localStorage.setItem(key, toggle.checked ? '1' : '0'); } catch (error) { /* not remembered */ }
+    status.textContent = toggle.checked ? 'On: new sheets print as soon as they’re ready.' : '';
+    printNew();
+  });
+  document.addEventListener('live:updated', printNew);
+  if (toggle.checked) status.textContent = 'On: new sheets print as soon as they’re ready.';
+  printNew();
 })();

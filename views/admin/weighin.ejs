@@ -62,6 +62,13 @@
   <%# Bouts whose TA sheet can be printed: both athletes made weight and passed inspection.
       Kept current live (data-live-part) as other desks weigh, tick and record results. %>
   <% const toPrint = taSheets.filter((b) => !b.ta_printed_at).length; %>
+  <%# Shown by public/app.js: this computer prints new sheets by itself. Outside the live part,
+      so an update never resets it. %>
+  <div class="auto-print" data-auto-print data-competition="<%= competition.id %>" hidden>
+    <label><input type="checkbox"> Auto-print on this computer</label>
+    <span class="hint">Prints each sheet as soon as it's ready. Turn it on at one desk only.</span>
+    <p class="auto-print-status" aria-live="polite" data-auto-print-status></p>
+  </div>
   <section class="card ta-sheets" id="ta-sheets" data-live-part="ta-sheets">
     <div class="section-head">
       <h2>TA sheets <span class="hint"><%= toPrint %> to print</span></h2>
@@ -81,7 +88,7 @@
           <thead><tr><th>Bout</th><th>Chung (blue)</th><th>Hong (red)</th><th class="wide-only">Division</th><th>Sheet</th></tr></thead>
           <tbody>
             <% taSheets.forEach((b) => { %>
-              <tr class="<%= b.ta_printed_at ? '' : 'ta-to-print' %>">
+              <tr class="<%= b.ta_printed_at ? '' : 'ta-to-print' %>" data-ta-label="Bout <%= b.bout_number %>, Court <%= b.court %>">
                 <td class="nowrap"><strong>Bout <%= b.bout_number %></strong><br><span class="hint">Court <%= b.court %> · Day <%= b.day %><%= b.start_time ? ` · ${b.start_time}` : '' %></span></td>
                 <td><%= b.blue %><br><span class="hint"><%= b.blue_club %></span></td>
                 <td><%= b.red %><br><span class="hint"><%= b.red_club %></span></td>
