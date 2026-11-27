@@ -336,7 +336,9 @@ CREATE TABLE IF NOT EXISTS poomsae_age_groups (
   min_age INTEGER NOT NULL,
   max_age INTEGER NOT NULL,
   -- The designated poomsae this age group draws from, a JSON list of names.
-  designated TEXT NOT NULL DEFAULT '[]'
+  designated TEXT NOT NULL DEFAULT '[]',
+  -- Which events use it: individual, team (pairs and teams) or freestyle (AGE_FAMILIES).
+  family TEXT NOT NULL DEFAULT 'individual'
 );
 
 -- Poomsae entries: one athlete (individual), two (pair) or three (team) from
@@ -346,7 +348,7 @@ CREATE TABLE IF NOT EXISTS poomsae_entries (
   id INTEGER PRIMARY KEY,
   competition_id INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
   club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
-  event TEXT NOT NULL CHECK (event IN ('individual', 'pair', 'team')),
+  event TEXT NOT NULL,
   gender TEXT NOT NULL CHECK (gender IN ('M', 'F', 'X')),
   age_group_id INTEGER NOT NULL REFERENCES poomsae_age_groups(id),
   belt_group_id INTEGER NOT NULL REFERENCES belt_groups(id),
@@ -358,9 +360,42 @@ CREATE TABLE IF NOT EXISTS poomsae_entries (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   -- Place in its division's random performance order, and when it performs.
   perform_order INTEGER,
-  perform_time TEXT
+  perform_time TEXT,
+  -- Raised for the winner of a re-performance between tied entries (higher placed).
+  tie_break INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_poomsae_entries_competition ON poomsae_entries(competition_id);
+
+-- WT score sheets: one per judge, per poomsae (form 1 or 2; freestyle has 1), per
+-- performance. A performance is an entry in a score round (bout_id 0) or one side of
+-- a bracket bout. minor and major are recognized accuracy's mistakes; parts are the
+-- other marks in SCORE_SHEETS order, a JSON list.
+CREATE TABLE IF NOT EXISTS poomsae_sheets (
+  entry_id INTEGER NOT NULL REFERENCES poomsae_entries(id) ON DELETE CASCADE,
+  bout_id INTEGER NOT NULL DEFAULT 0,
+  form INTEGER NOT NULL,
+  judge INTEGER NOT NULL,
+  minor INTEGER NOT NULL DEFAULT 0,
+  major INTEGER NOT NULL DEFAULT 0,
+  parts TEXT NOT NULL,
+  sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (entry_id, bout_id, form, judge)
+);
+
+-- A performance's referee calls (penalty codes, warnings) and, once every sheet is
+-- in, its result: the two halves (accuracy or technical, and presentation), the
+-- total with every mark (all_total, for tie-breaks) and the score after penalties.
+CREATE TABLE IF NOT EXISTS poomsae_performances (
+  entry_id INTEGER NOT NULL REFERENCES poomsae_entries(id) ON DELETE CASCADE,
+  bout_id INTEGER NOT NULL DEFAULT 0,
+  penalties TEXT NOT NULL DEFAULT '[]',
+  warnings INTEGER NOT NULL DEFAULT 0,
+  first_score REAL,
+  second_score REAL,
+  all_total REAL,
+  score REAL,
+  PRIMARY KEY (entry_id, bout_id)
+);
 
 -- Each judge's mark for a poomsae entry. The entry's score is worked out from them.
 CREATE TABLE IF NOT EXISTS poomsae_judge_scores (
@@ -394,6 +429,8 @@ CREATE TABLE IF NOT EXISTS poomsae_bouts (
   blue_seed INTEGER,
   red_seed INTEGER,
   winner_entry_id INTEGER REFERENCES poomsae_entries(id),
+  -- How it was won (POOMSAE_WIN_TYPES).
+  win_type TEXT,
   day INTEGER,
   court INTEGER,
   start_time TEXT
@@ -919,27 +956,34 @@ function migrateTaSheets(db) {
 // its account name), which SQLite can only do by rebuilding the table: done from the
 // table's own current definition, with every column copied and foreign keys off, as in
 // version 8. Then the official columns, and a unique index on account names.
-function migrateOfficialStations(db) {
-  const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get();
-  if (/email\s+TEXT\s+NOT\s+NULL/i.test(sql)) {
-    const columns = db.pragma('table_info(users)').map((c) => c.name).join(', ');
-    const rebuilt = sql
-      .replace(/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?"?users"?/i, 'CREATE TABLE users_new')
-      .replace(/email\s+TEXT\s+NOT\s+NULL/i, 'email TEXT');
-    db.pragma('foreign_keys = OFF');
-    try {
-      db.transaction(() => {
-        db.exec(rebuilt);
-        db.exec(`INSERT INTO users_new (${columns}) SELECT ${columns} FROM users`);
-        db.exec('DROP TABLE users');
-        db.exec('ALTER TABLE users_new RENAME TO users');
-        const broken = db.pragma('foreign_key_check');
-        if (broken.length > 0) throw new Error(`Rebuilding users broke ${broken.length} foreign key(s).`);
-      })();
-    } finally {
-      db.pragma('foreign_keys = ON');
-    }
+// Rebuilds a table to change a column's definition (SQLite can't alter one): its
+// own CREATE statement with `pattern` replaced by `replacement`, every row copied,
+// foreign keys checked. Does nothing when the pattern isn't there. Indexes on the
+// table go with it, so callers create them again.
+function rebuildTable(db, table, pattern, replacement) {
+  const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+  if (!pattern.test(sql)) return;
+  const columns = db.pragma(`table_info(${table})`).map((c) => c.name).join(', ');
+  const rebuilt = sql
+    .replace(new RegExp(`CREATE TABLE\\s+(?:IF NOT EXISTS\\s+)?"?${table}"?`, 'i'), `CREATE TABLE ${table}_new`)
+    .replace(pattern, replacement);
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec(rebuilt);
+      db.exec(`INSERT INTO ${table}_new (${columns}) SELECT ${columns} FROM ${table}`);
+      db.exec(`DROP TABLE ${table}`);
+      db.exec(`ALTER TABLE ${table}_new RENAME TO ${table}`);
+      const broken = db.pragma('foreign_key_check');
+      if (broken.length > 0) throw new Error(`Rebuilding ${table} broke ${broken.length} foreign key(s).`);
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
   }
+}
+
+function migrateOfficialStations(db) {
+  rebuildTable(db, 'users', /email\s+TEXT\s+NOT\s+NULL/i, 'email TEXT');
   db.transaction(() => {
     addColumnIfMissing(db, 'users', 'account_name', 'TEXT');
     addColumnIfMissing(db, 'users', 'official_permissions', `TEXT NOT NULL DEFAULT '["weigh_in","results","poomsae_scoring","poomsae_judge","calls"]'`);
@@ -950,6 +994,20 @@ function migrateOfficialStations(db) {
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_account_name ON users (account_name COLLATE NOCASE)');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_login_qr ON users (login_qr_hash)');
     db.pragma('user_version = 32');
+  })();
+}
+
+// v33: World Taekwondo poomsae scoring. Freestyle events (the event CHECK goes,
+// code checks POOMSAE_EVENTS), age groups per family, score sheets, performances
+// with penalties and warnings, re-performance tie-breaks and bout win types.
+function migrateWtPoomsae(db) {
+  rebuildTable(db, 'poomsae_entries', /event\s+TEXT\s+NOT\s+NULL\s+CHECK\s*\(\s*event\s+IN\s*\([^)]*\)\s*\)/i, 'event TEXT NOT NULL');
+  db.transaction(() => {
+    db.exec('CREATE INDEX IF NOT EXISTS idx_poomsae_entries_competition ON poomsae_entries(competition_id)');
+    addColumnIfMissing(db, 'poomsae_entries', 'tie_break', 'INTEGER');
+    addColumnIfMissing(db, 'poomsae_age_groups', 'family', "TEXT NOT NULL DEFAULT 'individual'");
+    addColumnIfMissing(db, 'poomsae_bouts', 'win_type', 'TEXT');
+    db.pragma('user_version = 33');
   })();
 }
 
@@ -986,6 +1044,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 30) migrateInspection(db);
   if (db.pragma('user_version', { simple: true }) < 31) migrateTaSheets(db);
   if (db.pragma('user_version', { simple: true }) < 32) migrateOfficialStations(db);
+  if (db.pragma('user_version', { simple: true }) < 33) migrateWtPoomsae(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

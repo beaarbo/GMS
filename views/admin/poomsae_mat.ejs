@@ -21,6 +21,7 @@
     <span class="screen-status" id="screen-status" hidden></span>
     <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/results?event=poomsae">All poomsae</a>
     <a class="btn secondary small" href="/screens/<%= competition.id %>/poomsae/<%= day %>/<%= court %>">Court screen</a>
+    <a class="btn secondary small" href="/screens/<%= competition.id %>/poomsae/<%= day %>/<%= court %>/scoreboard">Scoreboard</a>
     <a class="btn secondary small" href="<%= user.role === 'admin' ? `/admin/competitions/${competition.id}/results?event=poomsae` : '/official' %>"><%= user.role === 'admin' ? 'Results' : 'Competition day' %></a>
   </nav>
 </header>
@@ -32,36 +33,55 @@
   <p class="mat-progress"><%= done %> of <%= total %> done</p>
 
   <section class="card mat-now">
+    <% const panel = (p) => include('../partials/poomsae_performance', { p, competition, back: back(), POOMSAE_PENALTIES, WARNINGS_TO_DISQUALIFY }); %>
+    <% const judgeLink = `/admin/competitions/${competition.id}/poomsae/judge/${day}/${court}/1`; %>
     <% if (now && now.kind === 'perform') { %>
       <h2><%= now.name %> <span class="hint">· <%= now.time %> · <%= now.place %> of <%= now.of %> · <%= now.title %></span></h2>
-      <p class="sub"><%= now.club %>. <%= judges === 1 ? 'Enter the final score.' : `Enter each judge's score.${judges >= 5 ? ' The highest and lowest are dropped.' : ''}` %></p>
-      <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= now.id %>/score" class="mat-scores">
-        <%- back() %>
-        <% if (judges === 1) { %>
-          <label>Score <input class="mat-score" name="score" inputmode="decimal" autocomplete="off" required placeholder="7.85" aria-label="Score of <%= now.name %>"></label>
-        <% } else { const sent = marks.get(now.id) || []; %>
-          <% for (let j = 1; j <= judges; j += 1) { %><label>Judge <%= j %> <input class="mat-score" name="judge_<%= j %>" inputmode="decimal" autocomplete="off" required placeholder="7.8" value="<%= sent[j - 1] === undefined ? '' : formatScore(sent[j - 1]) %>" aria-label="Judge <%= j %> score for <%= now.name %>"></label><% } %>
-        <% } %>
-        <button class="btn" type="submit">Save score</button>
-      </form>
-      <% const fromPhones = (marks.get(now.id) || []).filter((m) => m !== undefined).length; %>
-      <% if (fromPhones > 0) { %><p class="hint"><%= fromPhones %> of <%= judges %> judges have scored from their phones. The score saves by itself when all have, or save the boxes above now.</p><% } %>
-    <% } else if (now) { %>
+      <p class="sub"><%= now.club %>. <%= judges === 1 ? 'Score them on the sheet, then the score saves.' : `The score saves once all ${judges} judges have sent their sheets${judges >= 5 ? ', dropping the highest and lowest' : ''}.` %></p>
+      <% if (judges === 1) { %><p><a class="btn" href="<%= judgeLink %>">Open the score sheet</a></p><% } %>
+      <%- panel(nowPerformances[0]) %>
+      <details class="card fold">
+        <summary><h3>Type the final score instead</h3></summary>
+        <p class="hint">If the sheets can't be used. A typed score replaces any sheets and calls for this performer.</p>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= now.id %>/score" class="mat-scores">
+          <%- back() %>
+          <% if (judges === 1) { %>
+            <label>Score <input class="mat-score" name="score" inputmode="decimal" autocomplete="off" required placeholder="7.85" aria-label="Score of <%= now.name %>"></label>
+          <% } else { %>
+            <% for (let j = 1; j <= judges; j += 1) { %><label>Judge <%= j %> <input class="mat-score" name="judge_<%= j %>" inputmode="decimal" autocomplete="off" required placeholder="7.8" aria-label="Judge <%= j %> score for <%= now.name %>"></label><% } %>
+          <% } %>
+          <button class="btn secondary" type="submit">Save typed score</button>
+        </form>
+      </details>
+    <% } else if (now) { const [blueP, redP] = nowPerformances; const tied = blueP.state.result && redP.state.result && !blueP.state.disqualified && !redP.state.disqualified; %>
       <h2>Bout <%= now.number %> <span class="hint">· <%= now.time %> · <%= now.title %></span></h2>
-      <p class="sub">Tap the winner. They move into their next bout.</p>
-      <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/bouts/<%= now.id %>" class="mat-choices">
-        <%- back() %>
-        <button class="mat-winner blue" type="submit" name="winner" value="blue" aria-label="<%= now.blue.name %> wins bout <%= now.number %>">
-          <span class="mat-corner">Blue wins</span>
-          <strong><%= now.blue.name %></strong>
-          <span><%= now.blue.club %></span>
-        </button>
-        <button class="mat-winner red" type="submit" name="winner" value="red" aria-label="<%= now.red.name %> wins bout <%= now.number %>">
-          <span class="mat-corner">Red wins</span>
-          <strong><%= now.red.name %></strong>
-          <span><%= now.red.club %></span>
-        </button>
-      </form>
+      <p class="sub">Both perform and are scored; the higher score wins and moves on.</p>
+      <% if (judges === 1) { %><p><a class="btn" href="<%= judgeLink %>">Open the score sheet</a></p><% } %>
+      <div class="perf-pair"><%- panel(blueP) %><%- panel(redP) %></div>
+      <% if (tied) { %>
+        <div class="notice info" role="status">Tied on every tie-break. Tap who won the re-performance.</div>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/bouts/<%= now.id %>" class="mat-choices">
+          <%- back() %><input type="hidden" name="win_type" value="RPF">
+          <button class="mat-winner blue" type="submit" name="winner" value="blue"><span class="mat-corner">Blue won</span><strong><%= now.blue.name %></strong></button>
+          <button class="mat-winner red" type="submit" name="winner" value="red"><span class="mat-corner">Red won</span><strong><%= now.red.name %></strong></button>
+        </form>
+      <% } %>
+      <details class="card fold">
+        <summary><h3>Decide another way</h3></summary>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/bouts/<%= now.id %>">
+          <%- back() %>
+          <div class="field">
+            <label for="win-type">How it was won</label>
+            <select id="win-type" name="win_type">
+              <% ['RSC', 'WDR', 'DSQ', 'RPF'].forEach((code) => { %><option value="<%= code %>"><%= POOMSAE_WIN_TYPES[code] %></option><% }) %>
+            </select>
+          </div>
+          <div class="actions">
+            <button class="btn secondary" type="submit" name="winner" value="blue"><%= now.blue.name %> (blue) wins</button>
+            <button class="btn secondary" type="submit" name="winner" value="red"><%= now.red.name %> (red) wins</button>
+          </div>
+        </form>
+      </details>
     <% } else if (blockedBy) { %>
       <h2>Waiting</h2>
       <p class="empty">Bout <%= blockedBy.number %> is waiting for an earlier result, probably on another court. This page updates when it's ready.</p>
@@ -90,13 +110,15 @@
       <% if (!last) { %>
         <p class="empty">No results yet.</p>
       <% } else if (last.kind === 'perform') { const own = marks.get(last.id); %>
-        <p><strong><%= last.name %></strong> scored <strong><%= formatScore(last.score) %></strong><% if (own && own.length > 1) { %> <span class="hint">(judges <%= own.map(formatScore).join(', ') %>)</span><% } %><br><span class="hint"><%= last.title %></span></p>
+        <% const lastState = lastPerformances[0] && lastPerformances[0].state; %>
+        <p><strong><%= last.name %></strong> <%= last.disqualified ? 'was disqualified' : 'scored' %> <% if (last.score !== null) { %><strong><%= formatScore(last.score) %></strong><% } %><% if (own && own.length > 1) { %> <span class="hint">(judges <%= own.map(formatScore).join(', ') %>)</span><% } %><br><span class="hint"><%= last.title %></span></p>
+        <% if (lastState && lastState.result) { %><p class="hint"><%= lastState.sheet.first.label %> <%= lastState.result.first.toFixed(2) %> · <%= lastState.sheet.second.label %> <%= lastState.result.second.toFixed(2) %><%= lastState.result.penalty ? ` · penalty −${lastState.result.penalty.toFixed(2)}` : '' %></p><% } %>
         <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= last.id %>/score" data-confirm="Clear the score of <%= last.name %>?">
           <%- back() %>
           <button class="btn danger" type="submit">Clear this score</button>
         </form>
       <% } else { %>
-        <p><strong><%= last.winner.name %></strong> won bout <%= last.number %><br><span class="hint"><%= last.title %></span></p>
+        <p><strong><%= last.winner.name %></strong> won bout <%= last.number %><%= last.winType ? ` (${POOMSAE_WIN_TYPES[last.winType]})` : '' %><br><span class="hint"><%= last.title %><% lastPerformances.forEach((p) => { if (p.state.result) { %> · <%= p.name %> <%= p.state.result.score.toFixed(2) %><% } }) %></span></p>
         <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/bouts/<%= last.id %>" data-confirm="Undo the result of bout <%= last.number %>?">
           <%- back() %>
           <input type="hidden" name="action" value="clear">
@@ -112,15 +134,16 @@
 <div class="mat-main mat-extra">
   <section class="card" id="judges">
     <h2>Judges on their phones</h2>
-    <p class="sub">Each judge logs in with an official account on their phone, opens this court and taps their judge number. They then score each performer on now, and the score saves once all <%= judges %> have scored.</p>
+    <p class="sub">Each judge logs in with an official account on their phone, opens this court and taps their judge number. They fill in a sheet for each poomsae of each performer on now, and the score saves once all <%= judges %> have sent theirs.</p>
     <div class="actions">
       <% for (let j = 1; j <= judges; j += 1) { %><a class="btn secondary" href="/admin/competitions/<%= competition.id %>/poomsae/judge/<%= day %>/<%= court %>/<%= j %>">Score as judge <%= j %></a><% } %>
     </div>
   </section>
 </div>
 <div class="mat-how"><%- include('../partials/how_page', { points: [
-  'Enter the performer\'s score, or tap the winner of a bracket bout. The court screen updates at once.',
-  judges > 1 ? `With ${judges} judges, each can score from their phone; the score saves by itself once all have.` : null,
+  'Judges send a World Taekwondo sheet for each poomsae; the score saves, and a bout is decided, once every sheet is in. The court screen updates at once.',
+  'Penalties and warnings can be given before or after the sheets are in; the score is worked out again. Two warnings disqualify.',
+  'Ties go to presentation (technical skills in freestyle), then the total with every judge\'s marks, then a re-performance.',
   'A score can be changed until the division\'s bracket is drawn.',
   'A bracket result can only be undone while the next bout has no result.',
 ] }) %></div>

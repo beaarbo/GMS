@@ -87,21 +87,8 @@
 
   <section class="card">
     <h2>Poomsae age groups</h2>
-    <p class="sub">Each group covers ages from its minimum to its maximum. A pair or team goes by its oldest athlete. Clear a row's fields to remove it.</p>
-    <div class="table-wrap">
-      <table class="setup-table">
-        <thead><tr><th>Name</th><th>Min age</th><th>Max age</th></tr></thead>
-        <tbody>
-          <% [...poomsaeRows, {}, {}].forEach((row, i) => { %>
-            <tr>
-              <td><input name="poomsae_name" value="<%= row.name || '' %>" aria-label="Poomsae age group <%= i + 1 %> name"></td>
-              <td><input name="poomsae_min" type="number" min="0" value="<%= row.min_age ?? '' %>" aria-label="Poomsae age group <%= i + 1 %> minimum age"></td>
-              <td><input name="poomsae_max" type="number" min="0" value="<%= row.max_age ?? '' %>" aria-label="Poomsae age group <%= i + 1 %> maximum age"></td>
-            </tr>
-          <% }) %>
-        </tbody>
-      </table>
-    </div>
+    <p class="sub">Each group covers ages from its minimum to its maximum. A pair or team goes by its oldest athlete. World Taekwondo uses different groups for individuals, for pairs and teams, and for freestyle; an event with no groups of its own uses the individual ones. Clear a row's fields to remove it.</p>
+    <%- include('../partials/poomsae_age_rows', { rows: poomsaeRows }) %>
   </section>
 
   <div class="actions">

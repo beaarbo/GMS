@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" class="screen-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <noscript><meta http-equiv="refresh" content="<%= refreshSeconds %>"></noscript>
+  <meta name="robots" content="noindex">
+  <title>Court <%= court %> scoreboard · <%= competition.name %></title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<%# Staff only. Shows the breakdown of the last result as soon as every sheet is in. %>
+<body class="screen" data-live-events="/screens/<%= competition.id %>/poomsae/<%= day %>/<%= court %>/events">
+<header class="screen-head">
+  <div>
+    <p class="screen-court">Court <%= court %> · Poomsae scores</p>
+    <p class="screen-sub"><%= competition.name %> · <%= dayLabel %></p>
+  </div>
+  <div class="screen-sub screen-right"><span class="screen-status" id="screen-status" hidden></span></div>
+</header>
+
+<main class="screen-main" data-live-part="main">
+  <% const f2 = (n) => n.toFixed(2); %>
+  <section class="screen-now">
+    <h1 class="screen-label"><%= last ? (last.kind === 'bout' ? `Bout ${last.number}` : 'Last performance') : 'Now' %></h1>
+    <% if (!last) { %>
+      <p class="screen-empty">No scores yet on this court.</p>
+    <% } else { %>
+      <p class="screen-category"><%= last.title %><%= last.kind === 'bout' && last.winType ? ` · ${last.winner.name} won by ${({ PTS: 'score', RPF: 're-performance', RSC: 'referee stopping the contest', WDR: 'withdrawal', DSQ: 'disqualification' })[last.winType]}` : '' %></p>
+      <div class="board-result">
+        <% sides.forEach((p) => { const s = p.state; const won = last.kind === 'bout' && last.winner && last.winner.registrationId === p.entryId; %>
+          <div class="board-side<%= won ? ' winner' : '' %>">
+            <% if (p.side) { %><span class="screen-corner-label <%= p.side %>-text"><%= p.side === 'blue' ? 'Blue' : 'Red' %></span><% } %>
+            <p class="screen-bout"><strong><%= p.name %></strong></p>
+            <p class="screen-sub"><%= p.club %></p>
+            <% if (s.disqualified) { %>
+              <p class="screen-empty">Disqualified</p>
+            <% } else if (s.result) { %>
+              <table class="board-rows">
+                <% s.perForm.forEach((r, i) => { %>
+                  <% if (s.perForm.length > 1) { %><tr><th colspan="2"><%= last.poomsae && last.poomsae[i] ? last.poomsae[i] : `Poomsae ${i + 1}` %></th></tr><% } %>
+                  <tr><th><%= s.sheet.first.label %></th><td><%= f2(r.first) %></td></tr>
+                  <tr><th><%= s.sheet.second.label %></th><td><%= f2(r.second) %></td></tr>
+                <% }) %>
+                <% if (s.result.penalty > 0) { %><tr><th>Penalties</th><td>−<%= f2(s.result.penalty) %></td></tr><% } %>
+                <tr class="total"><th>Total</th><td><%= f2(s.result.score) %></td></tr>
+              </table>
+            <% } else if (last.score !== undefined && last.score !== null) { %>
+              <table class="board-rows"><tr class="total"><th>Total</th><td><%= f2(last.score) %></td></tr></table>
+            <% } %>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+  <section>
+    <h2 class="screen-label">Now</h2>
+    <% if (!now) { %><p class="screen-empty">Nothing on this court right now.</p>
+    <% } else if (now.kind === 'perform') { %><p class="screen-bout"><strong><%= now.name %></strong> <span class="screen-sub"><%= now.club %> · <%= now.title %></span></p>
+    <% } else { %><p class="screen-bout">Bout <%= now.number %>: <strong class="blue-text"><%= now.blue.name %></strong> vs <strong class="red-text"><%= now.red.name %></strong></p><% } %>
+  </section>
+</main>
+</body>
+</html>

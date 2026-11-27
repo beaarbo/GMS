@@ -100,6 +100,7 @@ function readPoomsaeAges(body) {
       name: clean(names[i], 60),
       minRaw: clean(toArray(body.poomsae_min)[i]),
       maxRaw: clean(toArray(body.poomsae_max)[i]),
+      family: ['individual', 'team', 'freestyle'].includes(toArray(body.poomsae_family)[i]) ? toArray(body.poomsae_family)[i] : 'individual',
     }))
     .filter((g) => g.name || g.minRaw || g.maxRaw)
     .map((g) => ({ ...g, min_age: g.minRaw === '' ? NaN : Number(g.minRaw), max_age: g.maxRaw === '' ? NaN : Number(g.maxRaw) }));

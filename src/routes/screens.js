@@ -4,7 +4,7 @@
 // see only what has been published (the kyorugi bout list, each poomsae stage),
 // with short names when the organiser chose them, and photos are for staff only.
 const express = require('express');
-const { listBouts, getEventDates, poomsaeCourtItems, poomsaeCourtQueue, listBoutCalls, calledBouts, calledDivision, callTime, callText, courtList } = require('../services');
+const { listBouts, getEventDates, poomsaeCourtItems, poomsaeCourtQueue, listBoutCalls, calledBouts, calledDivision, callTime, callText, courtList, itemPerformances, performanceState } = require('../services');
 const { formatDay } = require('../divisions');
 const { hasPoomsae } = require('../poomsae');
 const { forVisitor } = require('../settings');
@@ -201,6 +201,30 @@ router.get('/:id(\\d+)/poomsae/:day(\\d+)/:court(\\d+)', screenCompetition('poom
     refreshSeconds: REFRESH_SECONDS,
     updatedAt: updatedAt(),
   }));
+});
+
+// The live scoreboard for a poomsae court: what's on now and, for the last finished
+// performance or bout, each side's breakdown (each poomsae's halves, penalties, total).
+// Staff only: it's for the venue screen, and coaches and visitors see the court screen.
+router.get('/:id(\\d+)/poomsae/:day(\\d+)/:court(\\d+)/scoreboard', screenCompetition('poomsae'), (req, res) => {
+  if (!isStaff(req.user)) return notFound(res);
+  const { db } = req.app.locals;
+  const day = Number(req.params.day);
+  const court = Number(req.params.court);
+  const queue = poomsaeCourtQueue(db, req.competition, day, court);
+  if (queue.items.length === 0) return notFound(res);
+  const last = queue.recent[0] || null;
+  res.render('screens/poomsae_scoreboard', {
+    title: `Court ${court} · Scoreboard`,
+    competition: req.competition,
+    court,
+    day,
+    dayLabel: dayLabelOf(getEventDates(db, req.competition.id), day),
+    now: queue.now,
+    last,
+    sides: last ? itemPerformances(last).map((p) => ({ ...p, state: performanceState(db, req.competition, p.entryId, p.boutId) })) : [],
+    refreshSeconds: REFRESH_SECONDS,
+  });
 });
 
 // A server-sent event stream for one screen: "change" whenever the competition

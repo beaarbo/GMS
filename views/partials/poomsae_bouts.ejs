@@ -161,7 +161,7 @@
         <% const stages = [
           ['list', d.mode === 'cut' ? 'Score round' : 'Performance list', ['score', 'cut'].includes(d.mode), d.listPoomsae, d.scored === 0],
           ['bracket', 'Bracket', ['bracket', 'cut'].includes(d.mode), d.bracketPoomsae, !(d.bouts && d.bouts.some((b) => b.winner))],
-        ].filter(([, , applies]) => applies); %>
+        ].filter(([, , applies]) => applies && !d.freestyle); %>
         <div class="poomsae-draws">
           <% stages.forEach(([stage, label, , names, open]) => { %>
             <div class="poomsae-draw" id="poomsae-draw-<%= d.key %>-<%= stage %>">

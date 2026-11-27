@@ -42,7 +42,12 @@ const {
   clearPoomsaeOrder,
   poomsaeBoutList,
   poomsaeCourtQueue,
-  submitJudgeMark,
+  submitSheet,
+  clearJudgeSheets,
+  recordPerformanceCall,
+  recordReperformance,
+  performanceState,
+  itemPerformances,
   drawPoomsaeBracket,
   deletePoomsaeBracket,
   recordPoomsaeBout,
@@ -51,7 +56,10 @@ const {
   hasPoomsaeScores,
   loadJudgeMarks,
 } = require('../services');
-const { parseDesignated, hasKyorugi, hasPoomsae, parseScore, formatScore, poomsaeDivisionTitle, poomsaeMedalTable, POOMSAE_FORMATS, MAX_CUT, JUDGE_COUNTS, judgesScore } = require('../poomsae');
+const {
+  parseDesignated, hasKyorugi, hasPoomsae, parseScore, formatScore, poomsaeDivisionTitle, poomsaeMedalTable, POOMSAE_FORMATS, MAX_CUT, JUDGE_COUNTS, judgesScore,
+  readSheet, sheetParts, partStart, sheetFor, POOMSAE_PENALTIES, POOMSAE_WIN_TYPES, WARNINGS_TO_DISQUALIFY,
+} = require('../poomsae');
 const { notifyPoomsaeDecisions, notifyPoomsaePublished } = require('../notifications');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const { computeMedals, WIN_TYPES, readBoutScore } = require('../bracket');
@@ -594,7 +602,13 @@ router.get('/competitions/:id(\\d+)/poomsae/mat/:day(\\d+)/:court(\\d+)', (req, 
   if (queue.items.length === 0) return notFound(res);
   const date = getEventDates(db, req.competition.id)[day - 1];
   const last = queue.recent[0] || null;
+  const withState = (item) => (item ? itemPerformances(item).map((p) => ({ ...p, state: performanceState(db, req.competition, p.entryId, p.boutId) })) : []);
   return res.render('admin/poomsae_mat', {
+    nowPerformances: withState(queue.now),
+    lastPerformances: withState(last),
+    POOMSAE_PENALTIES,
+    POOMSAE_WIN_TYPES,
+    WARNINGS_TO_DISQUALIFY,
     title: `Court ${court} poomsae results`,
     competition: req.competition,
     day,
@@ -624,10 +638,25 @@ router.get('/competitions/:id(\\d+)/poomsae/judge/:day(\\d+)/:court(\\d+)/:judge
   const { db } = req.app.locals;
   const { day, court, judge } = req.seat;
   const queue = poomsaeCourtQueue(db, req.competition, day, court);
-  const marks = loadJudgeMarks(db, req.competition.id);
   const date = getEventDates(db, req.competition.id)[day - 1];
-  const current = queue.now && queue.now.kind === 'perform' ? marks.get(queue.now.id) || [] : [];
+  // The sheets this judge sends for what's on now, in the order it's performed:
+  // each poomsae in turn, blue before red in a bout. ?edit= reopens one already sent.
+  const performances = queue.now ? itemPerformances(queue.now).map((p) => ({ ...p, state: performanceState(db, req.competition, p.entryId, p.boutId) })) : [];
+  const forms = performances.length > 0 ? performances[0].state.sheet.forms : 0;
+  const tasks = [];
+  for (let form = 1; form <= forms; form += 1) {
+    performances.forEach((p) => tasks.push({ ...p, form, key: `${p.entryId}-${p.boutId}-${form}`, mine: p.state.forms[form - 1][judge - 1] || null }));
+  }
+  const open = tasks.filter((t) => !t.state.complete && !t.state.disqualified);
+  const task = open.find((t) => t.key === String(req.query.edit || '')) || open.find((t) => !t.mine) || null;
   return res.render('judge', {
+    performances,
+    tasks,
+    open,
+    task,
+    forms,
+    sheetParts,
+    partStart,
     title: `Judge ${judge}`,
     competition: req.competition,
     judge,
@@ -635,9 +664,7 @@ router.get('/competitions/:id(\\d+)/poomsae/judge/:day(\\d+)/:court(\\d+)/:judge
     court,
     dayLabel: date ? `Day ${day} · ${formatDay(date)}` : `Day ${day}`,
     now: queue.now,
-    next: queue.next.filter((i) => i.kind === 'perform'),
-    mine: current[judge - 1] ?? null,
-    sent: current.filter((m) => m !== undefined).length,
+    next: queue.next,
     path: judgePath(req.competition, day, court, judge),
     events: `/screens/${req.competition.id}/poomsae/${day}/${court}/events`,
     matPath: `/admin/competitions/${req.competition.id}/poomsae/mat/${day}/${court}`,
@@ -647,17 +674,18 @@ router.get('/competitions/:id(\\d+)/poomsae/judge/:day(\\d+)/:court(\\d+)/:judge
 router.post('/competitions/:id(\\d+)/poomsae/judge/:day(\\d+)/:court(\\d+)/:judge(\\d+)', judgeSeat, (req, res) => {
   const { db } = req.app.locals;
   const { day, court, judge } = req.seat;
-  const parsed = parseScore(req.body.score);
-  const result = !parsed.ok ? parsed
-    : parsed.score === null ? { ok: false, error: 'Enter your score, such as 7.8.' }
-      : submitJudgeMark(db, req.competition, req.seat, req.body.entry, parsed.score);
+  const target = { entryId: Number(req.body.entry), boutId: Number(req.body.bout || 0), form: Number(req.body.form) };
+  const entry = Number.isInteger(target.entryId) ? db.prepare('SELECT event FROM poomsae_entries WHERE id = ? AND competition_id = ?').get(target.entryId, req.competition.id) : null;
+  const parsed = entry ? readSheet(sheetFor(entry.event), req.body) : { ok: false, error: 'That performance was not found.' };
+  const result = parsed.ok ? submitSheet(db, req.competition, req.seat, target, parsed.marks) : parsed;
   if (!result.ok) req.flash('error', result.error);
   else {
-    req.logActivity('poomsae.judge_mark', `Judge ${judge} (court ${court} poomsae, day ${day}) scored ${result.performer.name} (${result.performer.club})`, req.competition.id);
-    if (result.complete) {
-      req.logActivity('poomsae.scored', `Poomsae score ${formatScore(result.score)} for ${result.performer.name} (${result.performer.club}) from the judges`, req.competition.id);
+    const where = `judge ${judge}, court ${court} poomsae, day ${day}`;
+    req.logActivity('poomsae.judge_sheet', `Sheet for poomsae ${target.form} of ${result.name} from ${where}`, req.competition.id);
+    if (result.state.result) {
+      req.logActivity('poomsae.scored', `Poomsae score ${formatScore(result.state.result.score)} for ${result.name} from the judges' sheets`, req.competition.id);
     }
-    req.flash('success', result.complete ? `Thank you. Every judge has scored ${result.performer.name}.` : `Your score for ${result.performer.name} is in. You can change it until every judge has scored.`);
+    req.flash('success', result.state.complete ? `Thank you. Every judge has scored ${result.name}.` : `Sent. You can change it until every judge has sent theirs.`);
   }
   return res.redirect(judgePath(req.competition, day, court, judge));
 });
@@ -938,13 +966,14 @@ router.post('/competitions/:id(\\d+)/poomsae/bouts/:boutId(\\d+)', (req, res) =>
   const { divisions } = poomsaeOverview(db, competition);
   const division = divisions.find((d) => d.key === bout.division_key);
   const before = division.bouts.find((b) => b.id === bout.id);
-  const result = recordPoomsaeBout(db, competition.id, bout.id, clearing ? null : req.body.winner);
+  const winType = POOMSAE_WIN_TYPES[req.body.win_type] ? req.body.win_type : null;
+  const result = recordPoomsaeBout(db, competition.id, bout.id, clearing ? null : req.body.winner, winType);
   if (!result.ok) req.flash('error', result.error);
   else if (clearing) {
     req.logActivity('poomsae.bout_cleared', `Undid poomsae Bout ${bout.bout_number} in ${division.title}, ${before.blue.name} vs ${before.red.name}. The winner had been ${before.winner.name}`, competition.id);
   } else {
     const winner = req.body.winner === 'blue' ? before.blue : before.red;
-    req.logActivity('poomsae.bout_won', `${winner.name} won poomsae Bout ${bout.bout_number} in ${division.title}, ${before.blue.name} vs ${before.red.name}`, competition.id);
+    req.logActivity('poomsae.bout_won', `${winner.name} won poomsae Bout ${bout.bout_number} in ${division.title}, ${before.blue.name} vs ${before.red.name}${winType ? ` (${POOMSAE_WIN_TYPES[winType]})` : ''}`, competition.id);
   }
   return res.redirect(poomsaeMatReturn(req) || sharedPageReturn(req, `result-division-${bout.division_key}`));
 });
@@ -1016,6 +1045,60 @@ function readScore(body, judges) {
   const marks = parsed.map((p) => p.score);
   return { ok: true, score: judgesScore(marks), marks };
 }
+
+const performancePath = '/competitions/:id(\\d+)/poomsae/performances/:entryId(\\d+)/:boutId(\\d+)';
+function performanceName(db, req) {
+  const entry = getPoomsaeEntry(db, req.competition.id, req.params.entryId);
+  return entry ? entry.names : null;
+}
+
+router.post(`${performancePath}/call`, (req, res) => {
+  const { db } = req.app.locals;
+  const name = performanceName(db, req);
+  if (!name) return notFound(res);
+  const entryId = Number(req.params.entryId);
+  const boutId = Number(req.params.boutId);
+  const call = req.body.penalty
+    ? { penalty: String(req.body.penalty), remove: req.body.remove === '1' }
+    : { warning: req.body.warning === '-1' ? -1 : 1 };
+  const result = recordPerformanceCall(db, req.competition, entryId, boutId, call);
+  if (!result.ok) req.flash('error', `${name}: ${result.error}`);
+  else {
+    const what = call.penalty
+      ? `${call.remove ? 'Took back' : 'Gave'} the penalty "${POOMSAE_PENALTIES[call.penalty].label}" (−${POOMSAE_PENALTIES[call.penalty].points})`
+      : `${call.warning > 0 ? 'Gave' : 'Took back'} a warning (now ${result.state.warnings})`;
+    req.logActivity('poomsae.call', `${what} for ${name}${boutId ? ` in bout id ${boutId}` : ''}`, req.competition.id);
+    if (result.state.disqualified && call.warning > 0) req.flash('success', `${name} has ${WARNINGS_TO_DISQUALIFY} warnings and is disqualified.`);
+  }
+  return res.redirect(poomsaeMatReturn(req) || sharedPageReturn(req, `result-entry-${entryId}`));
+});
+
+router.post(`${performancePath}/clear-judge`, (req, res) => {
+  const { db } = req.app.locals;
+  const name = performanceName(db, req);
+  if (!name) return notFound(res);
+  const judge = Number(req.body.judge);
+  const result = clearJudgeSheets(db, req.competition, Number(req.params.entryId), Number(req.params.boutId), judge);
+  if (!result.ok) req.flash('error', `${name}: ${result.error}`);
+  else {
+    req.logActivity('poomsae.sheet_cleared', `Cleared judge ${judge}'s sheet for ${name}, so they can send it again`, req.competition.id);
+    req.flash('success', `Judge ${judge} can send their sheet for ${name} again.`);
+  }
+  return res.redirect(poomsaeMatReturn(req) || sharedPageReturn(req));
+});
+
+// Tied entries in a score round re-perform: who won (or clear=1 to take them all back).
+router.post('/competitions/:id(\\d+)/poomsae/:entryId(\\d+)/reperformance', (req, res) => {
+  const { db } = req.app.locals;
+  const clearing = req.body.clear === '1';
+  const result = recordReperformance(db, req.competition, Number(req.params.entryId), { clear: clearing });
+  if (!result.ok) req.flash('error', result.error);
+  else {
+    const title = poomsaeDivisionTitle(result.entry);
+    req.logActivity('poomsae.reperformance', clearing ? `Took back the re-performance results in ${title}` : `${result.entry.names} won the re-performance in ${title}`, req.competition.id);
+  }
+  return res.redirect(poomsaeMatReturn(req) || sharedPageReturn(req, `result-entry-${req.params.entryId}`));
+});
 
 // Where to go back to when a form came from the poomsae mat page.
 function poomsaeMatReturn(req) {

@@ -576,6 +576,7 @@ router.get('/competitions/:id(\\d+)/poomsae', (req, res) => {
       ...f,
       age: competitionAge(f.date_of_birth, competition.event_date, competition.age_basis),
       fits: placeEntry({ event: 'individual', members: [f], competition, ageGroups: setup.poomsaeAgeGroups, beltGroups: setup.beltGroups }),
+      fitsFor: Object.fromEntries(Object.keys(POOMSAE_EVENTS).map((event) => [event, placeEntry({ event, members: [f], competition, ageGroups: setup.poomsaeAgeGroups, beltGroups: setup.beltGroups, checkSize: false })])),
     }));
   const entries = listPoomsaeEntries(db, competition.id, { clubId: req.user.club_id });
   // Places need every club's scores, but only this club's entries are listed. Like
@@ -592,7 +593,7 @@ router.get('/competitions/:id(\\d+)/poomsae', (req, res) => {
     athletes,
     free: Object.fromEntries(Object.keys(POOMSAE_EVENTS).map((event) => {
       const taken = inEvent(event);
-      return [event, athletes.filter((a) => a.has_document && a.fits.ok && !taken.has(a.id))];
+      return [event, athletes.filter((a) => a.has_document && a.fitsFor[event].ok && !taken.has(a.id))];
     })),
     entries: entries.map((e) => {
       const division = divisionOf.get(e.id);
@@ -625,11 +626,11 @@ router.post('/competitions/:id(\\d+)/poomsae/enter', (req, res) => {
   const event = POOMSAE_EVENTS[req.body.event] ? req.body.event : null;
   if (!event) return notFound(res);
   // Individuals are ticked in a list, each its own entry. A pair or team is one entry.
-  const groups = event === 'individual'
+  const groups = POOMSAE_EVENTS[event].size === 1
     ? toArray(req.body.fighter_ids).map((id) => [id])
     : [toArray(req.body.member).filter(Boolean)];
   if (groups.length === 0 || groups[0].length === 0) {
-    req.flash('error', event === 'individual' ? 'Select at least one athlete.' : `Choose the athletes for the ${event}.`);
+    req.flash('error', POOMSAE_EVENTS[event].size === 1 ? 'Select at least one athlete.' : `Choose the athletes for the ${POOMSAE_EVENTS[event].label.toLowerCase()}.`);
     return res.redirect(poomsaePath(competition));
   }
   let entered = 0;
@@ -645,7 +646,7 @@ router.post('/competitions/:id(\\d+)/poomsae/enter', (req, res) => {
       req.flash('error', `${names || POOMSAE_EVENTS[event].label}: ${result.error}`);
     }
   });
-  if (entered > 0) req.flash('success', `${entered} ${event} entr${entered === 1 ? 'y' : 'ies'} submitted for approval.`);
+  if (entered > 0) req.flash('success', `${entered} ${POOMSAE_EVENTS[event].label.toLowerCase()} entr${entered === 1 ? 'y' : 'ies'} submitted for approval.`);
   return res.redirect(poomsaePath(competition));
 });
 

@@ -32,7 +32,23 @@
             <tbody>
               <% ranked.forEach((e) => { %>
                 <tr id="result-entry-<%= e.id %>">
-                  <td class="nowrap"><% if (e.place) { %><strong><%= placeText(e.place) %></strong><% if (d.mode === 'cut') { %><div class="hint"><%= e.place <= d.cut ? 'Qualified' : 'Out' %></div><% } %><% } %></td>
+                  <td class="nowrap"><% if (e.place) { %><strong><%= placeText(e.place) %></strong><% if (d.mode === 'cut') { %><div class="hint"><%= e.place <= d.cut ? 'Qualified' : 'Out' %></div><% } %><% } %>
+                    <% if (e.disqualified) { %><span class="badge rejected">Disqualified</span><% } %>
+                    <% if (e.tied && scoring) { %>
+                      <div class="hint">Tied: re-perform</div>
+                      <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= e.id %>/reperformance" class="inline-form">
+                        <input type="hidden" name="_csrf" value="<%= csrf %>">
+                        <input type="hidden" name="back" value="results"><input type="hidden" name="event" value="<%= event || '' %>">
+                        <button class="btn secondary small" type="submit">Won re-performance</button>
+                      </form>
+                    <% } else if (e.tie_break && scoring) { %>
+                      <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= e.id %>/reperformance" class="inline-form" data-confirm="Take back the re-performance results in this division?">
+                        <input type="hidden" name="_csrf" value="<%= csrf %>">
+                        <input type="hidden" name="back" value="results"><input type="hidden" name="event" value="<%= event || '' %>"><input type="hidden" name="clear" value="1">
+                        <button class="btn danger small" type="submit">Won re-performance · Undo</button>
+                      </form>
+                    <% } %>
+                  </td>
                   <td class="num"><%= e.perform_order || '' %></td>
                   <td><strong><%= e.names %></strong></td>
                   <td><%= e.club_label || e.club_name %></td>
@@ -49,6 +65,7 @@
                           </span>
                           <% if (e.score !== null) { %><strong class="judge-total"><%= formatScore(e.score) %></strong><% } %>
                         <% } %>
+                        <% if (e.second_score !== null && e.second_score !== undefined) { %><span class="hint">(<%= e.first_score.toFixed(2) %> + <%= e.second_score.toFixed(2) %><%= JSON.parse(e.penalties).length ? ', penalties' : '' %>)</span><% } %>
                         <button class="btn secondary small" type="submit">Save</button>
                       </form>
                       <% if (e.score !== null) { %>

@@ -1,0 +1,58 @@
+<%# One performance on the poomsae mat: the judges' sheets, the referee's calls and,
+    once every sheet is in, the result. Pass p ({ entryId, boutId, side, name, state }),
+    competition, back (hidden fields), POOMSAE_PENALTIES, WARNINGS_TO_DISQUALIFY. %>
+<% const s = p.state; const base = `/admin/competitions/${competition.id}/poomsae/performances/${p.entryId}/${p.boutId}`; %>
+<% const judges = competition.poomsae_judges; const f2 = (n) => n.toFixed(2); %>
+<div class="perf-panel<%= p.side ? ` ${p.side}` : '' %>">
+  <h3><% if (p.side) { %><span class="mat-corner"><%= p.side === 'blue' ? 'Blue' : 'Red' %></span> <% } %><%= p.name %>
+    <% if (s.disqualified) { %><span class="badge rejected">Disqualified</span><% } %></h3>
+  <ul class="perf-sheets">
+    <% s.forms.forEach((form, i) => { %>
+      <li><%= s.sheet.forms > 1 ? `Poomsae ${i + 1}` : 'Sheets' %>:
+        <% form.forEach((sheet, j) => { %><span class="judge-dot<%= sheet ? ' sent' : '' %>" title="Judge <%= j + 1 %><%= sheet ? ' sent' : ' waiting' %>"><%= j + 1 %></span><% }) %>
+        <span class="hint"><%= s.sent[i] %> of <%= judges %></span>
+      </li>
+    <% }) %>
+  </ul>
+  <% if (s.result) { %>
+    <p class="perf-result"><%= s.sheet.first.label %> <strong><%= f2(s.result.first) %></strong> · <%= s.sheet.second.label %> <strong><%= f2(s.result.second) %></strong><% if (s.result.penalty > 0) { %> · Penalty <strong>−<%= f2(s.result.penalty) %></strong><% } %> · Score <strong class="perf-score"><%= f2(s.result.score) %></strong></p>
+  <% } %>
+  <div class="perf-calls">
+    <% Object.entries(POOMSAE_PENALTIES).forEach(([code, pen]) => { const given = s.penalties.filter((c) => c === code).length; %>
+      <form method="post" action="<%= base %>/call" class="inline-form">
+        <%- back %><input type="hidden" name="penalty" value="<%= code %>">
+        <button class="btn secondary small" type="submit"><%= pen.label %> −<%= pen.points %></button>
+      </form>
+      <% if (given > 0) { %>
+        <form method="post" action="<%= base %>/call" class="inline-form">
+          <%- back %><input type="hidden" name="penalty" value="<%= code %>"><input type="hidden" name="remove" value="1">
+          <button class="btn danger small" type="submit" aria-label="Take back one <%= pen.label %> penalty">×<%= given %> Undo</button>
+        </form>
+      <% } %>
+    <% }) %>
+    <form method="post" action="<%= base %>/call" class="inline-form"<%- s.warnings + 1 >= WARNINGS_TO_DISQUALIFY ? ` data-confirm="A ${WARNINGS_TO_DISQUALIFY}nd warning disqualifies ${p.name}. Give it?"` : '' %>>
+      <%- back %><input type="hidden" name="warning" value="1">
+      <button class="btn secondary small" type="submit">Warning (kyeong-go)</button>
+    </form>
+    <% if (s.warnings > 0) { %>
+      <form method="post" action="<%= base %>/call" class="inline-form">
+        <%- back %><input type="hidden" name="warning" value="-1">
+        <button class="btn danger small" type="submit">Warnings: <%= s.warnings %> · Undo</button>
+      </form>
+    <% } %>
+  </div>
+  <% const sentBy = [...new Set(s.forms.flatMap((form) => form.map((sheet, j) => (sheet ? j + 1 : null)).filter(Boolean)))]; %>
+  <% if (sentBy.length > 0) { %>
+    <details class="menu">
+      <summary>Clear a judge's sheet</summary>
+      <div class="menu-list">
+        <% sentBy.forEach((j) => { %>
+          <form method="post" action="<%= base %>/clear-judge" data-confirm="Clear judge <%= j %>'s sheets for <%= p.name %>? They send them again.">
+            <%- back %><input type="hidden" name="judge" value="<%= j %>">
+            <button type="submit">Judge <%= j %></button>
+          </form>
+        <% }) %>
+      </div>
+    </details>
+  <% } %>
+</div>

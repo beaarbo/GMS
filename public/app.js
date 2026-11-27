@@ -860,3 +860,63 @@ document.querySelectorAll('[data-generate-password]').forEach((button) => {
     input.select();
   });
 });
+
+// Poomsae score sheets on a judge's phone: big −0.1 / −0.3 buttons (with Undo) for
+// accuracy mistakes, and − / + for each part, with the halves added up as they go.
+// Without JavaScript the number boxes underneath work on their own.
+document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
+  const start = Number(sheet.dataset.start) || 0;
+  const counts = [...sheet.querySelectorAll('[data-count]')];
+  const parts = [...sheet.querySelectorAll('[data-part]')];
+  const taps = [];
+  const fixed = (n) => (Math.round(n * 10) / 10).toFixed(1);
+  const sum = (half) => parts.filter((p) => p.dataset.part === half).reduce((s, p) => s + (Number(p.value) || 0), 0);
+  const show = (selector, value) => {
+    const el = sheet.querySelector(selector);
+    if (el) el.textContent = fixed(value);
+  };
+  function update() {
+    const first = start
+      ? Math.max(0, start - counts.reduce((s, c) => s + (Number(c.value) || 0) * Number(c.dataset.count), 0))
+      : sum('first');
+    const second = sum('second');
+    show('[data-sheet-first]', first);
+    show('[data-sheet-second]', second);
+    const total = sheet.querySelector('[data-sheet-total]');
+    if (total) total.textContent = `${sheet.dataset.firstLabel} ${fixed(first)} · ${sheet.dataset.secondLabel} ${fixed(second)} · Total ${fixed(first + second)}`;
+  }
+  const button = (label, className, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = className;
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      onClick();
+      update();
+    });
+    return b;
+  };
+  if (counts.length > 0) {
+    const pad = document.createElement('div');
+    pad.className = 'sheet-pad';
+    counts.forEach((input) => pad.append(button(`−${input.dataset.count}`, `sheet-tap${input.dataset.count === '0.3' ? ' major' : ''}`, () => {
+      input.value = (Number(input.value) || 0) + 1;
+      taps.push(input);
+    })));
+    pad.append(button('Undo', 'sheet-tap undo', () => {
+      const input = taps.pop() || counts.find((c) => Number(c.value) > 0);
+      if (input && Number(input.value) > 0) input.value = Number(input.value) - 1;
+    }));
+    counts[0].closest('.sheet-counts').before(pad);
+  }
+  parts.forEach((input) => {
+    const step = (delta) => () => {
+      const next = Math.round(((Number(input.value) || 0) + delta) * 10) / 10;
+      input.value = fixed(Math.min(Number(input.max), Math.max(Number(input.min), next)));
+    };
+    input.before(button('−', 'sheet-step-btn', step(-0.1)));
+    input.after(button('+', 'sheet-step-btn', step(0.1)));
+  });
+  sheet.addEventListener('input', update);
+  update();
+});

@@ -225,7 +225,7 @@ function readCompetitionDefaults(body, { kyorugiAges, poomsaeAges }) {
     default_poomsae_minutes: text('default_poomsae_minutes', 3),
     default_poomsae_rest: text('default_poomsae_rest', 3),
     default_kyorugi_ages: JSON.stringify(kyorugiAges.map(({ name, min_age, max_age, male, female }) => ({ name, min_age, max_age, male, female }))),
-    default_poomsae_ages: JSON.stringify(poomsaeAges.map(({ name, min_age, max_age }) => ({ name, min_age, max_age }))),
+    default_poomsae_ages: JSON.stringify(poomsaeAges.map(({ name, min_age, max_age, family }) => ({ name, min_age, max_age, family }))),
   };
   const errors = [
     ...validateSetup({ ageGroups: kyorugiAges, beltGroups: DEFAULT_BELT_GROUPS }),

@@ -16,8 +16,8 @@ const {
 } = require('./divisions');
 const { buildBracket, roundsFromSlots, seededSlots, slotsAreValid, assignCourts, scheduleCourt, formatTime, layoutBracket, computeMedals, medalTable, clubAthleteSummary } = require('./bracket');
 const {
-  placeEntry, POOMSAE_EVENTS, POOMSAE_GENDERS, poomsaeDivisionTitle, rankEntries, divisionMode, bracketEntrants, poomsaeMedalists, schedulePoomsae, hasKyorugi, hasPoomsae, judgesScore,
-  defaultDesignated, pickPoomsae, entryResult,
+  placeEntry, POOMSAE_EVENTS, POOMSAE_GENDERS, poomsaeDivisionTitle, rankEntries, divisionMode, bracketEntrants, poomsaeMedalists, schedulePoomsae, hasKyorugi, hasPoomsae,
+  defaultDesignated, pickPoomsae, entryResult, sheetFor, performanceScore, compareResults, POOMSAE_PENALTIES, POOMSAE_WIN_TYPES, WARNINGS_TO_DISQUALIFY,
 } = require('./poomsae');
 const { logActivity } = require('./activity');
 const { signalUsers } = require('./live');
@@ -200,7 +200,7 @@ function loadDivisionSetup(db, competitionId) {
     weightClasses: db
       .prepare('SELECT * FROM weight_classes WHERE competition_id = ? ORDER BY max_kg IS NULL, max_kg')
       .all(competitionId),
-    poomsaeAgeGroups: db.prepare('SELECT * FROM poomsae_age_groups WHERE competition_id = ? ORDER BY min_age').all(competitionId),
+    poomsaeAgeGroups: db.prepare("SELECT * FROM poomsae_age_groups WHERE competition_id = ? ORDER BY CASE family WHEN 'individual' THEN 0 WHEN 'team' THEN 1 ELSE 2 END, min_age").all(competitionId),
   };
 }
 
@@ -248,15 +248,18 @@ function savePoomsaeAgeGroups(db, competitionId, groups) {
   db.transaction(() => {
     if (countRegistrations(db, competitionId) > 0) throw new Error('Division setup is locked once registrations exist.');
     db.prepare('DELETE FROM poomsae_age_groups WHERE competition_id = ?').run(competitionId);
-    const insert = db.prepare('INSERT INTO poomsae_age_groups (competition_id, name, min_age, max_age, designated) VALUES (?, ?, ?, ?, ?)');
-    groups.forEach((g) => insert.run(competitionId, g.name, g.min_age, g.max_age, JSON.stringify(g.designated || defaultDesignated(g.name))));
+    const insert = db.prepare('INSERT INTO poomsae_age_groups (competition_id, name, min_age, max_age, designated, family) VALUES (?, ?, ?, ?, ?, ?)');
+    groups.forEach((g) => {
+      const family = g.family || 'individual';
+      insert.run(competitionId, g.name, g.min_age, g.max_age, JSON.stringify(g.designated || (family === 'freestyle' ? [] : defaultDesignated(g.name))), family);
+    });
   })();
 }
 
 // Each poomsae age group with its designated poomsae, as [{ id, name, designated: [names] }].
 function listDesignatedPoomsae(db, competitionId) {
-  return db.prepare('SELECT id, name, designated FROM poomsae_age_groups WHERE competition_id = ? ORDER BY min_age').all(competitionId)
-    .map((g) => ({ id: g.id, name: g.name, designated: JSON.parse(g.designated) }));
+  return db.prepare("SELECT id, name, designated, family FROM poomsae_age_groups WHERE competition_id = ? AND family != 'freestyle' ORDER BY family, min_age").all(competitionId)
+    .map((g) => ({ id: g.id, name: g.family === 'team' ? `${g.name} (pairs and teams)` : g.name, designated: JSON.parse(g.designated) }));
 }
 
 // Lists stay editable after a draw: a draw keeps the names it picked.
@@ -279,6 +282,7 @@ function poomsaeDrawDivision(db, competition, key) {
 
 function poomsaeDrawProblem(division, stage) {
   if (!division) return 'That division has no approved entries.';
+  if (division.freestyle) return 'Freestyle has no drawn poomsae.';
   if (stage === 'list' && !['score', 'cut'].includes(division.mode)) return 'This division has no performance list: it goes straight to a bracket.';
   if (stage === 'bracket' && !['bracket', 'cut'].includes(division.mode)) return 'This division is ranked by score, so it has no bracket.';
   if (stage === 'list' && division.scored > 0) return 'Scoring has started, so the poomsae stay as drawn.';
@@ -586,13 +590,15 @@ function hasEntryHistory(db, fighterId) {
 const clubLabel = (alias) => `CASE WHEN ${alias}.country != '' THEN ${alias}.country || ' · ' || ${alias}.name ELSE ${alias}.name END`;
 
 const POOMSAE_SELECT = `
-  SELECT e.*, c.name AS club_name, ${clubLabel('c')} AS club_label, a.name AS age_group, a.min_age, b.name AS belt_group, b.min_rank
+  SELECT e.*, c.name AS club_name, ${clubLabel('c')} AS club_label, a.name AS age_group, a.min_age, b.name AS belt_group, b.min_rank,
+         pf.first_score, pf.second_score, pf.all_total, COALESCE(pf.warnings, 0) AS warnings, COALESCE(pf.penalties, '[]') AS penalties
   FROM poomsae_entries e
   JOIN clubs c ON c.id = e.club_id
   JOIN poomsae_age_groups a ON a.id = e.age_group_id
-  JOIN belt_groups b ON b.id = e.belt_group_id`;
+  JOIN belt_groups b ON b.id = e.belt_group_id
+  LEFT JOIN poomsae_performances pf ON pf.entry_id = e.id AND pf.bout_id = 0`;
 
-const EVENT_ORDER = "CASE e.event WHEN 'individual' THEN 0 WHEN 'pair' THEN 1 ELSE 2 END";
+const EVENT_ORDER = "CASE e.event WHEN 'individual' THEN 0 WHEN 'pair' THEN 1 WHEN 'team' THEN 2 WHEN 'freestyle_individual' THEN 3 WHEN 'freestyle_pair' THEN 4 ELSE 5 END";
 
 // A competition's poomsae entries in division order, each with its athletes.
 // clubId limits it to one club's entries.
@@ -708,22 +714,230 @@ function reviewPoomsae(db, competitionId, entryId, decision, note = '') {
 // Scores count in a ranked division or a score round, never once its bracket is drawn.
 // With several judges, marks are each judge's score and score is worked out from them.
 function recordPoomsaeScore(db, competition, entryId, score, marks = null) {
-  if (competition.status !== 'closed') return { ok: false, error: 'Scores can be recorded once registration closes.' };
-  const entry = db.prepare("SELECT * FROM poomsae_entries WHERE id = ? AND competition_id = ? AND status = 'approved'").get(entryId, competition.id);
-  if (!entry) return { ok: false, error: 'Only approved entries can be scored.' };
-  const key = poomsaeKey(entry);
-  if (hasPoomsaeBracket(db, competition.id, key)) return { ok: false, error: 'The bracket is drawn from these scores. Delete the bracket to change them.' };
-  const { n } = db
-    .prepare("SELECT COUNT(*) AS n FROM poomsae_entries WHERE competition_id = ? AND status = 'approved' AND event = ? AND gender = ? AND age_group_id = ? AND belt_group_id = ?")
-    .get(competition.id, entry.event, entry.gender, entry.age_group_id, entry.belt_group_id);
-  if (divisionMode(divisionRules(competition, loadPoomsaeSettings(db, competition.id).get(key)), n) === 'bracket') return { ok: false, error: 'This division goes straight to single elimination, so it has no scores.' };
+  const entry = db.prepare('SELECT * FROM poomsae_entries WHERE id = ? AND competition_id = ?').get(entryId, competition.id);
+  const problem = scoreRoundProblem(db, competition, entry);
+  if (problem) return { ok: false, error: problem };
   db.transaction(() => {
-    db.prepare("UPDATE poomsae_entries SET score = ?, scored_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END WHERE id = ?").run(score, score, entry.id);
+    db.prepare("UPDATE poomsae_entries SET score = ?, scored_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, tie_break = NULL WHERE id = ?").run(score, score, entry.id);
     db.prepare('DELETE FROM poomsae_judge_scores WHERE entry_id = ?').run(entry.id);
+    // A typed score (or clearing one) starts the performance over: no sheets or calls.
+    db.prepare('DELETE FROM poomsae_sheets WHERE entry_id = ? AND bout_id = 0').run(entry.id);
+    db.prepare('DELETE FROM poomsae_performances WHERE entry_id = ? AND bout_id = 0').run(entry.id);
     const insert = db.prepare('INSERT INTO poomsae_judge_scores (entry_id, judge, score) VALUES (?, ?, ?)');
     if (score !== null && marks) marks.forEach((mark, i) => insert.run(entry.id, i + 1, mark));
   })();
   return { ok: true };
+}
+
+// Why a score-round entry can't be scored now, or null.
+function scoreRoundProblem(db, competition, entry) {
+  if (competition.status !== 'closed') return 'Scores can be recorded once registration closes.';
+  if (!entry || entry.competition_id !== competition.id || entry.status !== 'approved') return 'Only approved entries can be scored.';
+  const key = poomsaeKey(entry);
+  if (hasPoomsaeBracket(db, competition.id, key)) return 'The bracket is drawn from these scores. Delete the bracket to change them.';
+  const { n } = db
+    .prepare("SELECT COUNT(*) AS n FROM poomsae_entries WHERE competition_id = ? AND status = 'approved' AND event = ? AND gender = ? AND age_group_id = ? AND belt_group_id = ?")
+    .get(competition.id, entry.event, entry.gender, entry.age_group_id, entry.belt_group_id);
+  if (divisionMode(divisionRules(competition, loadPoomsaeSettings(db, competition.id).get(key)), n, entry.event) === 'bracket') return 'This division goes straight to single elimination, so it has no scores.';
+  return null;
+}
+
+// ---- World Taekwondo score sheets ----
+// A performance is an entry in a score round (boutId 0) or one side of a bracket
+// bout. Judges send a sheet per poomsae; once all are in, its result is saved and
+// carried on: the entry's score (score round) or the bout's winner (by score).
+
+// Runs fn in a transaction that is undone when fn returns { ok: false }.
+function attempt(db, fn) {
+  const refused = {};
+  try {
+    return db.transaction(() => {
+      const result = fn();
+      if (!result.ok) {
+        refused.result = result;
+        throw refused;
+      }
+      return result;
+    })();
+  } catch (error) {
+    if (error === refused) return refused.result;
+    throw error;
+  }
+}
+
+function performanceRow(db, entryId, boutId) {
+  return db.prepare('SELECT * FROM poomsae_performances WHERE entry_id = ? AND bout_id = ?').get(entryId, boutId)
+    || { penalties: '[]', warnings: 0, first_score: null, second_score: null, all_total: null, score: null };
+}
+
+// A performance as the judges, mat and scoreboard see it: each poomsae's sheets
+// (forms[form - 1][judge - 1], undefined until sent), the referee's calls and,
+// once every sheet is in, the result overall and per poomsae.
+function performanceState(db, competition, entryId, boutId = 0) {
+  const { event } = db.prepare('SELECT event FROM poomsae_entries WHERE id = ?').get(entryId);
+  const sheet = sheetFor(event);
+  const judges = competition.poomsae_judges;
+  const forms = Array.from({ length: sheet.forms }, () => Array(judges).fill(undefined));
+  db.prepare('SELECT * FROM poomsae_sheets WHERE entry_id = ? AND bout_id = ?').all(entryId, boutId).forEach((r) => {
+    if (r.form <= sheet.forms && r.judge <= judges) forms[r.form - 1][r.judge - 1] = { minor: r.minor, major: r.major, parts: JSON.parse(r.parts) };
+  });
+  const row = performanceRow(db, entryId, boutId);
+  const penalties = JSON.parse(row.penalties);
+  const complete = forms.every((f) => f.every(Boolean));
+  return {
+    entryId, boutId, event, sheet, forms, complete,
+    sent: forms.map((f) => f.filter(Boolean).length),
+    penalties, warnings: row.warnings, disqualified: row.warnings >= WARNINGS_TO_DISQUALIFY,
+    result: complete ? performanceScore(sheet, forms, penalties) : null,
+    perForm: complete ? forms.map((f) => performanceScore(sheet, [f])) : null,
+  };
+}
+
+// The performances an item on a court holds: one performer, or a bout's two sides.
+function itemPerformances(item) {
+  if (item.kind === 'perform') return [{ entryId: item.id, boutId: 0, side: null, name: item.name, club: item.club }];
+  return ['blue', 'red'].filter((side) => item[side]).map((side) => ({ entryId: item[side].registrationId, boutId: item.id, side, name: item[side].name, club: item[side].club }));
+}
+
+// Why a performance's sheets or calls can't change now, or null.
+function performanceProblem(db, competition, entryId, boutId) {
+  if (competition.status !== 'closed') return 'Scoring opens once registration closes.';
+  if (boutId === 0) return scoreRoundProblem(db, competition, db.prepare('SELECT * FROM poomsae_entries WHERE id = ?').get(entryId));
+  const bout = db.prepare('SELECT * FROM poomsae_bouts WHERE id = ? AND competition_id = ?').get(boutId, competition.id);
+  if (!bout || bout.is_bye || ![bout.blue_entry_id, bout.red_entry_id].includes(entryId)) return 'That performance was not found.';
+  if (!bout.blue_entry_id || !bout.red_entry_id) return 'Both sides must be known first.';
+  return null;
+}
+
+// Saves a performance's result from its sheets (or clears it while one is
+// missing) and carries it on. Call inside attempt().
+function settlePerformance(db, competition, entryId, boutId) {
+  const state = performanceState(db, competition, entryId, boutId);
+  const r = state.result;
+  db.prepare(
+    `INSERT INTO poomsae_performances (entry_id, bout_id, first_score, second_score, all_total, score) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(entry_id, bout_id) DO UPDATE SET first_score = excluded.first_score, second_score = excluded.second_score,
+       all_total = excluded.all_total, score = excluded.score`
+  ).run(entryId, boutId, r ? r.first : null, r ? r.second : null, r ? r.allTotal : null, r ? r.score : null);
+  if (boutId === 0) {
+    const score = r ? r.score : null;
+    db.prepare("UPDATE poomsae_entries SET score = ?, scored_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, tie_break = NULL WHERE id = ?").run(score, score, entryId);
+    return { ok: true, state };
+  }
+  const decided = settleBout(db, competition, boutId);
+  return decided.ok ? { ...decided, state } : decided;
+}
+
+// A bout decides itself: by disqualification (two warnings), or by score once both
+// sides are complete (compareResults). A tie waits for the mat's re-performance
+// result, and a winner the mat chose another way (RSC, withdrawal, re-performance) stays.
+function settleBout(db, competition, boutId) {
+  const bout = db.prepare('SELECT * FROM poomsae_bouts WHERE id = ?').get(boutId);
+  if (bout.win_type && !['PTS', 'DSQ'].includes(bout.win_type)) return { ok: true };
+  const blue = performanceState(db, competition, bout.blue_entry_id, boutId);
+  const red = performanceState(db, competition, bout.red_entry_id, boutId);
+  let winner = null;
+  let winType = null;
+  if (blue.disqualified !== red.disqualified) {
+    winner = blue.disqualified ? 'red' : 'blue';
+    winType = 'DSQ';
+  } else if (!blue.disqualified && blue.result && red.result) {
+    const asRow = (s) => ({ score: s.result.score, first_score: s.result.first, second_score: s.result.second, all_total: s.result.allTotal });
+    const order = compareResults(blue.sheet, asRow(blue), asRow(red));
+    if (order !== 0) {
+      winner = order < 0 ? 'blue' : 'red';
+      winType = 'PTS';
+    }
+  }
+  const current = bout.winner_entry_id === null ? null : bout.winner_entry_id === bout.blue_entry_id ? 'blue' : 'red';
+  if (current === winner && (bout.win_type || null) === winType) return { ok: true };
+  if (current) {
+    const undone = recordPoomsaeBout(db, competition.id, boutId, null);
+    if (!undone.ok) return undone;
+  }
+  return winner ? recordPoomsaeBout(db, competition.id, boutId, winner, winType) : { ok: true };
+}
+
+// One judge's sheet for one poomsae (form) of a performance on their court, from
+// their phone. seat is { day, court, judge }. It can be sent again until every
+// judge has sent theirs; then the result is saved. Returns { ok, error?, state, name }.
+function submitSheet(db, competition, seat, { entryId, boutId, form }, marks) {
+  const item = poomsaeCourtItems(db, competition)
+    .find((i) => i.day === seat.day && i.court === seat.court && !i.done && (boutId === 0 ? i.kind === 'perform' && i.id === entryId : i.kind === 'bout' && i.id === boutId));
+  const performance = item && itemPerformances(item).find((p) => p.entryId === entryId);
+  if (!performance) return { ok: false, error: 'That performance is not on your court now.' };
+  return attempt(db, () => {
+    const problem = performanceProblem(db, competition, entryId, boutId);
+    if (problem) return { ok: false, error: problem };
+    const before = performanceState(db, competition, entryId, boutId);
+    if (!Number.isInteger(form) || form < 1 || form > before.sheet.forms) return { ok: false, error: 'Choose which poomsae you scored.' };
+    if (before.complete) return { ok: false, error: `Every judge has scored ${performance.name}. Ask the official on the mat to clear your sheet to change it.` };
+    db.prepare(
+      `INSERT INTO poomsae_sheets (entry_id, bout_id, form, judge, minor, major, parts) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(entry_id, bout_id, form, judge) DO UPDATE SET minor = excluded.minor, major = excluded.major, parts = excluded.parts, sent_at = datetime('now')`
+    ).run(entryId, boutId, form, seat.judge, marks.minor, marks.major, JSON.stringify(marks.parts));
+    const settled = settlePerformance(db, competition, entryId, boutId);
+    return settled.ok ? { ...settled, name: performance.name } : settled;
+  });
+}
+
+// The mat takes back one judge's sheets for a performance (both poomsae), so they
+// can send them again. The result is cleared until they do.
+function clearJudgeSheets(db, competition, entryId, boutId, judge) {
+  return attempt(db, () => {
+    const problem = performanceProblem(db, competition, entryId, boutId);
+    if (problem) return { ok: false, error: problem };
+    const removed = db.prepare('DELETE FROM poomsae_sheets WHERE entry_id = ? AND bout_id = ? AND judge = ?').run(entryId, boutId, judge).changes;
+    if (removed === 0) return { ok: false, error: `Judge ${judge} hasn't sent a sheet for this performance.` };
+    return settlePerformance(db, competition, entryId, boutId);
+  });
+}
+
+// The referee's calls on a performance, from the mat: a penalty code added (or
+// taken back with remove), or a warning added (warning: 1) or taken back (-1).
+// The result is worked out again; two warnings disqualify.
+function recordPerformanceCall(db, competition, entryId, boutId, { penalty = null, remove = false, warning = 0 }) {
+  return attempt(db, () => {
+    const problem = performanceProblem(db, competition, entryId, boutId);
+    if (problem) return { ok: false, error: problem };
+    const row = performanceRow(db, entryId, boutId);
+    const penalties = JSON.parse(row.penalties);
+    let { warnings } = row;
+    if (penalty) {
+      if (!POOMSAE_PENALTIES[penalty]) return { ok: false, error: 'Choose a penalty.' };
+      if (!remove) penalties.push(penalty);
+      else if (penalties.includes(penalty)) penalties.splice(penalties.indexOf(penalty), 1);
+      else return { ok: false, error: 'There is no such penalty to take back.' };
+    } else if (warning > 0) warnings += 1;
+    else if (warnings > 0) warnings -= 1;
+    else return { ok: false, error: 'There is no warning to take back.' };
+    db.prepare(
+      `INSERT INTO poomsae_performances (entry_id, bout_id, penalties, warnings) VALUES (?, ?, ?, ?)
+       ON CONFLICT(entry_id, bout_id) DO UPDATE SET penalties = excluded.penalties, warnings = excluded.warnings`
+    ).run(entryId, boutId, JSON.stringify(penalties), warnings);
+    return settlePerformance(db, competition, entryId, boutId);
+  });
+}
+
+// Entries still tied after WT's tie-breaks re-perform; the mat records who won,
+// which places them above the others still tied (tie_break). clear takes back
+// every re-performance result in the division.
+function recordReperformance(db, competition, entryId, { clear = false } = {}) {
+  const entry = getPoomsaeEntry(db, competition.id, entryId);
+  const problem = scoreRoundProblem(db, competition, entry);
+  if (problem) return { ok: false, error: problem };
+  const key = poomsaeKey(entry);
+  const division = poomsaeDivisions(listPoomsaeEntries(db, competition.id), competition, new Map(), loadPoomsaeSettings(db, competition.id)).find((d) => d.key === key);
+  const others = division.entries.filter((e) => e.status === 'approved');
+  if (clear) {
+    others.forEach((e) => db.prepare('UPDATE poomsae_entries SET tie_break = NULL WHERE id = ?').run(e.id));
+    return { ok: true, entry };
+  }
+  const ranked = others.find((e) => e.id === entry.id);
+  if (!ranked || !ranked.tied) return { ok: false, error: `${entry.names} isn't tied with anyone.` };
+  const top = Math.max(0, ...others.map((e) => e.tie_break || 0));
+  db.prepare('UPDATE poomsae_entries SET tie_break = ? WHERE id = ?').run(top + 1, entry.id);
+  return { ok: true, entry };
 }
 
 // Each entry's judges' marks, by entry id: an array with judge N's mark at N - 1,
@@ -846,7 +1060,7 @@ function loadPoomsaeBrackets(db, competitionId, entries) {
     brackets.get(row.division_key).push({
       id: row.id, round: row.round, totalRounds: row.total_rounds, position: row.position, number: row.bout_number,
       time: row.start_time || '', day: row.day, court: row.court,
-      isBye: row.is_bye === 1, blue, red, winner: [blue, red].find((s) => s && s.registrationId === row.winner_entry_id) || null,
+      isBye: row.is_bye === 1, blue, red, winner: [blue, red].find((s) => s && s.registrationId === row.winner_entry_id) || null, winType: row.win_type,
     });
   });
   brackets.forEach((bouts) => bouts.forEach((bout) => {
@@ -872,13 +1086,15 @@ function poomsaeDivisions(entries, competition, brackets = new Map(), settings =
     const bouts = brackets.get(d.key) || null;
     const setting = settings.get(d.key) || null;
     const rules = divisionRules(competition, setting);
-    const mode = divisionMode(rules, approved.length);
+    const mode = divisionMode(rules, approved.length, d.entries[0].event);
+    const freestyle = Boolean(POOMSAE_EVENTS[d.entries[0].event].freestyle);
     const draw = mode === 'score' || bouts ? null : bracketEntrants(rules, approved);
     const place = bouts && bouts.find((b) => b.day);
     const order = approved.filter((e) => e.perform_order !== null).sort((a, b) => a.perform_order - b.perform_order);
     return {
       ...d,
       mode,
+      freestyle,
       entries: [...approved, ...d.entries.filter((e) => e.status === 'pending')],
       scored: approved.filter((e) => e.score !== null).length,
       approved: approved.length,
@@ -950,6 +1166,9 @@ function deletePoomsaeBracket(db, competitionId, key) {
   if (db.prepare('SELECT 1 FROM poomsae_bouts WHERE competition_id = ? AND division_key = ? AND winner_entry_id IS NOT NULL').get(competitionId, key)) {
     return { ok: false, error: 'Clear the bracket results first.' };
   }
+  const bouts = 'SELECT id FROM poomsae_bouts WHERE competition_id = ? AND division_key = ?';
+  db.prepare(`DELETE FROM poomsae_sheets WHERE bout_id IN (${bouts})`).run(competitionId, key);
+  db.prepare(`DELETE FROM poomsae_performances WHERE bout_id IN (${bouts})`).run(competitionId, key);
   const removed = db.prepare('DELETE FROM poomsae_bouts WHERE competition_id = ? AND division_key = ?').run(competitionId, key).changes;
   if (removed === 0) return { ok: false, error: 'That division has no bracket.' };
   applyAllSchedules(db, competitionId);
@@ -1145,12 +1364,13 @@ function poomsaeCourtItems(db, competition, { published = false } = {}) {
   divisions.forEach((d) => {
     if (showLists && d.listCourt) {
       d.order.forEach((e) => items.push({
-        kind: 'perform', id: e.id, day: d.listDay, court: d.listCourt, time: e.perform_time || '', title: d.title,
-        name: e.names, club: e.club_label, clubId: e.club_id, score: e.score, done: e.score !== null, place: e.perform_order, of: d.order.length, poomsae: d.listPoomsae,
+        kind: 'perform', id: e.id, day: d.listDay, court: d.listCourt, time: e.perform_time || '', title: d.title, event: e.event,
+        name: e.names, club: e.club_label, clubId: e.club_id, score: e.score, disqualified: e.warnings >= WARNINGS_TO_DISQUALIFY,
+        done: e.score !== null || e.warnings >= WARNINGS_TO_DISQUALIFY, place: e.perform_order, of: d.order.length, poomsae: d.listPoomsae,
       }));
     }
     if (showBrackets && d.bouts && d.court) {
-      d.bouts.filter((b) => !b.isBye).forEach((b) => items.push({ ...b, kind: 'bout', day: d.day, court: d.court, title: d.title, done: Boolean(b.winner), poomsae: d.bracketPoomsae }));
+      d.bouts.filter((b) => !b.isBye).forEach((b) => items.push({ ...b, kind: 'bout', day: d.day, court: d.court, title: d.title, event: d.entries[0].event, done: Boolean(b.winner), poomsae: d.bracketPoomsae }));
     }
   });
   return items.sort((a, b) => a.day - b.day || a.court - b.court || a.time.localeCompare(b.time) || (a.number || 0) - (b.number || 0));
@@ -1365,30 +1585,6 @@ function competitionResults(db, competition, { published = false, event = null }
   return { divisions, table };
 }
 
-// One judge's mark for a performer on their court, from the judge's phone.
-// seat is { day, court, judge }. The mark can be changed until every judge has
-// sent theirs; then the score is worked out (judgesScore) and saved like one
-// entered on the mat page. Returns { ok, error?, complete, score, performer }.
-function submitJudgeMark(db, competition, seat, entryId, mark) {
-  if (competition.status !== 'closed') return { ok: false, error: 'Scoring opens once registration closes.' };
-  const performer = poomsaeCourtItems(db, competition)
-    .find((i) => i.kind === 'perform' && i.id === Number(entryId) && i.day === seat.day && i.court === seat.court);
-  if (!performer) return { ok: false, error: 'That performer is not on your court.' };
-  if (performer.score !== null) return { ok: false, error: `${performer.name} already has a score. Ask the official on the mat to change it.` };
-  return db.transaction(() => {
-    db.prepare(
-      `INSERT INTO poomsae_judge_scores (entry_id, judge, score) VALUES (?, ?, ?)
-       ON CONFLICT(entry_id, judge) DO UPDATE SET score = excluded.score`
-    ).run(performer.id, seat.judge, mark);
-    const marks = db.prepare('SELECT judge, score FROM poomsae_judge_scores WHERE entry_id = ? AND judge <= ? ORDER BY judge').all(performer.id, competition.poomsae_judges);
-    if (marks.length < competition.poomsae_judges) return { ok: true, complete: false, performer };
-    const all = marks.map((m) => m.score);
-    const score = judgesScore(all);
-    const saved = recordPoomsaeScore(db, competition, performer.id, score, all);
-    return saved.ok ? { ok: true, complete: true, score, performer } : saved;
-  })();
-}
-
 // Removes a division's performance list, while it has no scores.
 function clearPoomsaeOrder(db, competition, key) {
   return db.transaction(() => {
@@ -1478,7 +1674,7 @@ function nextPoomsaeBout(db, bout) {
 
 // Records a bracket winner ('blue' or 'red', or null to clear) and moves them on,
 // as kyorugi results do. A result can't change once the next bout has one.
-function recordPoomsaeBout(db, competitionId, boutId, side) {
+function recordPoomsaeBout(db, competitionId, boutId, side, winType = null) {
   return db.transaction(() => {
     const bout = db.prepare('SELECT * FROM poomsae_bouts WHERE id = ? AND competition_id = ?').get(boutId, competitionId);
     if (!bout || bout.is_bye) return { ok: false, error: 'That bout was not found.' };
@@ -1486,14 +1682,14 @@ function recordPoomsaeBout(db, competitionId, boutId, side) {
     if (next && next.winner_entry_id) return { ok: false, error: `Clear the result of Bout ${next.bout_number} first, because it depends on this one.` };
     if (side === null) {
       if (!bout.winner_entry_id) return { ok: false, error: 'That bout has no result.' };
-      db.prepare('UPDATE poomsae_bouts SET winner_entry_id = NULL WHERE id = ?').run(bout.id);
+      db.prepare('UPDATE poomsae_bouts SET winner_entry_id = NULL, win_type = NULL WHERE id = ?').run(bout.id);
       if (next) db.prepare(`UPDATE poomsae_bouts SET ${column} = NULL WHERE id = ?`).run(next.id);
       return { ok: true };
     }
     if (!bout.blue_entry_id || !bout.red_entry_id) return { ok: false, error: 'Both sides must be known before recording this bout.' };
     const winner = side === 'blue' ? bout.blue_entry_id : side === 'red' ? bout.red_entry_id : null;
     if (!winner) return { ok: false, error: 'Choose a winner.' };
-    db.prepare('UPDATE poomsae_bouts SET winner_entry_id = ? WHERE id = ?').run(winner, bout.id);
+    db.prepare('UPDATE poomsae_bouts SET winner_entry_id = ?, win_type = ? WHERE id = ?').run(winner, POOMSAE_WIN_TYPES[winType] ? winType : null, bout.id);
     if (next) db.prepare(`UPDATE poomsae_bouts SET ${column} = ? WHERE id = ?`).run(winner, next.id);
     return { ok: true, key: bout.division_key, number: bout.bout_number };
   })();
@@ -2810,7 +3006,12 @@ module.exports = {
   poomsaeCourtQueue,
   competitionResults,
   competitionProgramme,
-  submitJudgeMark,
+  submitSheet,
+  clearJudgeSheets,
+  recordPerformanceCall,
+  recordReperformance,
+  performanceState,
+  itemPerformances,
   drawPoomsaeBracket,
   deletePoomsaeBracket,
   recordPoomsaeBout,

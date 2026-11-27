@@ -22,6 +22,7 @@ const {
   saveCompetitionLogo,
   createCoachAccount,
   createOfficialAccount,
+  drawPoomsaeBracket,
   loadBoutList,
   enterPoomsae,
   competitionResults,
@@ -652,7 +653,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 32);
+  assert.equal(db.pragma('user_version', { simple: true }), 33);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -817,7 +818,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 32);
+  assert.equal(db.pragma('user_version', { simple: true }), 33);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -991,7 +992,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 32);
+  assert.equal(db.pragma('user_version', { simple: true }), 33);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1329,7 +1330,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 32);
+  assert.equal(db.pragma('user_version', { simple: true }), 33);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1978,7 +1979,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 32);
+  assert.equal(db.pragma('user_version', { simple: true }), 33);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2355,7 +2356,7 @@ test('poomsae: coaches enter individuals, pairs and teams, the admin approves, a
   assert.match((await club.get(page)).text, /Dan Reyes: Upload/);
   await enter({ event: 'pair', member: [String(ana), String(ben)] });
   const [pair] = entries().filter((e) => e.event === 'pair');
-  const junior = db.prepare("SELECT id FROM poomsae_age_groups WHERE competition_id = ? AND name = 'Junior (U18)'").get(compId).id;
+  const junior = db.prepare("SELECT id FROM poomsae_age_groups WHERE competition_id = ? AND name = 'Junior (U18)' AND family = 'team'").get(compId).id;
   const black = db.prepare("SELECT id FROM belt_groups WHERE competition_id = ? AND min_rank = 3").get(compId).id;
   assert.deepEqual([pair.gender, pair.age_group_id, pair.belt_group_id], ['X', junior, black], 'mixed, oldest age, highest belt');
 
@@ -2473,7 +2474,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 32);
+  assert.equal(db.pragma('user_version', { simple: true }), 33);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -3023,35 +3024,120 @@ test('poomsae judges score from their phones by logging in as officials, and the
   const mat = `${review}/mat/1/1`;
   const seat = (n) => `${review}/judge/1/1/${n}`;
   assert.match((await phones[0].get(mat)).text, new RegExp(`href="${seat(3)}">Score as judge 3`));
-  const send = (n, value, entry = first) => post(phones[n - 1], seat(n), { entry: String(entry), score: value }, seat(n));
+  // A WT sheet for one poomsae: minor and major mistakes, then the three presentation parts.
+  const sheet = (form, minor, major, parts) => ({ entry: String(first), bout: '0', form: String(form), minor: String(minor), major: String(major), part_1: parts[0], part_2: parts[1], part_3: parts[2] });
+  const send = (n, fields) => post(phones[n - 1], seat(n), fields, seat(n));
+  const sheets = () => db.prepare('SELECT COUNT(*) AS n FROM poomsae_sheets WHERE entry_id = ?').get(first).n;
 
   // Without an official or admin login, there's no way in.
   assert.equal((await request(app).get(seat(1))).headers.location, '/login');
   assert.equal((await club.get(seat(1))).status, 403);
   assert.equal((await phones[0].get(`${review}/judge/1/1/4`)).status, 404, 'only judges 1 to 3');
 
-  // A judge sees the performer on now and sends a mark.
+  // A judge sees the performer on now and the sheet for the first poomsae.
   const phonePage = (await phones[0].get(seat(1))).text;
-  assert.match(phonePage, new RegExp(`<h2>${firstName} Judo</h2>`));
+  assert.match(phonePage, new RegExp(`<h2[^>]*>${firstName} Judo</h2>`));
+  assert.match(phonePage, /Poomsae 1 of 2[\s\S]*name="minor"[\s\S]*name="major"[\s\S]*name="part_3"/);
   assert.match(phonePage, new RegExp(`data-live-events="/screens/${compId}/poomsae/1/1/events"`));
-  await send(1, '7.5');
-  await send(2, '8.0');
-  assert.equal(score(), null, 'not until every judge has scored');
-  assert.match((await admin.get(mat)).text, /2 of 3 judges have scored from their phones/);
-  assert.match((await admin.get(mat)).text, /name="judge_2"[^>]*value="8.00"/, 'the mat page shows their marks');
-  await send(1, '7.8');
-  assert.match((await phones[0].get(seat(1))).text, /value="7.80"[\s\S]*?Change score/, 'a judge can change their mark until all are in');
-  await send(3, 'eight');
-  assert.equal(score(), null, 'a bad mark changes nothing');
-  await send(3, '8.2');
-  assert.equal(score(), 8, '7.8, 8.0 and 8.2 average to 8.0');
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_judge_scores WHERE entry_id = ?').get(first).n, 3);
-  // A scored performer can't be changed from a phone, and the next one comes up.
-  await send(2, '9');
-  assert.equal(score(), 8);
-  assert.doesNotMatch((await phones[1].get(seat(2))).text, new RegExp(`<h2>${firstName} Judo</h2>`));
-  // The activity log names the official who scored.
-  assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'poomsae.judge_mark' AND actor LIKE '%Judge 3%'").get());
+  // Judge 1: accuracy 4.0 − 0.2 − 0.3 = 3.5, presentation 4.8.
+  await send(1, sheet(1, 2, 1, ['1.6', '1.5', '1.7']));
+  assert.match((await phones[0].get(seat(1))).text, /Poomsae 2 of 2/, 'then the second poomsae');
+  await send(1, sheet(2, 0, 0, ['2.5', '1.0', '1.0']));
+  assert.equal(sheets(), 1, 'a part out of range changes nothing');
+  await send(1, sheet(2, 2, 1, ['1.6', '1.5', '1.7']));
+  assert.match((await phones[0].get(seat(1))).text, /Waiting for the other judges/);
+  // A judge can send a sheet again until everyone has: judge 2 first sends a slip.
+  await send(2, sheet(1, 0, 0, ['2.0', '2.0', '2.0']));
+  await send(2, sheet(1, 1, 0, ['1.8', '1.8', '1.8']));
+  await send(2, sheet(2, 1, 0, ['1.8', '1.8', '1.8']));
+  await send(3, sheet(1, 5, 2, ['1.0', '1.0', '1.0']));
+  assert.equal(score(), null, 'not until every judge has sent both sheets');
+  assert.match((await admin.get(mat)).text, /Poomsae 2:[\s\S]*?2 of 3/, 'the mat shows who has sent');
+  await send(3, sheet(2, 5, 2, ['1.0', '1.0', '1.0']));
+  // Three judges keep every mark: accuracy (3.5 + 3.9 + 2.9) / 3, presentation (4.8 + 5.4 + 3.0) / 3.
+  assert.equal(score(), 7.833);
+  await send(2, sheet(2, 0, 0, ['2.0', '2.0', '2.0']));
+  assert.equal(score(), 7.833, 'a complete performance can\'t be changed from a phone');
+
+  // The mat: a penalty comes off, two warnings disqualify, and both can be taken back.
+  const call = (fields) => post(admin, `${review}/performances/${first}/0/call`, { ...fields, back: 'mat', day: '1', court: '1' }, mat);
+  await call({ penalty: 'time' });
+  assert.equal(score(), 7.533);
+  await call({ penalty: 'time', remove: '1' });
+  assert.equal(score(), 7.833);
+  await call({ warning: '1' });
+  await call({ warning: '1' });
+  assert.match((await admin.get(`/admin/competitions/${compId}/results?event=poomsae`)).text, /Disqualified/);
+  await call({ warning: '-1' });
+  assert.doesNotMatch((await admin.get(`/admin/competitions/${compId}/results?event=poomsae`)).text, /badge rejected">Disqualified/);
+  // Clearing a judge's sheet takes the score back until they send it again.
+  await post(admin, `${review}/performances/${first}/0/clear-judge`, { judge: '3', back: 'mat', day: '1', court: '1' }, mat);
+  assert.equal(score(), null);
+  // The performer is on again, so judge 3 sends both sheets again.
+  await send(3, sheet(1, 5, 2, ['1.0', '1.0', '1.0']));
+  await send(3, sheet(2, 5, 2, ['1.0', '1.0', '1.0']));
+  assert.equal(score(), 7.833);
+
+  // The staff-only scoreboard shows the breakdown; coaches never get it.
+  const board = `/screens/${compId}/poomsae/1/1/scoreboard`;
+  const boardPage = (await admin.get(board)).text;
+  assert.match(boardPage, /Accuracy<\/th><td>3\.43<\/td>[\s\S]*Presentation<\/th><td>4\.40<\/td>[\s\S]*Total<\/th><td>7\.83<\/td>/);
+  await post(admin, `${review}/publish`, { stage: 'lists' }, review);
+  assert.equal((await club.get(board)).status, 404);
+  // The activity log names the official who sent the sheet.
+  assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'poomsae.judge_sheet' AND actor LIKE '%Judge 3%'").get());
+});
+
+test('poomsae bracket bouts are decided by the judges\' sheets, and freestyle is entered and ranked by score', async () => {
+  const { app, db } = await setup();
+  const compId = openCompetition(db, { name: 'Bracket Cup', events: 'poomsae', poomsae_format: 'elimination' });
+  const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
+  const ids = [];
+  for (const first of ['Ana', 'Eve']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Duel', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' })));
+  const page = `/club/competitions/${compId}/poomsae`;
+  assert.match((await club.get(page)).text, /Freestyle individual[\s\S]*Freestyle team/);
+  await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
+  await post(club, `${page}/enter`, { event: 'freestyle_individual', fighter_ids: ids }, page);
+  const freestyle = db.prepare("SELECT e.*, a.name AS age FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE event = 'freestyle_individual'").all();
+  assert.deepEqual(freestyle.map((e) => e.age), ['Under 17', 'Under 17'], 'freestyle uses its own WT age groups');
+  const admin = await login(app, 'admin@test.test');
+  const review = `/admin/competitions/${compId}/poomsae`;
+  await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
+  db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(compId);
+  await post(admin, `${review}/schedule`, { courts: '1', start: '09:00', minutes: '5', rest: '0', judges: '1' }, review);
+  const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(compId);
+  const individual = db.prepare("SELECT * FROM poomsae_entries WHERE event = 'individual' LIMIT 1").get();
+  const key = [individual.event, individual.gender, individual.age_group_id, individual.belt_group_id].join('-');
+  assert.ok(drawPoomsaeBracket(db, competition, key).ok);
+  const bout = db.prepare('SELECT * FROM poomsae_bouts WHERE competition_id = ? AND is_bye = 0').get(compId);
+
+  // One judge scores both sides of the bout from the mat's sheet link: blue, red, then poomsae 2.
+  const mat = `${review}/mat/1/1`;
+  const seat = `${review}/judge/1/1/1`;
+  assert.match((await admin.get(mat)).text, new RegExp(`Bout ${bout.bout_number}[\\s\\S]*href="${seat}">Open the score sheet`));
+  const sheetFor = (entry, form, parts) => ({ entry: String(entry), bout: String(bout.id), form: String(form), minor: '1', major: '0', part_1: parts, part_2: parts, part_3: parts });
+  assert.match((await admin.get(seat)).text, /Blue · Poomsae 1 of 2/);
+  for (const form of [1, 2]) {
+    await post(admin, seat, sheetFor(bout.blue_entry_id, form, '1.8'), seat);
+    await post(admin, seat, sheetFor(bout.red_entry_id, form, '1.6'), seat);
+  }
+  const decided = db.prepare('SELECT * FROM poomsae_bouts WHERE id = ?').get(bout.id);
+  assert.deepEqual([decided.winner_entry_id, decided.win_type], [bout.blue_entry_id, 'PTS'], 'the higher score wins');
+  // Two warnings for blue hand the bout to red by disqualification.
+  const call = (entry, fields) => post(admin, `${review}/performances/${entry}/${bout.id}/call`, fields, mat);
+  await call(bout.blue_entry_id, { warning: '1' });
+  await call(bout.blue_entry_id, { warning: '1' });
+  const after = db.prepare('SELECT * FROM poomsae_bouts WHERE id = ?').get(bout.id);
+  assert.deepEqual([after.winner_entry_id, after.win_type], [bout.red_entry_id, 'DSQ']);
+
+  // Freestyle: one sheet (technical and presentation), and ranked by score.
+  await post(admin, `${review}/order`, { division: 'all' }, review);
+  const free = db.prepare("SELECT id FROM poomsae_entries WHERE event = 'freestyle_individual' AND perform_order = 1").get().id;
+  const freeSeat = (await admin.get(seat)).text;
+  assert.match(freeSeat, /Freestyle[\s\S]*Technical skills[\s\S]*name="part_10"/);
+  const parts = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`part_${i + 1}`, '0.8']));
+  await post(admin, seat, { entry: String(free), bout: '0', form: '1', ...parts }, seat);
+  assert.equal(db.prepare('SELECT score FROM poomsae_entries WHERE id = ?').get(free).score, 8);
 });
 
 test('each competition page says where it stands and the one thing to do next', async () => {

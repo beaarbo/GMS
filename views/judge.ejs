@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
-<%# Updates live when the next performer comes up or the score is complete. %>
+<%# Updates live when the next performer comes up or the score is complete, but
+    holds while a sheet is being filled in (public/app.js). %>
 <body class="mat" data-live-events="<%= events %>">
 <header class="mat-head">
   <div>
@@ -26,32 +27,76 @@
   <% flash.forEach((item) => { %>
     <div class="notice <%= item.type %>" role="status"><%= item.text %></div>
   <% }) %>
+  <% const sideText = (t) => (t.side ? `${t.side === 'blue' ? 'Blue' : 'Red'} · ` : ''); %>
 
   <section class="card mat-now">
-    <% if (now && now.kind === 'perform') { %>
-      <h2><%= now.name %></h2>
-      <p class="sub"><%= now.club %> · <%= now.title %> · <%= now.place %> of <%= now.of %></p>
-      <form method="post" action="<%= path %>" class="mat-scores">
+    <% if (task) { const sheet = task.state.sheet; const parts = sheetParts(sheet); const firstCount = (sheet.first.parts || []).length; const mine = task.mine; %>
+      <p class="sheet-step"><%= sideText(task) %><%= forms > 1 ? `Poomsae ${task.form} of ${forms}` : 'Freestyle' %><% if (now.poomsae && now.poomsae[task.form - 1]) { %> · <strong><%= now.poomsae[task.form - 1] %></strong><% } %></p>
+      <h2 class="<%= task.side ? `${task.side}-text-dark` : '' %>"><%= task.name %></h2>
+      <p class="sub"><%= task.club %> · <%= now.title %></p>
+      <form method="post" action="<%= path %>" class="score-sheet" data-score-sheet data-start="<%= sheet.first.start || 0 %>" data-first-label="<%= sheet.first.label %>" data-second-label="<%= sheet.second.label %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <input type="hidden" name="entry" value="<%= now.id %>">
-        <label>Your score <input class="mat-score judge-score" name="score" inputmode="decimal" autocomplete="off" required placeholder="7.8" value="<%= mine === null ? '' : formatScore(mine) %>" aria-label="Your score for <%= now.name %>"></label>
-        <button class="btn" type="submit"><%= mine === null ? 'Send score' : 'Change score' %></button>
+        <input type="hidden" name="entry" value="<%= task.entryId %>">
+        <input type="hidden" name="bout" value="<%= task.boutId %>">
+        <input type="hidden" name="form" value="<%= task.form %>">
+        <% if (sheet.first.start) { %>
+          <fieldset class="sheet-half">
+            <legend><%= sheet.first.label %> <span class="sheet-value" data-sheet-first><%= sheet.first.start.toFixed(1) %></span></legend>
+            <div class="sheet-counts">
+              <label class="sheet-count">Minor mistakes (−0.1) <input type="number" name="minor" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.minor : 0 %>" data-count="0.1"></label>
+              <label class="sheet-count">Major mistakes (−0.3) <input type="number" name="major" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.major : 0 %>" data-count="0.3"></label>
+            </div>
+          </fieldset>
+        <% } %>
+        <% [['first', sheet.first, 0], ['second', sheet.second, firstCount]].filter(([, half]) => half.parts).forEach(([halfKey, half, offset]) => { %>
+          <fieldset class="sheet-half">
+            <legend><%= half.label %> <span class="sheet-value" data-sheet-<%= halfKey %>></span></legend>
+            <% half.parts.forEach((part, i) => { const n = offset + i + 1; const [label, min, max] = part; %>
+              <label class="sheet-part"><span><%= label %> <span class="hint"><%= min.toFixed(1) %>–<%= max.toFixed(1) %></span></span>
+                <input type="number" name="part_<%= n %>" min="<%= min %>" max="<%= max %>" step="0.1" inputmode="decimal" required value="<%= (mine ? mine.parts[n - 1] : partStart(part)).toFixed(1) %>" data-part="<%= halfKey %>">
+              </label>
+            <% }) %>
+          </fieldset>
+        <% }) %>
+        <p class="sheet-total" data-sheet-total aria-live="polite"></p>
+        <button class="btn sheet-send" type="submit"><%= mine ? 'Send again' : 'Send' %></button>
       </form>
-      <p class="hint"><%= sent %> of <%= competition.poomsae_judges %> judges have scored.<%= mine !== null ? ' Waiting for the others.' : '' %></p>
+    <% } else if (now && open.length === 0 && performances.length > 0) { %>
+      <h2>Scores are in</h2>
+      <p class="empty"><%= now.kind === 'bout' && !now.winner ? 'Waiting for the mat to decide the bout.' : 'Every judge has sent their sheets. The next performer comes up by itself.' %></p>
     <% } else if (now) { %>
-      <h2>A bracket bout is on</h2>
-      <p class="empty">Bout <%= now.number %> is decided on the mat, not by score. This page moves on by itself when the next performer is up.</p>
+      <h2>Waiting for the other judges</h2>
+      <p class="empty">You've sent all your sheets for this performance. You can change one until every judge has sent theirs.</p>
     <% } else { %>
       <h2>Nothing to score</h2>
       <p class="empty">There's no performer on this court right now. This page updates by itself.</p>
     <% } %>
   </section>
 
+  <% if (tasks.length > 0) { %>
+    <section class="card">
+      <h2>Your sheets</h2>
+      <ul class="sheet-list">
+        <% tasks.forEach((t) => { %>
+          <li>
+            <span><%= sideText(t) %><%= t.name %><%= forms > 1 ? ` · poomsae ${t.form}` : '' %></span>
+            <% if (t.mine && !t.state.complete) { %><a href="<%= path %>?edit=<%= t.key %>">Change</a><% } %>
+            <span class="badge <%= t.mine ? 'approved' : 'draft' %>"><%= t.mine ? 'Sent' : 'To send' %></span>
+            <span class="hint"><%= t.state.sent[t.form - 1] %> of <%= competition.poomsae_judges %> judges</span>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+
   <% if (next.length > 0) { %>
     <section class="card">
       <h2>Up next</h2>
       <ol class="overview-list">
-        <% next.forEach((i) => { %><li><strong><%= i.name %></strong> · <%= i.time %><br><span class="hint"><%= i.club %> · <%= i.title %></span></li><% }) %>
+        <% next.forEach((i) => { %>
+          <% if (i.kind === 'perform') { %><li><strong><%= i.name %></strong> · <%= i.time %><br><span class="hint"><%= i.club %> · <%= i.title %></span></li>
+          <% } else { %><li><strong>Bout <%= i.number %></strong> · <%= i.time %><br><span class="hint"><%= i.blue ? i.blue.name : i.bluePlaceholder %> vs <%= i.red ? i.red.name : i.redPlaceholder %> · <%= i.title %></span></li><% } %>
+        <% }) %>
       </ol>
     </section>
   <% } %>

@@ -98,7 +98,7 @@
       <table>
         <thead><tr><th>Poomsae age group</th><th>Ages</th></tr></thead>
         <tbody>
-          <% setup.poomsaeAgeGroups.forEach((g) => { %><tr><td><strong><%= g.name %></strong></td><td class="nowrap"><%= g.min_age %>–<%= g.max_age %></td></tr><% }) %>
+          <% setup.poomsaeAgeGroups.forEach((g) => { %><tr><td><strong><%= g.name %></strong><% if (g.family && g.family !== 'individual') { %> <span class="hint"><%= AGE_FAMILIES[g.family] %></span><% } %></td><td class="nowrap"><%= g.min_age %>–<%= g.max_age %></td></tr><% }) %>
         </tbody>
       </table>
     </div>
