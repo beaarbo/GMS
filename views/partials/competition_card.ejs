@@ -1,6 +1,6 @@
 <%# One competition as a card, used on the Competitions page and the coach Home page. Pass c; c.entries
     (the club's counts), c.finished and c.hasResults are optional. One main button for where the
-    competition is: enter athletes, the bout list, or the results. %>
+    competition is: enter athletes, the bout list, or the results. Its name opens its page. %>
 <% const cardOpen = isRegistrationOpen(c); %>
 <% const clubCoach = user && user.club_id; %>
 <% const e = c.entries; %>
@@ -43,7 +43,6 @@
   <% const more = [
     clubCoach && entered > 0 && main !== entriesLink && !(cardOpen && !c.finished) ? entriesLink : null,
     !c.finished && c.hasResults ? ['Results', `/competitions/${c.id}/results${mine}`] : null,
-    ['Details', `/competitions/${c.id}`],
   ].filter(Boolean); %>
   <div class="actions">
     <% if (main) { %><a class="btn" href="<%= main[1] %>"><%= main[0] %></a><% } %>

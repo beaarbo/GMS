@@ -18,12 +18,17 @@
   ['calls', 'Bout calling', user.can('calls'), afterClose],
   ['stats', 'Stats', navAdmin, null],
 ].filter(([, , shown]) => shown); %>
+<%# The next step: when it's one of these tabs, that tab gets a Next dot and the bar only says it, so no button repeats a tab. %>
+<% const navStage = stageOf(competition); %>
+<% const navNext = navStage.next && (navAdmin || navStage.next.staff) ? navStage.next : null; %>
+<% const nextPath = navNext && navNext.href.startsWith(navBase + '/') ? navNext.href.slice(navBase.length + 1).split(/[/?#]/)[0] : null; %>
+<% const nextTab = nextPath && navTabs.some(([path, , , notYet]) => !notYet && (path === nextPath || (path === 'edit' && setupPages.some(([p]) => p === nextPath)))) ? (setupPages.some(([p]) => p === nextPath) ? 'edit' : nextPath) : null; %>
 <nav class="comp-nav" aria-label="<%= competition.name %> pages">
   <p class="breadcrumb"><% if (navAdmin) { %><a href="/admin/competitions">Competitions</a><% } else { %><a href="/official">Competition day</a><% } %> <span aria-hidden="true">›</span> <%= competition.name %></p>
   <div class="comp-tabs">
     <% navTabs.forEach(([path, label, , notYet]) => { %>
       <% const here = path === page || (path === 'edit' && inSetup); %>
-      <% if (notYet) { %><span class="comp-tab-off" aria-disabled="true" title="Available <%= notYet %>"><%= label %><span class="visually-hidden"> (available <%= notYet %>)</span></span><% } else { %><a href="<%= navBase %>/<%= path %>"<%- here ? ' aria-current="page"' : '' %>><%= label %></a><% } %>
+      <% if (notYet) { %><span class="comp-tab-off" aria-disabled="true" title="Available <%= notYet %>"><%= label %><span class="visually-hidden"> (available <%= notYet %>)</span></span><% } else { %><a href="<%= navBase %>/<%= path %>"<%- here ? ' aria-current="page"' : '' %>><%= label %><% if (path === nextTab) { %><span class="tab-next" aria-hidden="true"></span><span class="visually-hidden"> (next step)</span><% } %></a><% } %>
     <% }) %>
   </div>
   <% if (navAdmin && inSetup) { %>
@@ -33,11 +38,9 @@
     </div>
   <% } %>
 </nav>
-<% const navStage = stageOf(competition); %>
-<% const navNext = navStage.next && (navAdmin || navStage.next.staff) ? navStage.next : null; %>
 <% if (navAdmin || navNext) { %>
   <div class="next-step" data-stage="<%= navStage.stage %>">
-    <p><strong><%= navStage.label %></strong> · <%= navStage.note %></p>
-    <% if (navNext && navNext.href.split(/[?#]/)[0] !== currentPath) { %><a class="btn small" href="<%= navNext.href %>"><%= navNext.label %> <span aria-hidden="true">→</span></a><% } %>
+    <p><strong><%= navStage.label %></strong> · <%= navStage.note %><% if (nextTab && navNext.href.split(/[?#]/)[0] !== currentPath) { %> <span class="next-step-text">Next: <%= navNext.label %><span class="tab-next" aria-hidden="true"></span></span><% } %></p>
+    <% if (navNext && !nextTab && navNext.href.split(/[?#]/)[0] !== currentPath) { %><a class="btn small" href="<%= navNext.href %>"><%= navNext.label %> <span aria-hidden="true">→</span></a><% } %>
   </div>
 <% } %>

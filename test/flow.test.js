@@ -2154,7 +2154,7 @@ test('the admin dashboard gives an overview, and competitions are managed on the
   // The Competitions page has the cards and New competition, and the menu points there.
   const list = (await admin.get('/admin/competitions')).text;
   assert.match(list, /<a class="btn" href="\/admin\/competitions\/new">New competition<\/a>/);
-  assert.match(list, new RegExp(`id="competition-${compId}"[\\s\\S]*Review registrations`));
+  assert.match(list, new RegExp(`id="competition-${compId}"[\\s\\S]*?<a class="btn small" href="/admin/competitions/${compId}/weigh-in">`), 'one button: the next step');
   assert.match(list, /<a href="\/admin\/competitions" aria-current="page">Competitions<\/a>/);
   // A competition's own pages lead back to it.
   assert.match((await admin.get(`/admin/competitions/${compId}/registrations`)).text, /class="breadcrumb"><a href="\/admin\/competitions">Competitions<\/a>/);
@@ -3155,7 +3155,8 @@ test('each competition page says where it stands and the one thing to do next', 
   assert.equal(stage.stage, 'closed');
   assert.deepEqual([stage.next.href, stage.next.staff], [`/admin/competitions/${compId}/weigh-in`, true]);
   const page = (await admin.get(`/admin/competitions/${compId}/registrations`)).text;
-  assert.match(page, /class="next-step" data-stage="closed"[\s\S]*2 athletes are not weighed yet[\s\S]*href="\/admin\/competitions\/\d+\/weigh-in">Weigh-in/);
+  assert.match(page, /href="\/admin\/competitions\/\d+\/weigh-in">Weigh-in<span class="tab-next"/, 'the next step has a dot on its tab');
+  assert.match(page, /class="next-step" data-stage="closed"[\s\S]*2 athletes are not weighed yet[\s\S]*Next: /);
 
   // Weighed: draw; drawn: publish; published: record results.
   db.prepare("UPDATE registrations SET weigh_status = 'passed'").run();
@@ -3511,4 +3512,42 @@ test('station accounts: permissions, competitions, landing station and login QR'
   await post(admin, edit, { account_name: 'Weigh-in station', permissions: ['weigh_in', 'results'], all_competitions: '1', station: 'results' }, edit);
   assert.equal((await desk.get(`${base}/results`)).status, 200);
   assert.equal((await desk.get(`/admin/competitions/${other}/weigh-in`)).status, 200);
+});
+
+// Buttons in a page's main part: each place is reached once. A button-styled link
+// may not go where a competition tab or another button already goes (filters,
+// with a query, and anchors to a row are different places).
+function repeatedButtons(html) {
+  const main = (html.match(/<main[\s\S]*<\/main>/) || [''])[0];
+  const targets = [];
+  for (const m of main.matchAll(/<a\b([^>]*)>/g)) {
+    const href = (m[1].match(/href="([^"]*)"/) || [])[1];
+    const tab = /class="comp-tabs"/.test(main) && main.slice(0, m.index).lastIndexOf('<div class="comp-tabs">') > main.slice(0, m.index).lastIndexOf('</div>');
+    if (href && (tab || /class="[^"]*\bbtn\b/.test(m[1]))) targets.push(href.replace(/&amp;/g, '&'));
+  }
+  const seen = new Set();
+  return targets.filter((t) => (seen.has(t) ? true : (seen.add(t), false)));
+}
+
+test('no page has two buttons to the same place', async () => {
+  const { app, db } = await setup();
+  const { compId, admin, club } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['D', 'Bravo'], ['T', 'Charlie']]);
+  const base = `/admin/competitions/${compId}`;
+  await post(admin, `${base}/bouts/generate`, {}, `${base}/bouts`);
+  await createOfficialAccount(db, { account_name: 'Desk', password: PASSWORD });
+  const official = await login(app, 'Desk');
+  const athlete = db.prepare('SELECT id FROM registrations LIMIT 1').get().id;
+  const pages = [
+    [admin, ['/admin', '/admin/competitions', '/admin/accounts', '/admin/clubs', '/admin/settings',
+      ...['edit', 'setup', 'files', 'registrations', 'divisions', 'weigh-in', 'bouts', 'results', 'calls', 'stats', `athletes/${athlete}`].map((p) => `${base}/${p}`)]],
+    [official, ['/official', `${base}/weigh-in`, `${base}/results`, `${base}/calls`]],
+    [club, ['/home', '/club', `/club/competitions/${compId}`]],
+  ];
+  for (const [agent, paths] of pages) {
+    for (const path of paths) {
+      const res = await agent.get(path);
+      assert.equal(res.status, 200, path);
+      assert.deepEqual(repeatedButtons(res.text), [], `${path} repeats a button`);
+    }
+  }
 });

@@ -1105,3 +1105,7 @@ fieldset.checks label { display: flex; gap: var(--space-2); align-items: center;
 .board-rows th { text-align: left; font-weight: 400; color: var(--muted); }
 .board-rows td { text-align: right; font-weight: 700; }
 .board-rows tr.total td, .board-rows tr.total th { font-size: 2.6rem; color: var(--ink); border-top: 2px solid var(--line-strong); }
+
+/* The next step's tab: a small dot, matched by the same dot in the next-step bar. */
+.tab-next { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--hong-fill); vertical-align: middle; }
+.next-step-text { white-space: nowrap; font-weight: 600; }

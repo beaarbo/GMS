@@ -43,46 +43,27 @@
         <span><strong><%= c.poomsae_approved %></strong> approved</span>
       </p>
     <% } %>
-    <%# Every page of the competition, once each: the ones for this stage as buttons, the rest under More. %>
+    <%# One button: the competition's next step (competitionStage), or Open when there is none.
+        Its tabs reach every page inside, so the card only adds what the tabs don't: status changes,
+        athlete cards and delete, in the menu. %>
     <% const base = `/admin/competitions/${c.id}`; %>
-    <% const links = [
-      ['registrations', 'Review registrations', true],
-      ['bouts', 'Bout list', c.status === 'closed'],
-      ['results', 'Results', c.status === 'closed'],
-      ['divisions', 'Divisions', true],
-      ['weigh-in', 'Weigh-in', hasKyorugi(c) && c.status === 'closed'],
-      ['cards.pdf', 'Athlete cards', (c.approved || 0) + (c.poomsae_approved || 0) > 0],
-      ['setup', 'Division setup', true],
-      ['edit', 'Edit', true],
-      ['files', 'Logo and files', true],
-    ].filter(([, , shown]) => shown); %>
-    <% const upFront = { draft: ['edit', 'files'], open: ['registrations'], closed: ['bouts', 'results', 'registrations'] }[c.status] || []; %>
+    <% const home = `${base}/${c.status === 'draft' ? 'edit' : c.status === 'open' ? 'registrations' : 'results'}`; %>
+    <% const stage = stageOf(c); %>
+    <% const open = stage.next || { href: home, label: 'Open' }; %>
     <% const entries = (c.pending || 0) + (c.approved || 0) + (c.rejected || 0) + c.poomsae_count; %>
     <div class="actions">
-      <% if (c.status !== 'closed') { %>
-        <form method="post" action="<%= base %>/status">
-          <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <% if (c.status === 'open') { %>
-            <button class="btn secondary small" name="status" value="closed" type="submit">Close registration</button>
-          <% } else { %>
-            <button class="btn approve small" name="status" value="open" type="submit">Open registration</button>
-          <% } %>
-        </form>
-      <% } %>
-      <% upFront.map((path) => links.find(([p]) => p === path)).filter(Boolean).forEach(([path, label], i) => { %>
-        <a class="btn <%= i === 0 && c.status !== 'draft' ? '' : 'secondary' %> small" href="<%= base %>/<%= path %>"><%= label %></a>
-      <% }) %>
+      <a class="btn small" href="<%= open.href %>"><%= open.label %></a>
       <details class="menu">
-        <summary class="btn secondary small">More</summary>
+        <summary class="btn secondary small" aria-label="More for <%= c.name %>">⋯</summary>
         <div class="menu-list">
-          <% links.filter(([path]) => !upFront.includes(path)).forEach(([path, label]) => { %><a href="<%= base %>/<%= path %>"><%= label %></a><% }) %>
-          <% if (c.status === 'closed') { %>
-            <hr>
+          <% if (stage.next && stage.next.href.split(/[?#]/)[0] !== home) { %><a href="<%= home %>">Open the competition</a><% } %>
+          <% if (c.status !== 'draft') { %>
             <form method="post" action="<%= base %>/status">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <button name="status" value="open" type="submit">Reopen registration</button>
+              <button name="status" value="<%= c.status === 'open' ? 'closed' : 'open' %>" type="submit"><%= c.status === 'open' ? 'Close registration' : 'Reopen registration' %></button>
             </form>
           <% } %>
+          <% if ((c.approved || 0) + (c.poomsae_approved || 0) > 0) { %><a href="<%= base %>/cards.pdf">Athlete cards (PDF)</a><% } %>
           <% if (c.status === 'draft' && entries === 0) { %>
             <hr>
             <form method="post" action="<%= base %>/delete" data-confirm="Delete this draft competition? This cannot be undone.">
@@ -90,7 +71,7 @@
               <button class="menu-danger" type="submit">Delete</button>
             </form>
           <% } else if (c.status !== 'open') { %>
-            <% if (c.status !== 'closed') { %><hr><% } %>
+            <hr>
             <a class="menu-danger" href="<%= base %>/delete">Delete</a>
           <% } %>
         </div>
