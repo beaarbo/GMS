@@ -10,8 +10,11 @@
   </div>
   <div class="field">
     <label for="o-password"><%= editing ? 'New password' : 'Password' %></label>
-    <input id="o-password" name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password"<%= editing ? '' : ' required' %>>
-    <p class="hint"><%= editing ? 'Leave blank to keep it. A new one logs the station out everywhere.' : 'At least 10 characters. Only admins can change it.' %></p>
+    <div class="password-row">
+      <input id="o-password" name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password"<%= editing ? '' : ' required' %>>
+      <button class="btn secondary" type="button" data-generate-password="o-password" hidden>Generate</button>
+    </div>
+    <p class="hint"><%= editing ? 'Leave blank to keep it, or press Generate for a random one. A new one logs the station out everywhere.' : 'At least 10 characters, or press Generate for a random one. Note it down before adding: it isn\'t shown again. Only admins can change it.' %></p>
   </div>
 </div>
 

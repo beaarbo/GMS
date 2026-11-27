@@ -843,3 +843,20 @@ document.querySelectorAll('[data-print-page]').forEach((button) => {
   button.hidden = false;
   button.addEventListener('click', () => window.print());
 });
+
+// Generate buttons beside password fields: fill in a random password and show it, so the
+// admin can note it down before saving. Hidden without JavaScript, where they type their own.
+document.querySelectorAll('[data-generate-password]').forEach((button) => {
+  const input = document.getElementById(button.dataset.generatePassword);
+  if (!input || !window.crypto) return;
+  button.hidden = false;
+  button.addEventListener('click', () => {
+    const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alikes (l, 1, O, 0)
+    const bytes = crypto.getRandomValues(new Uint8Array(14));
+    const raw = Array.from(bytes, (b) => letters[b % letters.length]).join('');
+    input.value = `${raw.slice(0, 7)}-${raw.slice(7)}`;
+    input.type = 'text';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.select();
+  });
+});
