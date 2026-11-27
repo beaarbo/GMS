@@ -5,6 +5,8 @@ const express = require('express');
 const { formatEventDates, formatDay, GENDERS } = require('../divisions');
 const {
   courtList,
+  taSheetBouts,
+  markTaSheetsPrinted,
   recordInspection,
   hasBoutList,
   loadBoutList,
@@ -52,7 +54,9 @@ const { parseDesignated, hasKyorugi, hasPoomsae, parseScore, formatScore, poomsa
 const { notifyPoomsaeDecisions, notifyPoomsaePublished } = require('../notifications');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const { computeMedals, WIN_TYPES, readBoutScore } = require('../bracket');
-const { clean, requireRole, notFound, wrap } = require('./helpers');
+const { clean, toArray, requireRole, notFound, wrap } = require('./helpers');
+const { writeTaSheets } = require('../taSheet');
+const { eventStream } = require('../live');
 const { weighInSheets, resultsSheets, sendXlsx, weighLabel } = require('../exports');
 const { REGISTRATION_SELECT, getFighterPhoto } = require('../services');
 const { sendPhoto } = require('../documents');
@@ -61,7 +65,7 @@ const router = express.Router();
 const staff = requireRole(['admin', 'official']);
 
 // Officials only reach competitions that are past registration.
-router.use('/competitions/:id(\\d+)/:page(weigh-in|results|mat|poomsae|athletes|calls)', staff, (req, res, next) => {
+router.use('/competitions/:id(\\d+)/:page(weigh-in|results|mat|poomsae|athletes|calls|ta-sheets)', staff, (req, res, next) => {
   const competition = req.app.locals.db.prepare('SELECT * FROM competitions WHERE id = ?').get(req.params.id);
   if (!competition || (req.user.role === 'official' && competition.status !== 'closed')) return notFound(res);
   req.competition = competition;
@@ -175,8 +179,47 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
     // After the draw, nobody changes class and anyone out gives their opponent a walkover.
     drawn: hasBoutList(db, req.competition.id),
     pending,
+    // Bouts whose TA sheet can be printed, kept current live as weigh-ins, ticks and results come in.
+    taSheets: taSheetBouts(db, req.competition),
+    liveEvents: `/admin/competitions/${req.competition.id}/weigh-in/events`,
   });
 });
+
+// When the step just taken made this athlete's next bout ready (both athletes weighed
+// and inspected), say so, so the desk prints its TA sheet now.
+function taSheetNotice(req, registrationId) {
+  const bout = taSheetBouts(req.app.locals.db, req.competition)
+    .find((b) => !b.ta_printed_at && [b.blue_registration_id, b.red_registration_id].includes(registrationId));
+  if (bout) req.flash('success', `Both athletes for Bout ${bout.bout_number} (Court ${bout.court}) are ready: print its TA sheet under TA sheets.`);
+}
+
+// The weigh-in page's live stream: a "change" whenever the competition changes, so its
+// TA sheets list keeps up with weigh-ins, inspection ticks and results at other desks.
+router.get('/competitions/:id(\\d+)/weigh-in/events', (req, res) => {
+  const { live } = req.app.locals;
+  eventStream(req, res, (onChange) => live.subscribe(req.competition.id, onChange), () => res.write(`event: change\ndata: ${Date.now()}\n\n`));
+});
+
+// Prints TA sheets as one PDF, a page per bout: bout=<id> (one or several), or pending=1
+// for every ready one not printed yet. Only ready bouts print, each is marked printed
+// (a reprint moves the time on), and the printing is logged.
+router.post('/competitions/:id(\\d+)/ta-sheets', wrap(async (req, res) => {
+  const { db } = req.app.locals;
+  const ready = taSheetBouts(db, req.competition);
+  const ids = toArray(req.body.bout).map(Number);
+  const bouts = req.body.pending === '1' ? ready.filter((b) => !b.ta_printed_at) : ready.filter((b) => ids.includes(b.id));
+  if (bouts.length === 0) {
+    req.flash('error', req.body.pending === '1' ? 'Every ready TA sheet has been printed already.' : 'That bout\'s TA sheet isn\'t ready: both athletes need to have made weight and passed inspection.');
+    return res.redirect(`/admin/competitions/${req.competition.id}/weigh-in#ta-sheets`);
+  }
+  const pdf = await writeTaSheets(req.competition, bouts);
+  markTaSheetsPrinted(db, req.competition.id, bouts.map((b) => b.id));
+  req.logActivity('ta_sheet.printed', `Printed the TA sheet${bouts.length === 1 ? '' : 's'} for bout${bouts.length === 1 ? '' : 's'} ${bouts.map((b) => `${b.bout_number} (Court ${b.court})`).join(', ')}: ${req.competition.name}`, req.competition.id);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="ta-sheets-competition-${req.competition.id}.pdf"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.send(Buffer.from(pdf));
+}));
 
 // The inspection tick: inspected=1 ticks, inspected=0 clears. Admins and officials only,
 // like the rest of the weigh-in. Back to the athlete's row, keeping the filters.
@@ -195,6 +238,7 @@ router.post('/competitions/:id(\\d+)/weigh-in/:regId(\\d+)/inspection', (req, re
   else {
     req.logActivity(inspected ? 'weighin.inspected' : 'weighin.inspection_cleared', `${inspected ? 'Ticked' : 'Cleared'} the inspection of ${name} (${athlete.club}): ${req.competition.name}`, req.competition.id);
     req.flash('success', inspected ? `${name} passed inspection.` : `Inspection cleared for ${name}.`);
+    if (inspected) taSheetNotice(req, registrationId);
   }
   return res.redirect(weighInPath(req.competition, filters, registrationId));
 });
@@ -260,14 +304,17 @@ router.post('/competitions/:id(\\d+)/weigh-in/:regId(\\d+)', (req, res) => {
     case 'kept':
       log(`${who} weighed in under ${result.weightClass} and stays in it`);
       req.flash('success', `${name} stays in ${result.weightClass}.`);
+      taSheetNotice(req, registrationId);
       break;
     case 'passed':
       log(`${who} made weight for ${result.weightClass}`);
       req.flash('success', `${name} made weight for ${result.weightClass}.`);
+      taSheetNotice(req, registrationId);
       break;
     case 'moved':
       log(`Moved ${who} from ${result.from} to ${result.to} at weigh-in`);
       req.flash('success', `${name} moved to ${result.to}.`);
+      taSheetNotice(req, registrationId);
       break;
     case 'no_show':
     case 'disqualify':
@@ -318,6 +365,8 @@ router.get('/competitions/:id(\\d+)/results', (req, res) => {
   res.render('admin/results', {
     title: 'Results',
     competition: req.competition,
+    // Bouts whose TA sheet is ready, by id (printed time or null).
+    taReady: new Map(taSheetBouts(req.app.locals.db, req.competition).map((b) => [b.id, b])),
     // Every court's mat, each day, so recording at a court is one tap from here.
     mats: courtList(req.app.locals.db, req.competition),
     bothEvents,
@@ -485,6 +534,7 @@ router.get('/competitions/:id(\\d+)/mat/:day(\\d+)/:court(\\d+)', (req, res) => 
   return res.render('admin/mat', {
     title: `Court ${court} results`,
     competition: req.competition,
+    taReady: new Map(taSheetBouts(req.app.locals.db, req.competition).map((b) => [b.id, b])),
     day,
     court,
     dayLabel: date ? `Day ${day} · ${formatDay(date)}` : `Day ${day}`,

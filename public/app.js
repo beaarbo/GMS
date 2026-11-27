@@ -742,3 +742,47 @@ document.addEventListener('change', (event) => {
     }
   });
 })();
+
+// TA sheets (forms with data-print-pdf): fetch the PDF and open the print dialog from a
+// hidden frame, so the desk stays on its page. If the answer isn't a PDF (the sheet
+// wasn't ready), reload to show why. Without JavaScript the form opens the PDF in a tab.
+(function printPdfForms() {
+  if (!window.fetch || !window.URL || !URL.createObjectURL) return;
+  document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || !form.matches('[data-print-pdf]')) return;
+    event.preventDefault();
+    const button = form.querySelector('button');
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), credentials: 'same-origin' });
+      const blob = await response.blob();
+      if (!response.ok || blob.type !== 'application/pdf') {
+        window.location.reload();
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      let frame = document.getElementById('print-frame');
+      if (!frame) {
+        frame = document.createElement('iframe');
+        frame.id = 'print-frame';
+        frame.className = 'print-frame';
+        frame.title = 'TA sheet to print';
+        document.body.append(frame);
+      }
+      frame.onload = () => {
+        try {
+          frame.contentWindow.focus();
+          frame.contentWindow.print();
+        } catch (error) {
+          window.open(url, '_blank');
+        }
+      };
+      frame.src = url;
+    } catch (error) {
+      form.submit();
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+})();

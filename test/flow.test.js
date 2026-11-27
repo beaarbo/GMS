@@ -652,7 +652,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 30);
+  assert.equal(db.pragma('user_version', { simple: true }), 31);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -817,7 +817,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 30);
+  assert.equal(db.pragma('user_version', { simple: true }), 31);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -991,7 +991,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 30);
+  assert.equal(db.pragma('user_version', { simple: true }), 31);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1329,7 +1329,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 30);
+  assert.equal(db.pragma('user_version', { simple: true }), 31);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1978,7 +1978,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 30);
+  assert.equal(db.pragma('user_version', { simple: true }), 31);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2473,7 +2473,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 30);
+  assert.equal(db.pragma('user_version', { simple: true }), 31);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -3260,4 +3260,97 @@ test('coaches upload many athletes\' documents and photos at once, each saved to
   // Coaches waiting for a club can't reach it.
   const waiting = await signUpCoach(app, 'waiting@test.test');
   assert.equal((await waiting.get(page)).status, 302);
+});
+
+// The text drawn on a PDF made by pdf-lib: its content streams are compressed, and
+// standard-font text is written as hex.
+function pdfText(buffer) {
+  const zlib = require('zlib');
+  const raw = buffer.toString('latin1');
+  let all = '';
+  for (const match of raw.matchAll(/stream\r?\n/g)) {
+    const start = match.index + match[0].length;
+    const end = raw.indexOf('endstream', start);
+    try { all += zlib.inflateSync(buffer.subarray(start, end)).toString('latin1'); } catch (error) { /* not compressed text */ }
+  }
+  return all.replace(/<([0-9A-Fa-f]+)>/g, (m, hex) => Buffer.from(hex, 'hex').toString('latin1'));
+}
+const binary = (res, cb) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); };
+
+test('the weigh-in prints a bout\'s TA sheet once both athletes made weight and passed inspection', async () => {
+  const { taSheetBouts } = require('../src/services');
+  const { db, app } = await setup();
+  const { compId, admin, club } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['D', 'Bravo']]);
+  const bouts = `/admin/competitions/${compId}/bouts`;
+  await post(admin, `${bouts}/generate`, { courts: '1', start: '09:00', minutes: '10', rest: '0' }, bouts);
+  const competition = () => db.prepare('SELECT * FROM competitions WHERE id = ?').get(compId);
+  const ready = () => taSheetBouts(db, competition());
+  const weighIn = `/admin/competitions/${compId}/weigh-in`;
+  const alpha = regOf(db, 'Alpha');
+  const bravo = regOf(db, 'Bravo');
+
+  // Made weight isn't enough: both athletes need the inspection tick too.
+  db.prepare("UPDATE registrations SET weigh_status = 'passed'").run();
+  assert.equal(ready().length, 0);
+  await post(admin, `${weighIn}/${alpha.id}/inspection`, { inspected: '1' }, weighIn);
+  assert.equal(ready().length, 0, 'one athlete inspected');
+  await post(admin, `${weighIn}/${bravo.id}/inspection`, { inspected: '1' }, weighIn);
+  const [bout] = ready();
+  assert.ok(bout, 'both made weight and passed inspection');
+  assert.deepEqual([bout.blue, bout.red].sort(), ['ALPHA Ana', 'BRAVO Ana'], 'WT style: surname in capitals');
+
+  // NOC is the club, with the country code in brackets when the club has one.
+  db.prepare("UPDATE clubs SET country = 'SGP' WHERE name = 'Tigers'").run();
+  assert.deepEqual([ready()[0].blueNoc, ready()[0].redNoc].sort(), ['Dragons', 'Tigers (SGP)']);
+
+  // The desk is told, and the weigh-in lists the sheet with a live stream for updates.
+  const page = (await admin.get(weighIn)).text;
+  assert.match(page, new RegExp(`Both athletes for Bout ${bout.bout_number} \\(Court ${bout.court}\\) are ready`));
+  assert.match(page, new RegExp(`data-live-events="/admin/competitions/${compId}/weigh-in/events"`));
+  assert.match(page, /id="ta-sheets" data-live-part="ta-sheets"[\s\S]*Print all not printed yet \(1\)[\s\S]*ALPHA Ana/);
+
+  // An official prints it: one A4 page with the bout's details, marked printed and logged.
+  assert.ok(await createOfficialAccount(db, { full_name: 'Olive', email: 'olive@test.test', password: PASSWORD }));
+  const official = await login(app, 'olive@test.test');
+  const printToken = await csrfFrom(official, weighIn);
+  const printed = await official.post(`/admin/competitions/${compId}/ta-sheets`).type('form').send({ _csrf: printToken, bout: String(bout.id) }).buffer(true).parse(binary);
+  assert.equal(printed.status, 200);
+  assert.match(printed.headers['content-type'], /application\/pdf/);
+  const text = pdfText(printed.body);
+  ['ALPHA Ana', 'BRAVO Ana', 'Tigers (SGP)', 'Dragons', 'Open', String(bout.bout_number), '1 Dec'].forEach((part) => assert.ok(text.includes(part), `the sheet shows ${part}`));
+  assert.ok(db.prepare('SELECT ta_printed_at FROM bouts WHERE id = ?').get(bout.id).ta_printed_at);
+  assert.match(db.prepare("SELECT summary FROM activity_log WHERE action = 'ta_sheet.printed'").get().summary, new RegExp(`bout ${bout.bout_number} \\(Court ${bout.court}\\)`));
+
+  // Print all skips printed sheets; a single reprint still works.
+  const again = await post(official, `/admin/competitions/${compId}/ta-sheets`, { pending: '1' }, weighIn);
+  assert.equal(again.headers.location, `${weighIn}#ta-sheets`);
+  assert.equal((await post(official, `/admin/competitions/${compId}/ta-sheets`, { bout: String(bout.id) }, weighIn)).status, 200, 'reprint');
+  assert.match((await official.get(weighIn)).text, /Printed \d\d:\d\d[\s\S]*Reprint TA sheet/);
+
+  // Coaches can't print.
+  assert.equal((await post(club, `/admin/competitions/${compId}/ta-sheets`, { bout: String(bout.id) }, '/home')).status, 403);
+});
+
+test('a later round\'s TA sheet is ready once earlier results decide who fights, never with a no-show', async () => {
+  const { taSheetBouts, recordResult } = require('../src/services');
+  const { db, app } = await setup();
+  const { compId, admin } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['T', 'Bravo'], ['D', 'Charlie'], ['D', 'Delta']]);
+  const bouts = `/admin/competitions/${compId}/bouts`;
+  await post(admin, `${bouts}/generate`, { courts: '1', start: '09:00', minutes: '10', rest: '0' }, bouts);
+  db.prepare("UPDATE registrations SET weigh_status = 'passed', inspected_at = datetime('now')").run();
+  const ready = () => taSheetBouts(db, db.prepare('SELECT * FROM competitions WHERE id = ?').get(compId)).map((b) => b.id);
+  const firstRound = db.prepare('SELECT id FROM bouts WHERE competition_id = ? AND round = 1 AND is_bye = 0 ORDER BY position').all(compId).map((b) => b.id);
+  const final = db.prepare('SELECT id FROM bouts WHERE competition_id = ? AND round = 2').get(compId).id;
+  assert.deepEqual(ready().sort(), [...firstRound].sort(), 'the final waits for its athletes');
+  firstRound.forEach((id) => recordResult(db, compId, id, 'blue'));
+  assert.deepEqual(ready(), [final], 'decided bouts leave the list; the final is ready');
+
+  // An athlete out at the weigh-in means no sheet for their bout.
+  const fresh = await setup();
+  const other = await closedCompetitionWithFighters(fresh.db, fresh.app, [['T', 'Alpha'], ['D', 'Bravo']]);
+  const otherBouts = `/admin/competitions/${other.compId}/bouts`;
+  await post(other.admin, `${otherBouts}/generate`, { courts: '1', start: '09:00', minutes: '10', rest: '0' }, otherBouts);
+  fresh.db.prepare("UPDATE registrations SET weigh_status = 'passed', inspected_at = datetime('now')").run();
+  fresh.db.prepare("UPDATE registrations SET weigh_status = 'no_show' WHERE id = ?").run(regOf(fresh.db, 'Bravo').id);
+  assert.equal(taSheetBouts(fresh.db, fresh.db.prepare('SELECT * FROM competitions WHERE id = ?').get(other.compId)).length, 0);
 });

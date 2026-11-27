@@ -1,0 +1,83 @@
+// The TA sheet: the officials' scoring sheet for one kyorugi bout, printed at the
+// weigh-in desk once both athletes have made weight and passed inspection. The
+// organiser's own form (assets/ta-sheet.pdf, A4) is the template; this writes the
+// bout's details into its blanks and leaves the rest for the officials by hand.
+// The NOC box shows the athlete's club, with its country code in brackets.
+// Hit Level and PSS Size stay blank for now.
+const fs = require('fs');
+const path = require('path');
+const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+
+const TEMPLATE = path.join(__dirname, '..', 'assets', 'ta-sheet.pdf');
+const INK = rgb(0.05, 0.05, 0.1);
+
+// Where each blank is on the form, in PDF points from the bottom-left (measured from
+// the template's own label positions).
+// The names and clubs sit centred in the NAME and NOC rows' value cells (CHUNG 102-293,
+// HONG 357-544).
+const SPOTS = {
+  event: { centre: 297.6, y: 760, size: 14, cover: { x: 258, y: 755, width: 80, height: 17 } },
+  date: { x: 86, y: 724, size: 12, width: 128 },
+  day: { x: 262, y: 724, size: 12, width: 115 },
+  court: { x: 432, y: 724, size: 12, width: 108 },
+  match: { x: 112, y: 695, size: 12, width: 100 },
+  weight: { right: 362, y: 695, size: 12 },
+  division: { x: 223, y: 681, size: 9, width: 155 },
+  blue: { centre: 197.5, y: 625, size: 11, width: 181 },
+  red: { centre: 450.5, y: 625, size: 11, width: 177 },
+  blueNoc: { centre: 197.5, y: 602, size: 10, width: 181 },
+  redNoc: { centre: 450.5, y: 602, size: 10, width: 177 },
+};
+
+// The standard PDF fonts only draw Western European letters: accents that don't fit
+// are dropped (é stays, other marks go), and anything else becomes "?".
+function printable(text) {
+  return [...String(text ?? '')]
+    .map((ch) => (ch.charCodeAt(0) <= 0xff ? ch : ch.normalize('NFD').replace(/[̀-ͯ]/g, '')))
+    .map((ch) => (ch.length === 1 && ch.charCodeAt(0) <= 0xff ? ch : '?'))
+    .join('');
+}
+
+const dateText = (date) => (date
+  ? new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  : '');
+
+// Writes text at a spot, shrinking it (to 6pt at least) until it fits the blank.
+function put(page, font, text, spot) {
+  const value = printable(text);
+  if (!value) return;
+  let size = spot.size;
+  while (spot.width && size > 6 && font.widthOfTextAtSize(value, size) > spot.width) size -= 0.5;
+  const width = font.widthOfTextAtSize(value, size);
+  const x = spot.centre !== undefined ? spot.centre - width / 2 : spot.right !== undefined ? spot.right - width : spot.x;
+  page.drawText(value, { x, y: spot.y, size, font, color: INK });
+}
+
+// One page per bout (see taSheetBouts in services.js for the fields). Returns the PDF's bytes.
+async function writeTaSheets(competition, bouts) {
+  const template = await PDFDocument.load(fs.readFileSync(TEMPLATE));
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(`TA sheets: ${printable(competition.name)}`);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  for (const bout of bouts) {
+    const [page] = await pdf.copyPages(template, [0]);
+    pdf.addPage(page);
+    // The form's "(Event Name)" placeholder gives way to the competition's name.
+    page.drawRectangle({ ...SPOTS.event.cover, color: rgb(1, 1, 1) });
+    put(page, bold, competition.name, SPOTS.event);
+    put(page, regular, dateText(bout.date), SPOTS.date);
+    put(page, regular, String(bout.day), SPOTS.day);
+    put(page, regular, String(bout.court), SPOTS.court);
+    put(page, bold, String(bout.bout_number), SPOTS.match);
+    put(page, bold, String(bout.weight_class).replace(/\s*kg$/i, ''), SPOTS.weight);
+    put(page, regular, bout.division, SPOTS.division);
+    put(page, bold, bout.blue, SPOTS.blue);
+    put(page, bold, bout.red, SPOTS.red);
+    put(page, regular, bout.blueNoc, SPOTS.blueNoc);
+    put(page, regular, bout.redNoc, SPOTS.redNoc);
+  }
+  return pdf.save();
+}
+
+module.exports = { writeTaSheets, printable };

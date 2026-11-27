@@ -220,7 +220,9 @@ CREATE TABLE IF NOT EXISTS bouts (
   win_type TEXT,
   score TEXT,
   -- Neither athlete could fight (both out at the weigh-in): decided with no winner.
-  no_contest INTEGER NOT NULL DEFAULT 0
+  no_contest INTEGER NOT NULL DEFAULT 0,
+  -- When the bout's TA sheet (the officials' scoring sheet) was last printed.
+  ta_printed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_bouts_competition ON bouts(competition_id);
 
@@ -895,6 +897,13 @@ function migrateInspection(db) {
   })();
 }
 
+function migrateTaSheets(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'bouts', 'ta_printed_at', 'TEXT');
+    db.pragma('user_version = 31');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -926,6 +935,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 28) migratePoomsaeCalls(db);
   if (db.pragma('user_version', { simple: true }) < 29) migrateCourtPins(db);
   if (db.pragma('user_version', { simple: true }) < 30) migrateInspection(db);
+  if (db.pragma('user_version', { simple: true }) < 31) migrateTaSheets(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

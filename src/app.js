@@ -134,7 +134,7 @@ function createApp({
           formAction: ["'self'"],
           objectSrc: ["'none'"],
           // Google's map embed, for each competition's location (src/maps.js).
-          frameSrc: ['https://www.google.com'],
+          frameSrc: ['https://www.google.com', 'blob:'],
           frameAncestors: ["'none'"],
           baseUri: ["'self'"],
           upgradeInsecureRequests: production ? [] : null,

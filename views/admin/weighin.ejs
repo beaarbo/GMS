@@ -58,6 +58,47 @@
   </form>
 </section>
 
+<% if (drawn) { %>
+  <%# Bouts whose TA sheet can be printed: both athletes made weight and passed inspection.
+      Kept current live (data-live-part) as other desks weigh, tick and record results. %>
+  <% const toPrint = taSheets.filter((b) => !b.ta_printed_at).length; %>
+  <section class="card ta-sheets" id="ta-sheets" data-live-part="ta-sheets">
+    <div class="section-head">
+      <h2>TA sheets <span class="hint"><%= toPrint %> to print</span></h2>
+      <% if (toPrint > 0) { %>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/ta-sheets" target="_blank" data-print-pdf>
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="pending" value="1">
+          <button class="btn" type="submit">Print all not printed yet (<%= toPrint %>)</button>
+        </form>
+      <% } %>
+    </div>
+    <% if (taSheets.length === 0) { %>
+      <p class="empty">No bout is ready yet. A bout's sheet is ready once both its athletes have made weight and passed inspection.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Bout</th><th>Chung (blue)</th><th>Hong (red)</th><th class="wide-only">Division</th><th>Sheet</th></tr></thead>
+          <tbody>
+            <% taSheets.forEach((b) => { %>
+              <tr class="<%= b.ta_printed_at ? '' : 'ta-to-print' %>">
+                <td class="nowrap"><strong>Bout <%= b.bout_number %></strong><br><span class="hint">Court <%= b.court %> · Day <%= b.day %><%= b.start_time ? ` · ${b.start_time}` : '' %></span></td>
+                <td><%= b.blue %><br><span class="hint"><%= b.blue_club %></span></td>
+                <td><%= b.red %><br><span class="hint"><%= b.red_club %></span></td>
+                <td class="wide-only"><%= b.weight_class %><br><span class="hint"><%= b.division %></span></td>
+                <td>
+                  <% if (b.ta_printed_at) { %><span class="hint">Printed <%= new Date(`${b.ta_printed_at.replace(' ', 'T')}Z`).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) %></span><% } else { %><span class="badge pending">Not printed</span><% } %>
+                  <%- include('../partials/ta_print', { bout: b }) %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+<% } %>
+
 <section class="card">
   <% if (rows.length === 0) { %>
     <p class="empty"><%= counts.total === 0 ? 'No approved athletes yet.' : 'No athletes match these filters.' %></p>

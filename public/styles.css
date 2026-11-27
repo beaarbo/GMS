@@ -1029,3 +1029,10 @@ html.screen-page { font-size: clamp(16px, 1.15vw, 30px); }
 .batch-table input[type="file"] { display: block; margin-top: var(--space-2); max-width: 260px; font-size: var(--text-sm); }
 .batch-table tr.batch-filled td { background: var(--ok-soft); }
 @media (max-width: 600px) { .batch-table input[type="file"] { max-width: 180px; } }
+/* Weigh-in: TA sheets ready to print. */
+.ta-sheets .section-head { align-items: center; }
+.ta-sheets tr.ta-to-print td { background: var(--warn-soft); }
+.ta-sheets td .inline-form { margin: var(--space-1) 0 0; display: block; }
+.mat-now .inline-form, .num .inline-form { display: block; margin: var(--space-1) 0 0; }
+/* The hidden frame a TA sheet prints from. */
+.print-frame { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; }

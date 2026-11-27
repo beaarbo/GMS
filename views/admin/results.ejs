@@ -96,7 +96,7 @@
             <tbody>
               <% d.bouts.forEach((bout) => { %>
                 <tr class="<%= bout.winner || bout.noContest ? 'result-row-done' : '' %>">
-                  <td class="num"><strong><%= bout.number %></strong></td>
+                  <td class="num"><strong><%= bout.number %></strong><% if (taReady.has(bout.id)) { %><%- include('../partials/ta_print', { bout: taReady.get(bout.id) }) %><% } %></td>
                   <td class="nowrap"><%= bout.time %></td>
                   <td>
                     <form method="post" action="/admin/competitions/<%= competition.id %>/results/<%= bout.id %>">

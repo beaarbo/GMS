@@ -1692,6 +1692,53 @@ function listWeighIns(db, competitionId) {
     .all(competitionId);
 }
 
+// Kyorugi bouts whose TA sheet (the officials' scoring sheet) can be printed: both
+// athletes known, both made weight and passed inspection, neither withdrawn, and the
+// bout still to fight (not a bye, walkover or no contest). Later rounds become ready
+// once earlier results decide who fights, as their athletes were weighed already.
+// In running order, each with what the sheet needs.
+function taSheetBouts(db, competition, { boutIds = null } = {}) {
+  const dates = getEventDates(db, competition.id);
+  const ready = (alias) => `${alias}.weigh_status = 'passed' AND ${alias}.inspected_at IS NOT NULL AND ${alias}.withdrawn_at IS NULL`;
+  return db
+    .prepare(
+      `SELECT b.id, b.day, b.court, b.bout_number, b.start_time, b.ta_printed_at, b.gender,
+         a.name AS age_group, w.label AS weight_class,
+         fb.first_name AS blue_first, fb.last_name AS blue_last, cb.name AS blue_club, cb.country AS blue_country,
+         fr.first_name AS red_first, fr.last_name AS red_last, cr.name AS red_club, cr.country AS red_country,
+         b.blue_registration_id, b.red_registration_id
+       FROM bouts b
+       JOIN age_groups a ON a.id = b.age_group_id
+       JOIN weight_classes w ON w.id = b.weight_class_id
+       JOIN registrations rb ON rb.id = b.blue_registration_id AND ${ready('rb')}
+       JOIN registrations rr ON rr.id = b.red_registration_id AND ${ready('rr')}
+       JOIN fighters fb ON fb.id = rb.fighter_id JOIN clubs cb ON cb.id = rb.club_id
+       JOIN fighters fr ON fr.id = rr.fighter_id JOIN clubs cr ON cr.id = rr.club_id
+       WHERE b.competition_id = ? AND b.is_bye = 0 AND b.walkover = 0 AND b.no_contest = 0
+         AND b.winner_registration_id IS NULL AND b.bout_number IS NOT NULL
+       ORDER BY b.day, b.court, b.bout_number`
+    )
+    .all(competition.id)
+    .filter((b) => !boutIds || boutIds.includes(b.id))
+    .map((b) => ({
+      ...b,
+      date: dates[b.day - 1] || null,
+      division: `${b.age_group} · ${GENDERS[b.gender]}`,
+      // WT style: surname in capitals, then the first name.
+      blue: `${String(b.blue_last).toUpperCase()} ${b.blue_first}`,
+      red: `${String(b.red_last).toUpperCase()} ${b.red_first}`,
+      // The sheet's NOC box: the club, with its country code when it has one.
+      blueNoc: b.blue_country ? `${b.blue_club} (${b.blue_country})` : b.blue_club,
+      redNoc: b.red_country ? `${b.red_club} (${b.red_country})` : b.red_club,
+    }));
+}
+
+// Marks bouts' TA sheets printed now (a reprint moves the time on).
+function markTaSheetsPrinted(db, competitionId, boutIds) {
+  const mark = db.prepare("UPDATE bouts SET ta_printed_at = datetime('now') WHERE id = ? AND competition_id = ?");
+  db.transaction(() => boutIds.forEach((id) => mark.run(id, competitionId)))();
+}
+
 // Ticks (or, with inspected false, clears) that an approved athlete passed
 // inspection at the weigh-in. Like the weigh-in, only once registration has closed.
 function recordInspection(db, competition, registrationId, inspected) {
@@ -2525,6 +2572,8 @@ function cleanUpDocuments(db, days) {
 }
 
 module.exports = {
+  taSheetBouts,
+  markTaSheetsPrinted,
   recordInspection,
   courtList,
   competitionStage,

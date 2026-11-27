@@ -33,6 +33,7 @@
   <section class="card mat-now">
     <% if (now) { %>
       <h2>Bout <%= now.number %> <span class="hint">· <%= now.time %> · <%= now.title %></span></h2>
+      <% if (taReady.has(now.id)) { %><%- include('../partials/ta_print', { bout: taReady.get(now.id) }) %><% } %>
       <p class="sub">Tap the winner. They move into their next bout.</p>
       <form method="post" action="/admin/competitions/<%= competition.id %>/results/<%= now.id %>" class="mat-choices">
         <%- back(now.id) %>
