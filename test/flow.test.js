@@ -3309,6 +3309,15 @@ test('the weigh-in prints a bout\'s TA sheet once both athletes made weight and 
   assert.match(page, new RegExp(`data-live-events="/admin/competitions/${compId}/weigh-in/events"`));
   assert.match(page, /id="ta-sheets" data-live-part="ta-sheets"[\s\S]*Print all not printed yet \(1\)[\s\S]*ALPHA Ana/);
 
+  // Download saves the sheet as a file and doesn't count as printing it.
+  const downloadToken = await csrfFrom(admin, weighIn);
+  const downloaded = await admin.post(`/admin/competitions/${compId}/ta-sheets`).type('form').send({ _csrf: downloadToken, bout: String(bout.id), download: '1' }).buffer(true).parse(binary);
+  assert.equal(downloaded.status, 200);
+  assert.match(downloaded.headers['content-disposition'], new RegExp(`^attachment; filename="ta-sheet-day-${bout.day}-court-${bout.court}-bout-${bout.bout_number}\\.pdf"`));
+  assert.equal(db.prepare('SELECT ta_printed_at FROM bouts WHERE id = ?').get(bout.id).ta_printed_at, null, 'still to print');
+  assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'ta_sheet.downloaded'").get());
+  assert.match((await admin.get(weighIn)).text, /Print TA sheet<\/button>[\s\S]*?name="download" value="1"[\s\S]*?>Download<\/button>/);
+
   // An official prints it: one A4 page with the bout's details, marked printed and logged.
   assert.ok(await createOfficialAccount(db, { full_name: 'Olive', email: 'olive@test.test', password: PASSWORD }));
   const official = await login(app, 'olive@test.test');

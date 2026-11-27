@@ -29,6 +29,10 @@ const SPOTS = {
   redNoc: { centre: 450.5, y: 602, size: 10, width: 177 },
 };
 
+// The form's WT logo, the template's only picture (88.7 x 47.2 pt at 53.85, 752.14), with a
+// point to spare on each side. Nothing else on the form is drawn there.
+const LOGO_COVER = { x: 52.5, y: 751, width: 91.5, height: 50 };
+
 // The standard PDF fonts only draw Western European letters: accents that don't fit
 // are dropped (é stays, other marks go), and anything else becomes "?".
 function printable(text) {
@@ -63,6 +67,8 @@ async function writeTaSheets(competition, bouts) {
   for (const bout of bouts) {
     const [page] = await pdf.copyPages(template, [0]);
     pdf.addPage(page);
+    // The organiser's sheets carry no WT logo: the form's own (top left) is painted over.
+    page.drawRectangle({ ...LOGO_COVER, color: rgb(1, 1, 1) });
     // The form's "(Event Name)" placeholder gives way to the competition's name.
     page.drawRectangle({ ...SPOTS.event.cover, color: rgb(1, 1, 1) });
     put(page, bold, competition.name, SPOTS.event);

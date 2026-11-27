@@ -202,7 +202,8 @@ router.get('/competitions/:id(\\d+)/weigh-in/events', (req, res) => {
 
 // Prints TA sheets as one PDF, a page per bout: bout=<id> (one or several), or pending=1
 // for every ready one not printed yet. Only ready bouts print, each is marked printed
-// (a reprint moves the time on), and the printing is logged.
+// (a reprint moves the time on), and the printing is logged. download=1 saves the PDF as
+// a file instead, without marking it printed, so it still prints later.
 router.post('/competitions/:id(\\d+)/ta-sheets', wrap(async (req, res) => {
   const { db } = req.app.locals;
   const ready = taSheetBouts(db, req.competition);
@@ -213,10 +214,16 @@ router.post('/competitions/:id(\\d+)/ta-sheets', wrap(async (req, res) => {
     return res.redirect(`/admin/competitions/${req.competition.id}/weigh-in#ta-sheets`);
   }
   const pdf = await writeTaSheets(req.competition, bouts);
-  markTaSheetsPrinted(db, req.competition.id, bouts.map((b) => b.id));
-  req.logActivity('ta_sheet.printed', `Printed the TA sheet${bouts.length === 1 ? '' : 's'} for bout${bouts.length === 1 ? '' : 's'} ${bouts.map((b) => `${b.bout_number} (Court ${b.court})`).join(', ')}: ${req.competition.name}`, req.competition.id);
+  const download = req.body.download === '1';
+  const which = `TA sheet${bouts.length === 1 ? '' : 's'} for bout${bouts.length === 1 ? '' : 's'} ${bouts.map((b) => `${b.bout_number} (Court ${b.court})`).join(', ')}: ${req.competition.name}`;
+  if (download) req.logActivity('ta_sheet.downloaded', `Downloaded the ${which}`, req.competition.id);
+  else {
+    markTaSheetsPrinted(db, req.competition.id, bouts.map((b) => b.id));
+    req.logActivity('ta_sheet.printed', `Printed the ${which}`, req.competition.id);
+  }
+  const name = bouts.length === 1 ? `ta-sheet-day-${bouts[0].day}-court-${bouts[0].court}-bout-${bouts[0].bout_number}.pdf` : `ta-sheets-competition-${req.competition.id}.pdf`;
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `inline; filename="ta-sheets-competition-${req.competition.id}.pdf"`);
+  res.setHeader('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename="${name}"`);
   res.setHeader('Cache-Control', 'private, no-store');
   return res.send(Buffer.from(pdf));
 }));

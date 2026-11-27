@@ -1,7 +1,17 @@
-<%# The TA sheet button for one ready bout. Pass bout ({ id, ta_printed_at }); optional small.
-    Without JavaScript the PDF opens in a new tab; with it, public/app.js prints it in place. %>
-<form method="post" action="/admin/competitions/<%= competition.id %>/ta-sheets" target="_blank" data-print-pdf class="inline-form">
-  <input type="hidden" name="_csrf" value="<%= csrf %>">
-  <input type="hidden" name="bout" value="<%= bout.id %>">
-  <button class="btn secondary<%= locals.small === false ? '' : ' small' %>" type="submit"><%= bout.ta_printed_at ? 'Reprint TA sheet' : 'Print TA sheet' %></button>
-</form>
+<%# The TA sheet buttons for one ready bout: Print (or Reprint) and Download. Pass bout
+    ({ id, ta_printed_at }); optional small. Without JavaScript Print opens the PDF in a new
+    tab; with it, public/app.js prints it in place. Download saves the file and doesn't count
+    as printed. %>
+<span class="ta-buttons">
+  <form method="post" action="/admin/competitions/<%= competition.id %>/ta-sheets" target="_blank" data-print-pdf class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="bout" value="<%= bout.id %>">
+    <button class="btn secondary<%= locals.small === false ? '' : ' small' %>" type="submit"><%= bout.ta_printed_at ? 'Reprint TA sheet' : 'Print TA sheet' %></button>
+  </form>
+  <form method="post" action="/admin/competitions/<%= competition.id %>/ta-sheets" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="bout" value="<%= bout.id %>">
+    <input type="hidden" name="download" value="1">
+    <button class="btn secondary<%= locals.small === false ? '' : ' small' %>" type="submit">Download</button>
+  </form>
+</span>

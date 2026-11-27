@@ -1041,3 +1041,6 @@ html.screen-page { font-size: clamp(16px, 1.15vw, 30px); }
 .auto-print label { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; min-height: var(--control-height-sm); }
 .auto-print-status { flex-basis: 100%; margin: 0; color: var(--ok); font-size: var(--text-sm); }
 .auto-print-status:empty { display: none; }
+.ta-buttons { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+.ta-buttons .inline-form { margin: 0; display: inline-block; }
+.ta-sheets td .ta-buttons, .mat-now .ta-buttons, .num .ta-buttons { display: flex; margin-top: var(--space-1); }
