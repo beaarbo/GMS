@@ -36,7 +36,7 @@ const kindsFor = (role) => Object.entries(EMAIL_KINDS).filter(([, kind]) => kind
 
 function render(req, res, status = 200, errors = {}, values = {}, extra = {}) {
   const { db } = req.app.locals;
-  const user = db.prepare('SELECT id, email, full_name, phone, role, club_id, theme, email_opt_out, must_change_password, totp_secret IS NOT NULL AS two_step, totp_recovery FROM users WHERE id = ?').get(req.user.id);
+  const user = db.prepare('SELECT id, email, account_name, full_name, phone, role, club_id, theme, email_opt_out, must_change_password, totp_secret IS NOT NULL AS two_step, totp_recovery FROM users WHERE id = ?').get(req.user.id);
   const setupSecret = !user.two_step && req.session.totpSetup;
   const pending =
     db
@@ -71,6 +71,13 @@ async function checkCurrentPassword(req, password) {
 }
 
 router.get('/', (req, res) => render(req, res));
+
+// A shared station account (an official with no email) is set up by the admins: its
+// details, password and two-step login can't be changed from the station.
+router.post(/^\/(details|email|password|two-step)/, (req, res, next) => {
+  if (req.user.email) return next();
+  return res.status(403).render('error', { title: 'Not allowed', message: 'This station account is managed by the organisers. Ask an admin to change it.' });
+});
 
 router.post('/details', (req, res) => {
   const fullName = clean(req.body.full_name);

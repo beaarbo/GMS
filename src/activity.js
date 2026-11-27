@@ -18,7 +18,8 @@ const ACTIVITY_CATEGORIES = {
 
 function actorName(user) {
   if (!user) return 'System';
-  return user.full_name ? `${user.full_name} (${user.email})` : user.email;
+  const login = user.email || user.account_name;
+  return user.full_name && user.full_name !== login ? `${user.full_name} (${login})` : login || user.full_name;
 }
 
 function logActivity(db, { user = null, action, summary, competitionId = null }) {

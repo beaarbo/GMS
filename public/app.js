@@ -837,3 +837,9 @@ document.addEventListener('change', (event) => {
   if (toggle.checked) status.textContent = 'On: new sheets print as soon as they’re ready.';
   printNew();
 })();
+
+// A Print button for pages that print as they are (the login QR card). Hidden without JavaScript.
+document.querySelectorAll('[data-print-page]').forEach((button) => {
+  button.hidden = false;
+  button.addEventListener('click', () => window.print());
+});

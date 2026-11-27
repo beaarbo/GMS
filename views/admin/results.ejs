@@ -31,7 +31,7 @@
     <% mats.forEach((d) => { %>
       <div class="mat-row">
         <% if (mats.length > 1) { %><span class="hint"><%= d.label %></span><% } %>
-        <% d.courts.forEach((c) => { const poomsae = c.kind === 'poomsae'; %>
+        <% d.courts.filter((c) => user.can(c.kind === 'poomsae' ? 'poomsae_scoring' : 'results')).forEach((c) => { const poomsae = c.kind === 'poomsae'; %>
           <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/<%= poomsae ? 'poomsae/mat' : 'mat' %>/<%= d.day %>/<%= c.court %>">Court <%= c.court %><%= poomsae ? ' · Poomsae' : '' %> <span class="hint"><%= c.done %>/<%= c.total %></span></a>
         <% }) %>
       </div>

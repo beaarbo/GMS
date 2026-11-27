@@ -12,10 +12,10 @@
   ['edit', 'Setup', navAdmin, null],
   ['registrations', 'Registrations', navAdmin, competition.status === 'draft' ? 'once registration opens' : null],
   ['divisions', 'Divisions', navAdmin, null],
-  ['weigh-in', 'Weigh-in', hasKyorugi(competition), afterClose],
+  ['weigh-in', 'Weigh-in', hasKyorugi(competition) && user.can('weigh_in'), afterClose],
   ['bouts', 'Bout list', navAdmin, afterClose],
-  ['results', 'Results', true, afterClose],
-  ['calls', 'Bout calling', true, afterClose],
+  ['results', 'Results', user.can('results') || user.can('poomsae_scoring'), afterClose],
+  ['calls', 'Bout calling', user.can('calls'), afterClose],
   ['stats', 'Stats', navAdmin, null],
 ].filter(([, , shown]) => shown); %>
 <nav class="comp-nav" aria-label="<%= competition.name %> pages">

@@ -652,7 +652,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 31);
+  assert.equal(db.pragma('user_version', { simple: true }), 32);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -817,7 +817,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 31);
+  assert.equal(db.pragma('user_version', { simple: true }), 32);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -991,7 +991,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 31);
+  assert.equal(db.pragma('user_version', { simple: true }), 32);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1329,7 +1329,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 31);
+  assert.equal(db.pragma('user_version', { simple: true }), 32);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1778,15 +1778,15 @@ test('officials run the weigh-in and results, and nothing else', async () => {
   const { compId, admin } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['D', 'Bravo']]);
 
   const accounts = '/admin/accounts';
-  const short = await post(admin, `${accounts}/officials`, { full_name: 'Olive Official', email: 'olive@test.test', password: 'short' }, accounts);
+  const short = await post(admin, `${accounts}/officials`, { account_name: 'Olive Official', password: 'short', permissions: ['weigh_in', 'results', 'poomsae_scoring', 'poomsae_judge', 'calls'], all_competitions: '1', station: 'home' }, accounts);
   assert.equal(short.status, 302);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'official'").get().n, 0, 'a short password is refused');
-  await post(admin, `${accounts}/officials`, { full_name: 'Olive Official', email: 'olive@test.test', password: PASSWORD }, accounts);
+  await post(admin, `${accounts}/officials`, { account_name: 'Olive Official', password: PASSWORD, permissions: ['weigh_in', 'results', 'poomsae_scoring', 'poomsae_judge', 'calls'], all_competitions: '1', station: 'home' }, accounts);
   assert.match((await admin.get(`${accounts}?type=official`)).text, /Olive Official[\s\S]*Official/);
 
   const official = request.agent(app);
   const token = await csrfFrom(official, '/login');
-  const signIn = await official.post('/login').type('form').send({ _csrf: token, email: 'olive@test.test', password: PASSWORD });
+  const signIn = await official.post('/login').type('form').send({ _csrf: token, email: 'OLIVE official', password: PASSWORD });
   assert.equal(signIn.headers.location, '/official');
   const home = await official.get('/official');
   assert.match(home.text, /Competition day/);
@@ -1978,7 +1978,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 31);
+  assert.equal(db.pragma('user_version', { simple: true }), 32);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2318,8 +2318,8 @@ test('officials record results from a mat page for one court', async () => {
   assert.equal(plain.headers.location, `/admin/competitions/${compId}/results`);
 
   // Officials can use it; coaches can't; unknown courts don't exist.
-  await post(admin, '/admin/accounts/officials', { full_name: 'Olive', email: 'olive@test.test', password: PASSWORD }, '/admin/accounts');
-  assert.equal((await (await login(app, 'olive@test.test')).get(mat)).status, 200);
+  await post(admin, '/admin/accounts/officials', { account_name: 'Olive', password: PASSWORD, permissions: ['weigh_in', 'results', 'poomsae_scoring', 'poomsae_judge', 'calls'], all_competitions: '1', station: 'home' }, '/admin/accounts');
+  assert.equal((await (await login(app, 'Olive')).get(mat)).status, 200);
   assert.equal((await club.get(mat)).status, 403);
   assert.equal((await admin.get(`/admin/competitions/${compId}/mat/1/9`)).status, 404);
 
@@ -2473,7 +2473,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 31);
+  assert.equal(db.pragma('user_version', { simple: true }), 32);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -3362,4 +3362,67 @@ test('a later round\'s TA sheet is ready once earlier results decide who fights,
   fresh.db.prepare("UPDATE registrations SET weigh_status = 'passed', inspected_at = datetime('now')").run();
   fresh.db.prepare("UPDATE registrations SET weigh_status = 'no_show' WHERE id = ?").run(regOf(fresh.db, 'Bravo').id);
   assert.equal(taSheetBouts(fresh.db, fresh.db.prepare('SELECT * FROM competitions WHERE id = ?').get(other.compId)).length, 0);
+});
+
+test('station accounts: permissions, competitions, landing station and login QR', async () => {
+  const { db, app } = await setup();
+  const { compId, admin } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['D', 'Bravo']]);
+  const accounts = '/admin/accounts';
+  const base = `/admin/competitions/${compId}`;
+  // The competition is on today, so the station lands on its page for day 1.
+  const day = new Date().toLocaleDateString('en-CA');
+  db.prepare('UPDATE competitions SET event_date = ? WHERE id = ?').run(day, compId);
+  db.prepare('UPDATE competition_dates SET event_date = ? WHERE competition_id = ?').run(day, compId);
+
+  // A weigh-in station: only weigh-in, only this competition, landing on the weigh-in.
+  const bad = await post(admin, `${accounts}/officials`, { account_name: 'Desk', password: PASSWORD, permissions: ['calls'], competitions: [String(compId)], station: 'weigh-in' }, accounts);
+  assert.equal(bad.status, 302);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'official'").get().n, 0, 'a station needing an unticked permission is refused');
+  await post(admin, `${accounts}/officials`, { account_name: 'Weigh-in station', password: PASSWORD, permissions: ['weigh_in'], competitions: [String(compId)], station: 'weigh-in' }, accounts);
+  const station = db.prepare("SELECT * FROM users WHERE account_name = 'Weigh-in station'").get();
+  assert.equal(station.email, null);
+  const dup = await post(admin, `${accounts}/officials`, { account_name: 'weigh-in STATION', password: PASSWORD, permissions: ['weigh_in'], all_competitions: '1', station: 'home' }, accounts);
+  assert.equal(dup.status, 302);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'official'").get().n, 1, 'account names are unique, ignoring case');
+
+  const desk = request.agent(app);
+  const signIn = await post(desk, '/login', { email: 'weigh-in station', password: PASSWORD }, '/login');
+  assert.equal(signIn.headers.location, `${base}/weigh-in`);
+  assert.equal((await desk.get(`${base}/weigh-in`)).status, 200);
+  for (const path of [`${base}/results`, `${base}/calls`, `${base}/mat/1/1`]) {
+    assert.equal((await desk.get(path)).status, 403, `${path} is refused without its permission`);
+  }
+  assert.doesNotMatch((await desk.get(`${base}/weigh-in`)).text, new RegExp(`href="${base}/results"`), 'the tabs leave out what it can\'t do');
+  // My account can't change its password.
+  assert.doesNotMatch((await desk.get('/account')).text, /Change password/);
+  assert.equal((await post(desk, '/account/password', { current_password: PASSWORD, password: 'another-password-1' }, '/account')).status, 403);
+
+  // Another competition it doesn't work is refused.
+  const other = openCompetition(db, { name: 'Other Open', status: 'closed' });
+  assert.equal((await desk.get(`/admin/competitions/${other}/weigh-in`)).status, 403);
+
+  // Login QR: made once, logs in and lands on the station, logged; a new one replaces it; cancel stops it.
+  const edit = `${accounts}/officials/${station.id}`;
+  const made = await post(admin, `${edit}/qr`, {}, edit);
+  assert.equal(made.status, 200);
+  const url = made.text.match(/\/login\/qr\/([A-Za-z0-9_-]+)/);
+  assert.ok(url, 'the QR page has the link in its SVG\'s data');
+  assert.doesNotMatch(JSON.stringify(db.prepare('SELECT login_qr_hash FROM users WHERE id = ?').get(station.id)), new RegExp(url[1]), 'only a hash is stored');
+  const phone = request.agent(app);
+  const scanned = await phone.get(`/login/qr/${url[1]}`);
+  assert.equal(scanned.headers.location, `${base}/weigh-in`);
+  assert.equal((await phone.get(`${base}/weigh-in`)).status, 200);
+  assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'account.qr_login'").get());
+  const remade = await post(admin, `${edit}/qr`, {}, edit);
+  const second = remade.text.match(/\/login\/qr\/([A-Za-z0-9_-]+)/)[1];
+  assert.equal((await request(app).get(`/login/qr/${url[1]}`)).status, 401, 'a new QR replaces the old');
+  await post(admin, `${edit}/qr/cancel`, {}, edit);
+  assert.equal((await request(app).get(`/login/qr/${second}`)).status, 401, 'a cancelled QR stops working');
+  const adminId = db.prepare("SELECT id FROM users WHERE role = 'admin'").get().id;
+  assert.equal((await post(admin, `${accounts}/officials/${adminId}/qr`, {}, edit)).status, 404, 'admins have no login QR');
+
+  // Editing: a new competition list and permissions take effect at once.
+  await post(admin, edit, { account_name: 'Weigh-in station', permissions: ['weigh_in', 'results'], all_competitions: '1', station: 'results' }, edit);
+  assert.equal((await desk.get(`${base}/results`)).status, 200);
+  assert.equal((await desk.get(`/admin/competitions/${other}/weigh-in`)).status, 200);
 });

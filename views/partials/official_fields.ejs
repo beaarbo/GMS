@@ -1,0 +1,53 @@
+<%# An official station account's fields, for adding and editing. Pass official (or {}),
+    competitions, maxCourts, permissionsList and editing. %>
+<% const has = (list, value) => Array.isArray(list) && list.includes(value); %>
+<% const station = official.official_station || 'home'; %>
+<div class="form-row">
+  <div class="field">
+    <label for="o-account">Account name</label>
+    <input id="o-account" name="account_name" maxlength="60" value="<%= official.account_name || '' %>" placeholder="Weigh-in station" required autocapitalize="none">
+    <p class="hint">What the station types to log in. Shared by whoever works there.</p>
+  </div>
+  <div class="field">
+    <label for="o-password"><%= editing ? 'New password' : 'Password' %></label>
+    <input id="o-password" name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password"<%= editing ? '' : ' required' %>>
+    <p class="hint"><%= editing ? 'Leave blank to keep it. A new one logs the station out everywhere.' : 'At least 10 characters. Only admins can change it.' %></p>
+  </div>
+</div>
+
+<fieldset class="field checks">
+  <legend>What it can do</legend>
+  <% Object.entries(permissionsList).forEach(([key, label]) => { %>
+    <label><input type="checkbox" name="permissions" value="<%= key %>"<%= has(official.permissions, key) ? ' checked' : '' %>> <%= label %></label>
+  <% }) %>
+</fieldset>
+
+<fieldset class="field checks">
+  <legend>Competitions it works</legend>
+  <label><input type="checkbox" name="all_competitions" value="1"<%= official.allCompetitions ? ' checked' : '' %>> All competitions, including new ones</label>
+  <% competitions.forEach((c) => { %>
+    <label><input type="checkbox" name="competitions" value="<%= c.id %>"<%= has(official.competitions, c.id) ? ' checked' : '' %>> <%= c.name %> <span class="hint"><%= eventDatesText(c) %></span></label>
+  <% }) %>
+  <% if (competitions.length === 0) { %><p class="hint">No competitions yet: tick All competitions, or come back once one is created.</p><% } %>
+</fieldset>
+
+<div class="field">
+  <label for="o-station">Where it lands</label>
+  <select id="o-station" name="station">
+    <% const option = (value, label) => `<option value="${value}"${station === value ? ' selected' : ''}>${label}</option>`; %>
+    <%- option('home', 'Start page') %>
+    <%- option('weigh-in', 'Weigh-in') %>
+    <%- option('results', 'Results') %>
+    <%- option('calls', 'Bout calling') %>
+    <optgroup label="Kyorugi mat">
+      <% for (let court = 1; court <= maxCourts; court += 1) { %><%- option(`mat:${court}`, `Court ${court} mat`) %><% } %>
+    </optgroup>
+    <optgroup label="Poomsae mat">
+      <% for (let court = 1; court <= maxCourts; court += 1) { %><%- option(`poomsae-mat:${court}`, `Court ${court} poomsae mat`) %><% } %>
+    </optgroup>
+    <optgroup label="Poomsae judge">
+      <% for (let court = 1; court <= maxCourts; court += 1) { for (let judge = 1; judge <= 7; judge += 1) { %><%- option(`judge:${court}:${judge}`, `Court ${court}, judge ${judge}`) %><% } } %>
+    </optgroup>
+  </select>
+  <p class="hint">After logging in, by password or login QR, it opens here at whichever of its competitions is on today, on today's day. On other days it opens its start page.</p>
+</div>

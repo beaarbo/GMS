@@ -91,29 +91,15 @@
   </form>
 </section>
 
-<section class="card">
-  <h2>Add an official</h2>
-  <p class="sub">Officials run the weigh-in, record results and use the court screens. They can't approve entries, draw bout lists or change settings.</p>
+<details class="card fold" id="add-official">
+  <summary><h2>Add an official station</h2></summary>
+  <p class="sub">A shared login for a desk or court, like "Weigh-in station" or "Court 2 mat": an account name and password, no email. Tick what it can do and which competitions; it can't approve entries, draw bout lists or change settings.</p>
   <form method="post" action="/admin/accounts/officials">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <div class="form-row">
-      <div class="field">
-        <label for="o-name">Name</label>
-        <input id="o-name" name="full_name" maxlength="100" required>
-      </div>
-      <div class="field">
-        <label for="o-email">Email</label>
-        <input id="o-email" name="email" type="email" required>
-      </div>
-      <div class="field">
-        <label for="o-password">Starting password</label>
-        <input id="o-password" name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password" required>
-      </div>
-    </div>
-    <p class="hint">Give them the password privately. They can change it on My account.</p>
-    <button class="btn" type="submit">Add official</button>
+    <%- include('../partials/official_fields', { official: { permissions: Object.keys(officialPermissions), allCompetitions: false }, competitions: officialCompetitions, maxCourts: officialCourts, permissionsList: officialPermissions, editing: false }) %>
+    <button class="btn" type="submit">Add official station</button>
   </form>
-</section>
+</details>
 
 <section class="card">
   <% if (accounts.length === 0) { %>
@@ -126,7 +112,7 @@
           <% accounts.forEach((a) => { %>
             <tr>
               <td><strong><%= a.full_name || '–' %></strong></td>
-              <td><%= a.email %></td>
+              <td><%= a.email || (a.account_name ? `Account name: ${a.account_name}` : '–') %></td>
               <td class="nowrap"><%= a.phone || '–' %></td>
               <td>
                 <% if (a.type === 'admin') { %><span class="badge open"><%= a.owner ? 'Main admin' : 'Admin' %></span>
@@ -138,6 +124,7 @@
                     </form>
                   <% } %>
                 <% } else if (a.type === 'official') { %><span class="badge open">Official</span>
+                  <a class="btn secondary small" href="/admin/accounts/officials/<%= a.id %>">Edit</a>
                   <form class="inline-form" method="post" action="/admin/accounts/officials/<%= a.id %>/remove" data-confirm="Remove <%= a.full_name %>'s official account? They'll be logged out.">
                     <input type="hidden" name="_csrf" value="<%= csrf %>">
                     <button class="btn danger small" type="submit">Remove</button>

@@ -13,7 +13,7 @@ const { logActivity } = require('./activity');
 const { createLiveUpdates } = require('./live');
 const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
 const { MAX_IMPORT_BYTES } = require('./athleteImport');
-const { competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
+const { officialAccess, competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
 const publicRoutes = require('./routes/public');
 const authRoutes = require('./routes/auth');
 const clubRoutes = require('./routes/club');
@@ -301,10 +301,20 @@ function createApp({
         .prepare(
           `SELECT u.id, u.email, u.role, u.full_name, u.club_id, c.name AS club_name, u.theme,
              u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password,
+             u.account_name, u.official_permissions, u.official_competitions, u.official_station,
              (SELECT COUNT(*) FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL) AS unread
            FROM users u LEFT JOIN clubs c ON c.id = u.club_id WHERE u.id = ?`
         )
         .get(req.session.userId);
+      if (user) {
+        // What this account may do on competition day, and where (officials only: admins
+        // have every permission and competition, coaches none of it matters to).
+        const access = officialAccess(user);
+        user.permissions = access.permissions;
+        user.competitionIds = access.competitions;
+        user.can = (permission) => user.role === 'admin' || (user.role === 'official' && access.permissions.has(permission));
+        user.works = (competitionId) => user.role !== 'official' || !access.competitions || access.competitions.has(Number(competitionId));
+      }
       req.user = user || null;
       res.locals.user = req.user;
     }

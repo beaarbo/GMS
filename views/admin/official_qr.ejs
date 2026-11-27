@@ -1,0 +1,19 @@
+<%- include('../partials/top') %>
+<div class="qr-page">
+  <p class="breadcrumb"><a href="/admin/accounts/officials/<%= official.id %>">Back to <%= official.account_name || official.full_name %></a></p>
+  <div class="notice info">This QR is shown only now. Print it, or scan it from this screen, before leaving the page. Anyone holding it can log in as this station, so keep the card at the station.</div>
+  <div class="actions">
+    <button class="btn" type="button" data-print-page hidden>Print card</button>
+    <span class="hint">Or use your browser's Print.</span>
+  </div>
+  <p class="hint qr-link">For a laptop with no camera, open this link on it instead: <code><%= loginUrl %></code></p>
+  <%# The card that prints: A6-sized, the QR with the station's name and where it lands. %>
+  <section class="qr-card">
+    <p class="qr-card-site"><%= site.siteName %></p>
+    <h1><%= official.account_name || official.full_name %></h1>
+    <div class="qr-code" role="img" aria-label="Login QR for <%= official.account_name || official.full_name %>"><%- qrSvg %></div>
+    <p class="qr-card-station">Opens: <strong><%= stationText %></strong></p>
+    <p class="hint">Scan with the phone's camera to log in.</p>
+  </section>
+</div>
+<%- include('../partials/bottom') %>

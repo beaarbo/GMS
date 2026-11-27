@@ -4,6 +4,7 @@
 const express = require('express');
 const { formatEventDates, formatDay, GENDERS } = require('../divisions');
 const {
+  OFFICIAL_PERMISSIONS,
   courtList,
   taSheetBouts,
   markTaSheetsPrinted,
@@ -68,9 +69,34 @@ const staff = requireRole(['admin', 'official']);
 router.use('/competitions/:id(\\d+)/:page(weigh-in|results|mat|poomsae|athletes|calls|ta-sheets)', staff, (req, res, next) => {
   const competition = req.app.locals.db.prepare('SELECT * FROM competitions WHERE id = ?').get(req.params.id);
   if (!competition || (req.user.role === 'official' && competition.status !== 'closed')) return notFound(res);
+  // An official account works only its own competitions, and only the pages its ticks allow.
+  if (req.user.role === 'official') {
+    const needs = officialPermissionFor(req.params.page, req.method, req.originalUrl);
+    if (!req.user.works(competition.id) || !needs.some((permission) => req.user.can(permission))) {
+      return res.status(403).render('error', {
+        title: 'Not allowed',
+        message: req.user.works(competition.id)
+          ? 'This account can\'t do this. Ask the organiser if it should.'
+          : 'This account doesn\'t work this competition. Ask the organiser if it should.',
+      });
+    }
+  }
   req.competition = competition;
   return next();
 });
+
+// Which permissions open a competition-day page for an official (any one will do). The
+// Results page shows poomsae too, so either results permission opens it to look; only
+// Results can record a kyorugi bout. Athlete pages (scanned cards, photos) suit them all.
+function officialPermissionFor(page, method, url) {
+  if (page === 'weigh-in' || page === 'ta-sheets') return ['weigh_in'];
+  if (page === 'mat') return ['results'];
+  if (page === 'calls') return ['calls'];
+  if (page === 'athletes') return Object.keys(OFFICIAL_PERMISSIONS);
+  if (page === 'results') return method === 'GET' ? ['results', 'poomsae_scoring'] : ['results'];
+  if (page === 'poomsae') return /\/poomsae\/judge\//.test(url) ? ['poomsae_judge'] : ['poomsae_scoring'];
+  return [];
+}
 
 // Weigh-in filters, kept across each step so the official stays on their list.
 function weighInFilters(source) {

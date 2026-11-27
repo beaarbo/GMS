@@ -2441,13 +2441,155 @@ async function createCoachAccount(db, { full_name, phone, email, password }) {
 
 // Officials run the weigh-in, record results and use court screens. An admin
 // creates them with a starting password, which they can change on My account.
-async function createOfficialAccount(db, { full_name, email, password }) {
+// Officials: what a station account may do. Each competition-day page needs one of these
+// (officialPermissionFor in routes/competitionDay.js); admins have them all.
+const OFFICIAL_PERMISSIONS = {
+  weigh_in: 'Weigh-in, inspection and TA sheets',
+  results: 'Results and kyorugi mats',
+  poomsae_scoring: 'Poomsae mats',
+  poomsae_judge: 'Poomsae judge pages',
+  calls: 'Bout calling',
+};
+
+// Where a station account lands after logging in (by password or login QR), and the
+// permission each needs: home, weigh-in, results, calls, mat:<court>, poomsae-mat:<court>,
+// judge:<court>:<judge>.
+function readStation(value) {
+  const text = String(value || 'home');
+  if (['home', 'weigh-in', 'results', 'calls'].includes(text)) return text;
+  if (/^(mat|poomsae-mat):([1-9]\d?)$/.test(text)) return text;
+  if (/^judge:([1-9]\d?):([1-7])$/.test(text)) return text;
+  return null;
+}
+
+const STATION_NEEDS = { 'weigh-in': 'weigh_in', results: 'results', calls: 'calls', mat: 'results', 'poomsae-mat': 'poomsae_scoring', judge: 'poomsae_judge' };
+
+function stationLabel(station) {
+  const [kind, court, judge] = String(station).split(':');
+  return {
+    home: 'Start page', 'weigh-in': 'Weigh-in', results: 'Results', calls: 'Bout calling',
+    mat: `Court ${court} mat`, 'poomsae-mat': `Court ${court} poomsae mat`, judge: `Court ${court} poomsae judge ${judge}`,
+  }[kind] || 'Start page';
+}
+
+// An official's access, read from the account: { permissions: Set, competitions: Set | null (all) }.
+function officialAccess(user) {
+  if (!user || user.role !== 'official') return { permissions: new Set(Object.keys(OFFICIAL_PERMISSIONS)), competitions: null };
+  let permissions = [];
+  let competitions = null;
+  try { permissions = JSON.parse(user.official_permissions || '[]'); } catch (error) { permissions = []; }
+  try { competitions = user.official_competitions ? JSON.parse(user.official_competitions) : null; } catch (error) { competitions = []; }
+  return { permissions: new Set(permissions.filter((p) => OFFICIAL_PERMISSIONS[p])), competitions: competitions ? new Set(competitions.map(Number)) : null };
+}
+
+// Checks an official account's form: { values, errors }. account_name is how the station
+// logs in; competitions 'all' or a list of ids; station must suit the permissions.
+function readOfficialForm(db, body, { userId = null, creating = false } = {}) {
+  const errors = [];
+  const accountName = String(body.account_name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!accountName) errors.push('Enter the account name the station logs in with, for example "Weigh-in station".');
+  else if (/@/.test(accountName)) errors.push('An account name can\'t contain "@", so it can\'t be mistaken for an email.');
+  else if (db.prepare('SELECT 1 FROM users WHERE (account_name = ? COLLATE NOCASE OR email = ? COLLATE NOCASE) AND id != ?').get(accountName, accountName, userId || 0)) {
+    errors.push(`Another account is already called "${accountName}".`);
+  }
+  const permissions = (Array.isArray(body.permissions) ? body.permissions : [body.permissions]).filter((p) => OFFICIAL_PERMISSIONS[p]);
+  if (permissions.length === 0) errors.push('Tick at least one thing this account can do.');
+  const allCompetitions = body.all_competitions === '1';
+  const picked = (Array.isArray(body.competitions) ? body.competitions : [body.competitions]).map(Number).filter(Number.isInteger);
+  const competitions = allCompetitions ? null : db.prepare(`SELECT id FROM competitions WHERE id IN (${picked.map(() => '?').join(',') || 'NULL'})`).all(...picked).map((c) => c.id);
+  if (!allCompetitions && competitions.length === 0) errors.push('Tick the competitions this account works, or All competitions.');
+  const station = readStation(body.station);
+  if (!station) errors.push('Choose where the account lands.');
+  else if (station !== 'home' && !permissions.includes(STATION_NEEDS[station.split(':')[0]])) {
+    errors.push(`"${stationLabel(station)}" needs "${OFFICIAL_PERMISSIONS[STATION_NEEDS[station.split(':')[0]]]}" ticked.`);
+  }
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (creating || password) {
+    if (password.length < 10) errors.push('The password needs at least 10 characters.');
+    else if (password.length > 72) errors.push('The password can have at most 72 characters.');
+  }
+  return {
+    errors,
+    values: { account_name: accountName, full_name: accountName, permissions, competitions, station, password },
+  };
+}
+
+// A station account (account_name, no email) or, as before, an official with an email.
+// Permissions default to all, competitions to all, the station to the start page.
+async function createOfficialAccount(db, { full_name, email = null, account_name = null, password, permissions = null, competitions = null, station = 'home' }) {
   const hash = await bcrypt.hash(password, PASSWORD_COST);
   return Number(
     db
-      .prepare("INSERT INTO users (email, password_hash, role, full_name) VALUES (?, ?, 'official', ?)")
-      .run(email, hash, full_name).lastInsertRowid
+      .prepare(
+        `INSERT INTO users (email, account_name, password_hash, role, full_name, official_permissions, official_competitions, official_station)
+         VALUES (?, ?, ?, 'official', ?, ?, ?, ?)`
+      )
+      .run(
+        email, account_name, hash, full_name || account_name || '',
+        JSON.stringify(permissions || Object.keys(OFFICIAL_PERMISSIONS)), competitions ? JSON.stringify(competitions) : null, station
+      ).lastInsertRowid
   );
+}
+
+// Saves an official's name, what it may do, its competitions and station, and a new
+// password when one is given (which logs the station out everywhere).
+async function updateOfficialAccount(db, userId, values) {
+  const official = db.prepare("SELECT id FROM users WHERE id = ? AND role = 'official'").get(userId);
+  if (!official) return false;
+  db.prepare(
+    `UPDATE users SET account_name = ?, full_name = ?, official_permissions = ?, official_competitions = ?, official_station = ? WHERE id = ?`
+  ).run(values.account_name, values.full_name, JSON.stringify(values.permissions), values.competitions ? JSON.stringify(values.competitions) : null, values.station, userId);
+  if (values.password) {
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await bcrypt.hash(values.password, PASSWORD_COST), userId);
+    db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(userId);
+  }
+  return true;
+}
+
+// Login QR: a long random secret in a link; only its hash is kept, so the QR can be shown
+// only when it's made. Making a new one replaces the old; cancelling stops it.
+const qrHash = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+
+function makeLoginQr(db, userId) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const done = db.prepare("UPDATE users SET login_qr_hash = ?, login_qr_at = datetime('now') WHERE id = ? AND role = 'official'").run(qrHash(token), userId);
+  return done.changes > 0 ? token : null;
+}
+
+function cancelLoginQr(db, userId) {
+  return db.prepare("UPDATE users SET login_qr_hash = NULL, login_qr_at = NULL WHERE id = ? AND role = 'official' AND login_qr_hash IS NOT NULL").run(userId).changes > 0;
+}
+
+function loginQrUser(db, token) {
+  if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
+  return db.prepare("SELECT * FROM users WHERE login_qr_hash = ? AND role = 'official'").get(qrHash(token)) || null;
+}
+
+// Where a station account goes after logging in: its station at whichever of its
+// competitions is on today (on today's day), else its start page.
+function stationPath(db, user) {
+  const station = readStation(user.official_station) || 'home';
+  if (user.role !== 'official' || station === 'home') return '/official';
+  const { competitions } = officialAccess(user);
+  const todays = db
+    .prepare(
+      `SELECT c.id, (SELECT COUNT(*) FROM competition_dates e WHERE e.competition_id = c.id AND e.event_date <= d.event_date) AS day
+       FROM competitions c JOIN competition_dates d ON d.competition_id = c.id
+       WHERE c.status = 'closed' AND d.event_date = ? ORDER BY c.event_date, c.id`
+    )
+    .all(today())
+    .find((c) => !competitions || competitions.has(c.id));
+  if (!todays) return '/official';
+  const base = `/admin/competitions/${todays.id}`;
+  const [kind, court, judge] = station.split(':');
+  return {
+    'weigh-in': `${base}/weigh-in`,
+    results: `${base}/results?day=${todays.day}`,
+    calls: `${base}/calls?day=${todays.day}`,
+    mat: `${base}/mat/${todays.day}/${court}`,
+    'poomsae-mat': `${base}/poomsae/mat/${todays.day}/${court}`,
+    judge: `${base}/poomsae/judge/${todays.day}/${court}/${judge}`,
+  }[kind];
 }
 
 // Deletes a coach's account. Their club keeps its athletes and registrations,
@@ -2493,7 +2635,7 @@ function deleteCompetition(db, competitionId) {
 // Removes an official's account. Any open session ends with it, because each
 // request looks the user up afresh. Activity log entries keep their name.
 function removeOfficial(db, userId) {
-  const official = db.prepare("SELECT id, full_name, email FROM users WHERE id = ? AND role = 'official'").get(userId);
+  const official = db.prepare("SELECT id, full_name, COALESCE(email, account_name) AS email FROM users WHERE id = ? AND role = 'official'").get(userId);
   if (!official) return null;
   db.prepare('DELETE FROM users WHERE id = ?').run(official.id);
   return official;
@@ -2572,6 +2714,16 @@ function cleanUpDocuments(db, days) {
 }
 
 module.exports = {
+  OFFICIAL_PERMISSIONS,
+  readStation,
+  stationLabel,
+  officialAccess,
+  readOfficialForm,
+  updateOfficialAccount,
+  makeLoginQr,
+  cancelLoginQr,
+  loginQrUser,
+  stationPath,
   taSheetBouts,
   markTaSheetsPrinted,
   recordInspection,

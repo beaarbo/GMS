@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
-const { createCoachAccount, createPasswordReset, findPasswordReset, completePasswordReset, PASSWORD_COST } = require('../services');
+const { createCoachAccount, createPasswordReset, findPasswordReset, completePasswordReset, PASSWORD_COST, loginQrUser, stationPath } = require('../services');
 const { sendPasswordReset } = require('../notifications');
 const { logActivity } = require('../activity');
 const { clean, wrap, homeFor, afterLogin, passwordError } = require('./helpers');
@@ -52,11 +52,14 @@ router.post(
   wrap(async (req, res, next) => {
     const email = clean(req.body.email).toLowerCase();
     const password = typeof req.body.password === 'string' ? req.body.password : '';
-    const user = req.app.locals.db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    // Coaches and admins log in by email; official station accounts by their account name.
+    const user = req.app.locals.db
+      .prepare("SELECT * FROM users WHERE email = ? OR (role = 'official' AND account_name = ? COLLATE NOCASE)")
+      .get(email, clean(req.body.email, 60));
     const valid = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
 
     if (!user || !valid) {
-      return res.status(401).render('login', { title: 'Log in', email, error: 'Incorrect email or password.' });
+      return res.status(401).render('login', { title: 'Log in', email: clean(req.body.email, 200), error: 'Incorrect email, account name or password.' });
     }
     if (user.totp_secret) {
       // Not logged in yet: the code page finishes it.
@@ -71,6 +74,25 @@ router.post(
     return startSession(req, user.id, (error) => (error ? next(error) : res.redirect(afterLogin(req, user))));
   })
 );
+
+// An official station's login QR: logs straight in and opens the station. Only the QR's
+// hash is stored, so a cancelled or replaced QR finds no account.
+router.get('/login/qr/:token', (req, res, next) => {
+  const { db } = req.app.locals;
+  const user = loginQrUser(db, req.params.token);
+  if (!user) {
+    return res.status(401).render('login', {
+      title: 'Log in',
+      email: '',
+      error: 'This login QR doesn\'t work any more: it was cancelled or replaced. Ask the organiser for the new one, or log in with the account name and password.',
+    });
+  }
+  return startSession(req, user.id, (error) => {
+    if (error) return next(error);
+    logActivity(db, { user, action: 'account.qr_login', summary: `${user.account_name || user.full_name} logged in with its login QR` });
+    return req.session.save((saveError) => (saveError ? next(saveError) : res.redirect(stationPath(db, user))));
+  });
+});
 
 function pendingTwoStep(req) {
   const pending = req.session.twoStep;

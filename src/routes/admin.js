@@ -42,6 +42,14 @@ const {
   addCompetitionFile,
   deleteCompetitionFile,
   createOfficialAccount,
+  updateOfficialAccount,
+  readOfficialForm,
+  officialAccess,
+  OFFICIAL_PERMISSIONS,
+  stationLabel,
+  readStation,
+  makeLoginQr,
+  cancelLoginQr,
   createCoachAccount,
   createSubAdmin,
   removeSubAdmin,
@@ -65,6 +73,7 @@ const {
   listDesignatedPoomsae,
   getClubIcon,
 } = require('../services');
+const QRCode = require('qrcode');
 const { sendDocument, detectIconType, detectAttachmentType, safeFilename, MAX_ICON_BYTES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES } = require('../documents');
 const { ACTIVITY_CATEGORIES, listActivity, countActivity, formatActivityTime } = require('../activity');
 const { notifyRegistrationDecisions, notifyBoutListPublished, notifyDivisionMerged, notifyAccountChange, sendAdminInvite } = require('../notifications');
@@ -1341,24 +1350,85 @@ router.post('/accounts/:userId(\\d+)/two-step/off', (req, res) => {
   return res.redirect(`/admin/accounts${req.body.type ? `?type=${encodeURIComponent(clean(req.body.type, 20))}` : ''}`);
 });
 
+// Official station accounts: shared logins ("Weigh-in station") with an account name and
+// password, what they may do, which competitions, and where they land.
+function officialFormLocals(db) {
+  const competitions = db.prepare('SELECT * FROM competitions ORDER BY event_date DESC, id DESC').all();
+  const courts = db.prepare('SELECT MAX(MAX(bout_courts, poomsae_courts)) AS n FROM competitions').get().n;
+  return { competitions, maxCourts: Math.min(20, Math.max(4, courts || 0)), permissionsList: OFFICIAL_PERMISSIONS };
+}
+
+function officialForForm(row) {
+  const { permissions, competitions } = officialAccess(row);
+  return { ...row, permissions: [...permissions], competitions: competitions ? [...competitions] : [], allCompetitions: !competitions };
+}
+
+const officialPath = (id) => `/admin/accounts/officials/${id}`;
+
 router.post('/accounts/officials', wrap(async (req, res) => {
   const { db } = req.app.locals;
-  const values = { full_name: clean(req.body.full_name, 100), email: clean(req.body.email).toLowerCase() };
-  const password = typeof req.body.password === 'string' ? req.body.password : '';
-  const errors = [];
-  if (!values.full_name) errors.push('Enter the official\'s name.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.push('Enter a valid email address.');
-  else if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(values.email)) errors.push('An account with this email already exists.');
-  if (passwordError(password)) errors.push(passwordError(password));
+  const { values, errors } = readOfficialForm(db, req.body, { creating: true });
   if (errors.length > 0) {
     errors.forEach((error) => req.flash('error', error));
-    return res.redirect('/admin/accounts?type=official');
+    return res.redirect('/admin/accounts?type=official#add-official');
   }
-  await createOfficialAccount(db, { ...values, password });
-  req.logActivity('account.official_added', `Added the official ${values.full_name} (${values.email})`);
-  req.flash('success', `${values.full_name} can now log in as an official. Give them the starting password privately, and ask them to change it on My account.`);
-  return res.redirect('/admin/accounts?type=official');
+  const id = await createOfficialAccount(db, values);
+  req.logActivity('account.official_added', `Added the official station ${values.account_name}: ${values.permissions.map((p) => OFFICIAL_PERMISSIONS[p]).join(', ')}; lands on ${stationLabel(values.station)}`);
+  req.flash('success', `${values.account_name} can log in now with its account name and password. Make it a login QR below if the station should scan in instead.`);
+  return res.redirect(`${officialPath(id)}#login-qr`);
 }));
+
+router.get('/accounts/officials/:userId(\\d+)', (req, res) => {
+  const { db } = req.app.locals;
+  const row = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'official'").get(Number(req.params.userId));
+  if (!row) return notFound(res);
+  return res.render('admin/official_form', { title: row.account_name || row.full_name, official: officialForForm(row), ...officialFormLocals(db), formatActivityTime });
+});
+
+router.post('/accounts/officials/:userId(\\d+)', wrap(async (req, res) => {
+  const { db } = req.app.locals;
+  const id = Number(req.params.userId);
+  if (!db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'official'").get(id)) return notFound(res);
+  const { values, errors } = readOfficialForm(db, req.body, { userId: id });
+  if (errors.length > 0) {
+    errors.forEach((error) => req.flash('error', error));
+    return res.redirect(officialPath(id));
+  }
+  await updateOfficialAccount(db, id, values);
+  req.logActivity('account.official_changed', `Changed the official station ${values.account_name}: ${values.permissions.map((p) => OFFICIAL_PERMISSIONS[p]).join(', ')}; lands on ${stationLabel(values.station)}${values.password ? '; new password' : ''}`);
+  req.flash('success', `${values.account_name} saved.${values.password ? ' Its new password logged it out everywhere.' : ''}`);
+  return res.redirect(officialPath(id));
+}));
+
+// A new login QR (the old one stops working), shown once with its printable card.
+router.post('/accounts/officials/:userId(\\d+)/qr', wrap(async (req, res) => {
+  const { db, notify } = req.app.locals;
+  const row = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'official'").get(Number(req.params.userId));
+  const token = row && makeLoginQr(db, row.id);
+  if (!token) return notFound(res);
+  const name = row.account_name || row.full_name;
+  req.logActivity('account.qr_made', `Made a login QR for the official station ${name}`);
+  const url = `${notify.publicUrl}/login/qr/${token}`;
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.render('admin/official_qr', {
+    title: `Login QR: ${name}`,
+    official: row,
+    loginUrl: url,
+    stationText: stationLabel(readStation(row.official_station) || 'home'),
+    qrSvg: await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }),
+  });
+}));
+
+router.post('/accounts/officials/:userId(\\d+)/qr/cancel', (req, res) => {
+  const { db } = req.app.locals;
+  const id = Number(req.params.userId);
+  const row = db.prepare("SELECT account_name, full_name FROM users WHERE id = ? AND role = 'official'").get(id);
+  if (row && cancelLoginQr(db, id)) {
+    req.logActivity('account.qr_cancelled', `Cancelled the login QR of the official station ${row.account_name || row.full_name}`);
+    req.flash('success', 'Login QR cancelled. Scanning it won\'t log in any more.');
+  }
+  return res.redirect(`${officialPath(id)}#login-qr`);
+});
 
 router.post('/accounts/officials/:userId(\\d+)/remove', (req, res) => {
   const official = removeOfficial(req.app.locals.db, Number(req.params.userId));
@@ -1391,12 +1461,12 @@ router.get('/accounts', (req, res) => {
   if (type) where.push(ACCOUNT_TYPES[type].where);
   if (search) {
     // Escapes % and _ so a search for them matches the characters themselves.
-    where.push("(u.full_name LIKE @search ESCAPE '\\' OR u.email LIKE @search ESCAPE '\\')");
+    where.push("(u.full_name LIKE @search ESCAPE '\\' OR u.email LIKE @search ESCAPE '\\' OR u.account_name LIKE @search ESCAPE '\\')");
     params.search = `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   }
   const accounts = db
     .prepare(
-      `SELECT u.id, u.email, u.full_name, u.phone, u.role, u.club_id, u.created_at, c.name AS club, u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password,
+      `SELECT u.id, u.email, u.account_name, u.official_permissions, u.official_station, u.full_name, u.phone, u.role, u.club_id, u.created_at, c.name AS club, u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password,
          (SELECT pc.name FROM club_applications a JOIN clubs pc ON pc.id = a.club_id
           WHERE a.user_id = u.id AND a.status = 'pending') AS pending_club
        FROM users u LEFT JOIN clubs c ON c.id = u.club_id
@@ -1421,6 +1491,7 @@ router.get('/accounts', (req, res) => {
     search,
     formatActivityTime,
     clubs: db.prepare('SELECT id, name FROM clubs ORDER BY name').all(),
+    ...(() => { const o = officialFormLocals(db); return { officialCompetitions: o.competitions, officialCourts: o.maxCourts, officialPermissions: o.permissionsList }; })(),
   });
 });
 

@@ -23,29 +23,35 @@
         <% if (c.hasBouts) { %><span>Results <strong><%= c.bouts.done %>/<%= c.bouts.total %></strong></span><% } %>
       </p>
       <%# One Results page records kyorugi bouts and poomsae scores together; the mats below record one court each. %>
+      <%# Only what this account may do: its ticks decide the buttons and the mats below. %>
       <% const ready = c.hasBouts || hasPoomsae(c); %>
+      <% const canResults = (c.hasBouts && user.can('results')) || (hasPoomsae(c) && user.can('poomsae_scoring')); %>
       <div class="actions">
-        <% if (hasKyorugi(c)) { %><a class="btn<%= ready ? ' secondary' : '' %>" href="<%= base %>/weigh-in">Weigh-in</a><% } %>
+        <% if (hasKyorugi(c) && user.can('weigh_in')) { %><a class="btn<%= ready && canResults ? ' secondary' : '' %>" href="<%= base %>/weigh-in">Weigh-in</a><% } %>
         <% if (ready) { %>
-          <a class="btn<%= c.days.length > 0 ? ' secondary' : '' %>" href="<%= base %>/results">Record results</a>
-          <a class="btn secondary" href="<%= base %>/calls">Bout calling</a>
+          <% if (canResults) { %><a class="btn<%= c.days.length > 0 ? ' secondary' : '' %>" href="<%= base %>/results">Record results</a><% } %>
+          <% if (user.can('calls')) { %><a class="btn secondary" href="<%= base %>/calls">Bout calling</a><% } %>
           <a class="btn secondary" href="/screens/<%= c.id %>">Court screens</a>
         <% } %>
       </div>
 
-      <% if (c.days.length === 0) { %>
+      <% if (c.days.length === 0 && (user.can('results') || user.can('poomsae_scoring') || user.can('poomsae_judge'))) { %>
         <p class="hint">The mats appear here once the organiser draws the bout list.</p>
       <% } %>
-      <% c.days.forEach((d) => { %>
+      <% c.days.forEach((d) => { const courts = d.courts.filter((court) => (court.kind === 'poomsae' ? user.can('poomsae_scoring') || (user.can('poomsae_judge') && c.poomsae_judges > 1) : user.can('results'))); if (courts.length === 0) return; %>
         <h3 class="mat-day"><%= d.label %><% if (d.isToday) { %> <span class="badge open">Today</span><% } %></h3>
         <div class="mat-grid">
-          <% d.courts.forEach((court) => { const poomsae = court.kind === 'poomsae'; %>
+          <% courts.forEach((court) => { const poomsae = court.kind === 'poomsae'; %>
             <div class="mat-tile">
+              <% if (!poomsae || user.can('poomsae_scoring')) { %>
               <a class="mat-link" href="<%= base %>/<%= poomsae ? 'poomsae/mat' : 'mat' %>/<%= d.day %>/<%= court.court %>">
                 <strong>Court <%= court.court %><%= poomsae ? ' · Poomsae' : '' %></strong>
                 <span><%= court.done %> of <%= court.total %> done</span>
               </a>
-              <% if (poomsae && c.poomsae_judges > 1) { %>
+              <% } else { %>
+              <p class="mat-link"><strong>Court <%= court.court %> · Poomsae</strong><span>Judge seats</span></p>
+              <% } %>
+              <% if (poomsae && c.poomsae_judges > 1 && user.can('poomsae_judge')) { %>
                 <p class="mat-judges">Judge:
                   <% for (let j = 1; j <= c.poomsae_judges; j += 1) { %><a href="<%= base %>/poomsae/judge/<%= d.day %>/<%= court.court %>/<%= j %>" aria-label="Judge <%= j %>, court <%= court.court %>"><%= j %></a><% } %>
                 </p>

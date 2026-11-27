@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS clubs (
 
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
-  email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  -- Everyone but a station official account (which logs in by account_name) has one.
+  email TEXT COLLATE NOCASE UNIQUE,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('admin', 'coach', 'official')),
   full_name TEXT NOT NULL DEFAULT '',
@@ -32,7 +33,17 @@ CREATE TABLE IF NOT EXISTS users (
   -- The one main admin: only they add or remove other admins, and no one else can remove them.
   owner INTEGER NOT NULL DEFAULT 0,
   -- Set for a new sub-admin, whose emailed one-time password must be replaced at first login.
-  must_change_password INTEGER NOT NULL DEFAULT 0
+  must_change_password INTEGER NOT NULL DEFAULT 0,
+  -- Officials: a shared station account's login name ("Weigh-in station"), unique ignoring
+  -- case; what it may do (JSON list of OFFICIAL_PERMISSIONS keys); which competitions (JSON
+  -- list of ids, NULL for all); where it lands (a station, see officialStations); and the
+  -- hash of its login QR's secret, with when the QR was made.
+  account_name TEXT,
+  official_permissions TEXT NOT NULL DEFAULT '["weigh_in","results","poomsae_scoring","poomsae_judge","calls"]',
+  official_competitions TEXT,
+  official_station TEXT NOT NULL DEFAULT 'home',
+  login_qr_hash TEXT,
+  login_qr_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS club_applications (
@@ -904,6 +915,44 @@ function migrateTaSheets(db) {
   })();
 }
 
+// Version 32: station accounts for officials. Email becomes optional (a station logs in by
+// its account name), which SQLite can only do by rebuilding the table: done from the
+// table's own current definition, with every column copied and foreign keys off, as in
+// version 8. Then the official columns, and a unique index on account names.
+function migrateOfficialStations(db) {
+  const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get();
+  if (/email\s+TEXT\s+NOT\s+NULL/i.test(sql)) {
+    const columns = db.pragma('table_info(users)').map((c) => c.name).join(', ');
+    const rebuilt = sql
+      .replace(/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?"?users"?/i, 'CREATE TABLE users_new')
+      .replace(/email\s+TEXT\s+NOT\s+NULL/i, 'email TEXT');
+    db.pragma('foreign_keys = OFF');
+    try {
+      db.transaction(() => {
+        db.exec(rebuilt);
+        db.exec(`INSERT INTO users_new (${columns}) SELECT ${columns} FROM users`);
+        db.exec('DROP TABLE users');
+        db.exec('ALTER TABLE users_new RENAME TO users');
+        const broken = db.pragma('foreign_key_check');
+        if (broken.length > 0) throw new Error(`Rebuilding users broke ${broken.length} foreign key(s).`);
+      })();
+    } finally {
+      db.pragma('foreign_keys = ON');
+    }
+  }
+  db.transaction(() => {
+    addColumnIfMissing(db, 'users', 'account_name', 'TEXT');
+    addColumnIfMissing(db, 'users', 'official_permissions', `TEXT NOT NULL DEFAULT '["weigh_in","results","poomsae_scoring","poomsae_judge","calls"]'`);
+    addColumnIfMissing(db, 'users', 'official_competitions', 'TEXT');
+    addColumnIfMissing(db, 'users', 'official_station', "TEXT NOT NULL DEFAULT 'home'");
+    addColumnIfMissing(db, 'users', 'login_qr_hash', 'TEXT');
+    addColumnIfMissing(db, 'users', 'login_qr_at', 'TEXT');
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_account_name ON users (account_name COLLATE NOCASE)');
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_login_qr ON users (login_qr_hash)');
+    db.pragma('user_version = 32');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -936,6 +985,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 29) migrateCourtPins(db);
   if (db.pragma('user_version', { simple: true }) < 30) migrateInspection(db);
   if (db.pragma('user_version', { simple: true }) < 31) migrateTaSheets(db);
+  if (db.pragma('user_version', { simple: true }) < 32) migrateOfficialStations(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

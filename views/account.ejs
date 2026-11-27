@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1>My account</h1>
-    <p class="sub"><%= { admin: 'Admin account', official: 'Official account', coach: 'Coach account' }[account.role] %> · <%= account.email %></p>
+    <p class="sub"><%= { admin: 'Admin account', official: 'Official account', coach: 'Coach account' }[account.role] %> · <%= account.email || `Station account: ${account.account_name}` %></p>
   </div>
 </div>
 
@@ -12,6 +12,17 @@
 
 <%# One settings row per topic: its title and a short note, then the form. %>
 <div class="settings-page">
+  <% if (!account.email) { %>
+  <section class="settings-row" id="station">
+    <div class="settings-label">
+      <h2>Station account</h2>
+      <p class="hint">Shared by whoever works this station.</p>
+    </div>
+    <div class="settings-body">
+      <p>You log in as <strong><%= account.account_name %></strong>. Its password, what it can do and where it opens are set by the organisers: ask an admin to change them.</p>
+    </div>
+  </section>
+  <% } else { %>
   <section class="settings-row" id="details">
     <div class="settings-label">
       <h2>Details</h2>
@@ -34,6 +45,7 @@
     </div>
   </section>
 
+  <% } %>
   <section class="settings-row" id="appearance">
     <div class="settings-label">
       <h2>Theme</h2>
@@ -58,6 +70,7 @@
     </div>
   </section>
 
+  <% if (account.email) { %>
   <section class="settings-row" id="email">
     <div class="settings-label">
       <h2>Email</h2>
@@ -149,6 +162,7 @@
       <% } %>
     </div>
   </section>
+  <% } %>
 
   <% if (emailChoices.length > 0) { %>
     <section class="settings-row" id="emails">

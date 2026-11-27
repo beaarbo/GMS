@@ -20,6 +20,7 @@ router.get('/', requireRole(['admin', 'official']), (req, res) => {
        ORDER BY c.event_date, c.id`
     )
     .all(weekAgo.toISOString().slice(0, 10))
+    .filter((c) => req.user.works(c.id))
     .map((c) => {
       const bouts = db.prepare('SELECT COUNT(*) AS total, SUM(winner_registration_id IS NOT NULL OR no_contest = 1) AS done FROM bouts WHERE competition_id = ? AND is_bye = 0').get(c.id);
       // Every court of every day, so an official taps straight to their mat; today's marked.

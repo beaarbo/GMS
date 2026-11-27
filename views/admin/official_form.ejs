@@ -1,0 +1,43 @@
+<%- include('../partials/top') %>
+<p class="breadcrumb"><a href="/admin/accounts?type=official">Accounts</a></p>
+<div class="page-head">
+  <div>
+    <h1><%= official.account_name || official.full_name %></h1>
+    <p class="sub">Official station account<%= official.email ? ` · also logs in as ${official.email}` : '' %></p>
+  </div>
+</div>
+
+<section class="card medium">
+  <h2>Account</h2>
+  <form method="post" action="/admin/accounts/officials/<%= official.id %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <%- include('../partials/official_fields', { official, competitions, maxCourts, permissionsList, editing: true }) %>
+    <div class="actions">
+      <button class="btn" type="submit">Save</button>
+      <a class="btn secondary" href="/admin/accounts?type=official">Back to accounts</a>
+    </div>
+  </form>
+</section>
+
+<section class="card medium" id="login-qr">
+  <h2>Login QR</h2>
+  <p class="sub">Scanning it on a phone or tablet logs into this account and opens its station, with no password. It works until you cancel it or make a new one.</p>
+  <% if (official.login_qr_at) { %>
+    <p><span class="badge approved">Working</span> <span class="hint">Made <%= formatActivityTime(official.login_qr_at) %>. For safety it's only shown when made: to print it again, make a new one (the old one stops working).</span></p>
+  <% } else { %>
+    <p><span class="badge closed">None</span></p>
+  <% } %>
+  <div class="actions">
+    <form method="post" action="/admin/accounts/officials/<%= official.id %>/qr"<%- official.login_qr_at ? ' data-confirm="Make a new login QR? The current one stops working straight away."' : '' %>>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn" type="submit"><%= official.login_qr_at ? 'Make a new QR' : 'Make a login QR' %></button>
+    </form>
+    <% if (official.login_qr_at) { %>
+      <form method="post" action="/admin/accounts/officials/<%= official.id %>/qr/cancel" data-confirm="Cancel this login QR? Scanning it won't log in any more.">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn danger" type="submit">Cancel QR</button>
+      </form>
+    <% } %>
+  </div>
+</section>
+<%- include('../partials/bottom') %>
