@@ -86,7 +86,7 @@ test('the admin edits a list, spins for a division, and everyone sees the poomsa
 
   // The court screen shows them with the performer on now.
   const where = db.prepare('SELECT list_day, list_court FROM poomsae_divisions WHERE competition_id = ? AND division_key = ?').get(id, key);
-  assert.match((await admin.get(`/screens/${id}/poomsae/${where.list_day}/${where.list_court}`)).text, new RegExp(`Poomsae: <strong>${drawn}</strong>`));
+  assert.match((await admin.get(`/screens/${id}/court/${where.list_day}/${where.list_court}`)).text, new RegExp(`Poomsae: <strong>${drawn}</strong>`));
 
   // Once scoring starts, the poomsae stay as drawn.
   db.prepare('UPDATE poomsae_entries SET score = 7.5').run();

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <%# With JavaScript the page updates live as results and calls come in. Without it, it reloads itself. %>
   <noscript><meta http-equiv="refresh" content="<%= refreshSeconds %>"></noscript>
-  <title>All courts · <%= competition.name %></title>
+  <title>Bout screen · <%= competition.name %></title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
@@ -29,7 +29,7 @@
     <% courts.forEach((c) => { %>
       <section class="main-tile">
         <div class="main-tile-head">
-          <h2 class="screen-label"><%= c.label %></h2>
+          <h2 class="screen-label"><a class="main-tile-link" href="/screens/<%= competition.id %>/court/<%= day %>/<%= c.court %>"><%= c.label %></a></h2>
           <span class="screen-sub"><%= c.done %> of <%= c.total %> done</span>
         </div>
         <% if (!c.now) { %>

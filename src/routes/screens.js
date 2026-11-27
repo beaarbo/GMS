@@ -1,12 +1,13 @@
-// Court screens: a page per court and day for a TV or tablet at the mat, showing
-// what's on now, what's next and recent results, for kyorugi courts and poomsae
-// courts. Anyone can open them, like the public bout list: visitors and coaches
-// see only what has been published (the kyorugi bout list, each poomsae stage),
-// with short names when the organiser chose them, and photos are for staff only.
+// Screens for TVs and phones at the venue. Public, like the bout list: the bout
+// screen (every court of a day), a court screen per court (kyorugi and poomsae in
+// the court's running order) and the call screen. Visitors and coaches see only
+// what has been published (the kyorugi bout list, each poomsae stage), with short
+// names when the organiser chose them, and photos are for staff only. The scores
+// screen (judges' sheets per poomsae court) is for admins and officials only.
 const express = require('express');
 const { listBouts, getEventDates, poomsaeCourtItems, poomsaeCourtQueue, listBoutCalls, calledBouts, calledDivision, callTime, callText, courtList, itemPerformances, performanceState } = require('../services');
 const { formatDay } = require('../divisions');
-const { hasPoomsae } = require('../poomsae');
+const { hasPoomsae, sheetTotals } = require('../poomsae');
 const { forVisitor } = require('../settings');
 const { eventStream } = require('../live');
 const { notFound } = require('./helpers');
@@ -87,36 +88,13 @@ router.get('/:id(\\d+)', screenCompetition('any'), (req, res) => {
     poomsae: poomsaeVisible(req.user, competition),
     published: !isStaff(req.user),
   });
-  res.render('screens/index', { title: 'Court screens', competition, days });
+  res.render('screens/index', { title: 'Live screens', competition, days });
 });
 
-router.get('/:id(\\d+)/:day(\\d+)/:court(\\d+)', screenCompetition('kyorugi'), (req, res) => {
-  const { db } = req.app.locals;
-  const day = Number(req.params.day);
-  const court = Number(req.params.court);
-  const bouts = listBouts(db, req.competition.id).filter((b) => b.day === day && b.court === court);
-  if (bouts.length === 0) return notFound(res);
-  const waiting = bouts.filter((b) => !b.winner && !b.noContest);
-  // On now: the first unfinished bout whose two athletes are known.
-  const now = waiting.find((b) => b.blue && b.red) || null;
-  const next = waiting.filter((b) => b !== now).slice(0, 3);
-  const recent = bouts.filter((b) => b.winner).slice(-3).reverse();
-  res.render('screens/court', forVisitor(req, {
-    title: `Court ${court}`,
-    competition: req.competition,
-    court,
-    day,
-    dayLabel: dayLabelOf(getEventDates(db, req.competition.id), day),
-    now,
-    photos: nowPhotos(req, 'kyorugi', now),
-    next,
-    recent,
-    done: bouts.length - waiting.length,
-    total: bouts.length,
-    refreshSeconds: REFRESH_SECONDS,
-    updatedAt: updatedAt(),
-  }));
-});
+// The old kyorugi and poomsae court screens are one court screen now.
+const courtPath = (req) => `/screens/${req.params.id}/court/${req.params.day}/${req.params.court}`;
+router.get('/:id(\\d+)/:day(\\d+)/:court(\\d+)', (req, res) => res.redirect(301, courtPath(req)));
+router.get('/:id(\\d+)/poomsae/:day(\\d+)/:court(\\d+)', (req, res) => res.redirect(301, courtPath(req)));
 
 // What a court is doing: the first unfinished item that can start (a bout once
 // both sides are known, a performer any time) and the one after it. done: a
@@ -125,31 +103,44 @@ function courtState(items) {
   const isDone = (i) => (i.kind === 'perform' ? i.done : Boolean(i.winner || i.noContest));
   const waiting = items.filter((i) => !isDone(i));
   const now = waiting.find((i) => i.kind === 'perform' || (i.blue && i.red)) || null;
-  return { now, next: waiting.find((i) => i !== now) || null, done: items.length - waiting.length, total: items.length };
+  return {
+    now,
+    next: waiting.find((i) => i !== now) || null,
+    upcoming: waiting.filter((i) => i !== now).slice(0, 3),
+    recent: items.filter(isDone).slice(-3).reverse(),
+    done: items.length - waiting.length,
+    total: items.length,
+  };
 }
 
-// The main screen: every court of one day side by side, kyorugi then poomsae,
-// each with what's on now and next, and the latest bout call along the bottom.
-// For a big screen in the hall; live like the court screens.
-router.get('/:id(\\d+)/main/:day(\\d+)', screenCompetition('any'), (req, res) => {
+// One day's courts, each with its items (kyorugi bouts without a kind, poomsae
+// performers and bouts with one) in the order the court runs them: the
+// competition's court_order, each event in time order. Only what this viewer may see.
+function dayCourts(req, day) {
   const { db } = req.app.locals;
   const competition = req.competition;
-  const day = Number(req.params.day);
-  // Kyorugi and poomsae share the courts: one tile per court, its items in the
-  // order the court runs them (the competition's court_order, each in time order).
   const kyorugi = kyorugiVisible(req.user, competition) ? listBouts(db, competition.id).filter((b) => b.day === day && b.court) : [];
   const poomsae = poomsaeVisible(req.user, competition)
     ? poomsaeCourtItems(db, competition, { published: !isStaff(req.user) }).filter((i) => i.day === day && i.court)
     : [];
-  const courts = [...new Set([...kyorugi, ...poomsae].map((i) => i.court))].sort((a, b) => a - b).map((court) => {
+  return [...new Set([...kyorugi, ...poomsae].map((i) => i.court))].sort((a, b) => a - b).map((court) => {
     const parts = [kyorugi.filter((b) => b.court === court), poomsae.filter((i) => i.court === court)];
-    const items = competition.court_order === 'poomsae' ? [...parts[1], ...parts[0]] : [...parts[0], ...parts[1]];
-    return { court, label: `Court ${court}`, ...courtState(items) };
+    return { court, label: `Court ${court}`, items: competition.court_order === 'poomsae' ? [...parts[1], ...parts[0]] : [...parts[0], ...parts[1]] };
   });
+}
+
+// The bout screen: every court of one day side by side, each with what's on
+// now and next for both events, and the latest bout call along the bottom. For
+// a big screen in the hall and visitors' phones; live like the court screens.
+router.get('/:id(\\d+)/main/:day(\\d+)', screenCompetition('any'), (req, res) => {
+  const { db } = req.app.locals;
+  const competition = req.competition;
+  const day = Number(req.params.day);
+  const courts = dayCourts(req, day).map((c) => ({ ...c, ...courtState(c.items) }));
   if (courts.length === 0) return notFound(res);
   const [current] = listBoutCalls(db, competition.id, day, 1);
   res.render('screens/main', forVisitor(req, {
-    title: 'Main screen',
+    title: 'Bout screen',
     competition,
     day,
     dayLabel: dayLabelOf(getEventDates(db, competition.id), day),
@@ -183,49 +174,75 @@ router.get('/:id(\\d+)/calls/:day(\\d+)', screenCompetition('any'), (req, res) =
   }));
 });
 
-router.get('/:id(\\d+)/poomsae/:day(\\d+)/:court(\\d+)', screenCompetition('poomsae'), (req, res) => {
+// A court screen: what's on now on one court (a kyorugi bout, a poomsae performer
+// or bout), what's next and recent results, both events in the court's running order.
+router.get('/:id(\\d+)/court/:day(\\d+)/:court(\\d+)', screenCompetition('any'), (req, res) => {
   const { db } = req.app.locals;
   const day = Number(req.params.day);
   const court = Number(req.params.court);
-  const queue = poomsaeCourtQueue(db, req.competition, day, court, { published: !isStaff(req.user) });
-  if (queue.items.length === 0) return notFound(res);
-  res.render('screens/poomsae_court', forVisitor(req, {
-    title: `Court ${court} · Poomsae`,
+  const found = dayCourts(req, day).find((c) => c.court === court);
+  if (!found) return notFound(res);
+  const state = courtState(found.items);
+  res.render('screens/court', forVisitor(req, {
+    title: `Court ${court}`,
     competition: req.competition,
     court,
     day,
     dayLabel: dayLabelOf(getEventDates(db, req.competition.id), day),
-    ...queue,
-    photos: nowPhotos(req, 'poomsae', queue.now),
-    total: queue.items.length,
+    ...state,
+    photos: state.now ? nowPhotos(req, state.now.kind ? 'poomsae' : 'kyorugi', state.now) : null,
     refreshSeconds: REFRESH_SECONDS,
     updatedAt: updatedAt(),
   }));
 });
 
-// The live scoreboard for a poomsae court: what's on now and, for the last finished
-// performance or bout, each side's breakdown (each poomsae's halves, penalties, total).
-// Staff only: it's for the venue screen, and coaches and visitors see the court screen.
+// The scores screen for a poomsae court, for admins and officials only: one row
+// per judge for each poomsae of each side, filling in as each judge sends their
+// sheet, then the averages (dropping the highest and lowest with five or more
+// judges), penalties and total once every judge has. It follows what's being
+// judged now, and keeps the last result up until the next one's first sheet arrives.
 router.get('/:id(\\d+)/poomsae/:day(\\d+)/:court(\\d+)/scoreboard', screenCompetition('poomsae'), (req, res) => {
   if (!isStaff(req.user)) return notFound(res);
   const { db } = req.app.locals;
+  const competition = req.competition;
   const day = Number(req.params.day);
   const court = Number(req.params.court);
-  const queue = poomsaeCourtQueue(db, req.competition, day, court);
+  const queue = poomsaeCourtQueue(db, competition, day, court);
   if (queue.items.length === 0) return notFound(res);
-  const last = queue.recent[0] || null;
+  const withState = (item) => itemPerformances(item).map((p) => ({ ...p, state: performanceState(db, competition, p.entryId, p.boutId) }));
+  const nowSides = queue.now ? withState(queue.now) : [];
+  const started = nowSides.some((p) => p.state.sent.some((n) => n > 0));
+  const item = started || !queue.recent[0] ? queue.now : queue.recent[0];
+  const sides = !item ? [] : item === queue.now ? nowSides : withState(item);
   res.render('screens/poomsae_scoreboard', {
-    title: `Court ${court} · Scoreboard`,
-    competition: req.competition,
+    title: `Court ${court} · Scores`,
+    competition,
     court,
     day,
-    dayLabel: dayLabelOf(getEventDates(db, req.competition.id), day),
-    now: queue.now,
-    last,
-    sides: last ? itemPerformances(last).map((p) => ({ ...p, state: performanceState(db, req.competition, p.entryId, p.boutId) })) : [],
+    dayLabel: dayLabelOf(getEventDates(db, competition.id), day),
+    item,
+    live: item && item === queue.now,
+    sides: sides.map((p) => ({ ...p, forms: scoreRows(p.state, competition.poomsae_judges) })),
     refreshSeconds: REFRESH_SECONDS,
   });
 });
+
+// Each poomsae's judge rows for the scores screen: { rows: [{ judge, first, second }
+// or { judge, waiting }], dropped: { first, second } (the judge numbers struck out,
+// once complete with five or more judges) }.
+function scoreRows(state, judges) {
+  return state.forms.map((form) => {
+    const rows = form.map((marks, i) => (marks ? { judge: i + 1, ...sheetTotals(state.sheet, marks) } : { judge: i + 1, waiting: true }));
+    const dropped = { first: [], second: [] };
+    if (state.complete && judges >= 5) {
+      ['first', 'second'].forEach((half) => {
+        const sorted = [...rows].sort((a, b) => a[half] - b[half]);
+        dropped[half] = [sorted[0].judge, sorted[sorted.length - 1].judge];
+      });
+    }
+    return { rows, dropped };
+  });
+}
 
 // A server-sent event stream for one screen: "change" whenever the competition
 // changes (a result and the bout it fills become one), and the page then fetches
@@ -235,6 +252,8 @@ function changeStream(req, res) {
   eventStream(req, res, (onChange) => live.subscribe(req.competition.id, onChange), () => res.write(`event: change\ndata: ${Date.now()}\n\n`));
 }
 
+router.get('/:id(\\d+)/court/:day(\\d+)/:court(\\d+)/events', screenCompetition('any'), changeStream);
+// The mat pages and judges' phones follow these.
 router.get('/:id(\\d+)/:day(\\d+)/:court(\\d+)/events', screenCompetition('kyorugi'), changeStream);
 router.get('/:id(\\d+)/poomsae/:day(\\d+)/:court(\\d+)/events', screenCompetition('poomsae'), changeStream);
 router.get('/:id(\\d+)/calls/:day(\\d+)/events', screenCompetition('any'), changeStream);

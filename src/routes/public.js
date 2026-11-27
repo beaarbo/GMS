@@ -58,13 +58,17 @@ router.get('/competitions/:id(\\d+)', (req, res) => {
   const { db } = req.app.locals;
   const competition = visibleCompetition(req);
   if (!competition) return notFound(res);
+  // On a competition day with something published, the bout screen for that day (Live courts).
+  const hasBoutList = competitionProgramme(db, competition, { published: true }).length > 0;
+  const liveDay = competition.status === 'closed' && hasBoutList ? getEventDates(db, competition.id).indexOf(today()) + 1 : 0;
   return res.render('competition', {
     title: competition.name,
     competition,
+    liveDay,
     setup: loadDivisionSetup(db, competition.id),
     files: listCompetitionFiles(db, competition.id),
     photos: listCompetitionPhotos(db, competition.id),
-    hasBoutList: competitionProgramme(db, competition, { published: true }).length > 0,
+    hasBoutList,
     hasResults: competitionResults(db, competition, { published: true }).divisions.length > 0,
   });
 });

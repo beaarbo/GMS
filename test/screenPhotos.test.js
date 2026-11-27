@@ -50,7 +50,7 @@ test('athlete photos show on Review registrations and on staff court screens, ne
   db.prepare("UPDATE competitions SET status = 'closed', bouts_published_at = datetime('now') WHERE id = ?").run(id);
   generateBoutList(db, id);
   const { day, court } = db.prepare('SELECT day, court FROM bouts WHERE competition_id = ? AND bout_number IS NOT NULL').get(id);
-  const screen = `/screens/${id}/${day}/${court}`;
+  const screen = `/screens/${id}/court/${day}/${court}`;
   assert.match((await admin.get(screen)).text, photo, 'staff see photos on the screen');
 
   // The club's icon beside its name in each corner, and on the athlete cards.

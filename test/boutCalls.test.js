@@ -81,7 +81,7 @@ test('staff call bout numbers, and the call screen shows the called bouts live',
   // The main screen: every court with what's on now and next, and the latest call along the bottom.
   const main = (await admin.get(`/screens/${id}/main/1`)).text;
   assert.equal((main.match(/class="main-tile"/g) || []).length, 1, 'one court');
-  assert.match(main, /<h2 class="screen-label">Court 1<\/h2>/);
+  assert.match(main, /<h2 class="screen-label"><a class="main-tile-link"[^>]*>Court 1<\/a><\/h2>/);
   assert.match(main, /Bout 1<\/span>/, 'bout 1 is on now');
   assert.match(main, /Next: Bout 2/);
   assert.match(main, /class="main-call-text">Bouts 3-4</);

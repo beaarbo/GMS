@@ -31,7 +31,7 @@
         <% if (ready) { %>
           <% if (canResults) { %><a class="btn<%= c.days.length > 0 ? ' secondary' : '' %>" href="<%= base %>/results">Record results</a><% } %>
           <% if (user.can('calls')) { %><a class="btn secondary" href="<%= base %>/calls">Bout calling</a><% } %>
-          <a class="btn secondary" href="/screens/<%= c.id %>">Court screens</a>
+          <a class="btn secondary" href="/screens/<%= c.id %>">Live screens</a>
         <% } %>
       </div>
 
@@ -56,6 +56,7 @@
                   <% for (let j = 1; j <= c.poomsae_judges; j += 1) { %><a href="<%= base %>/poomsae/judge/<%= d.day %>/<%= court.court %>/<%= j %>" aria-label="Judge <%= j %>, court <%= court.court %>"><%= j %></a><% } %>
                 </p>
               <% } %>
+              <% if (poomsae) { %><p class="mat-judges"><a href="/screens/<%= c.id %>/poomsae/<%= d.day %>/<%= court.court %>/scoreboard">Scores screen</a></p><% } %>
             </div>
           <% }) %>
         </div>

@@ -1,11 +1,11 @@
 <%- include('../partials/top') %>
-<% const staff = user && user.role !== 'coach'; %>
+<% const staff = user && ['admin', 'official'].includes(user.role); %>
 <p class="breadcrumb"><% if (!user) { %><a href="/competitions/<%= competition.id %>"><%= competition.name %></a><% } else if (user.role === 'coach') { %><a href="/competitions/<%= competition.id %>/bouts?club=mine">Our bouts</a><% } else if (user.role === 'admin') { %><a href="/admin/competitions">Competitions</a><% } else { %><a href="/official">Competition day</a><% } %></p>
 <div class="page-head">
   <div class="title-row">
     <%- include('../partials/comp_logo', { competition, size: 'md' }) %>
     <div>
-      <h1>Court screens</h1>
+      <h1>Live screens</h1>
       <p class="sub"><%= competition.name %> · Open one on a TV, tablet or phone. It updates live as results come in.</p>
     </div>
   </div>
@@ -19,8 +19,8 @@
     <div class="section-head"><h2><%= d.label %></h2></div>
     <div class="card-grid">
       <article class="card">
-        <h3 class="card-title">Main screen</h3>
-        <p class="sub">Every court at once, with the bout call along the bottom</p>
+        <h3 class="card-title">Bout screen</h3>
+        <p class="sub">Every court at once, kyorugi and poomsae, with the latest call along the bottom</p>
         <div class="actions"><a class="btn" href="/screens/<%= competition.id %>/main/<%= d.day %>">Open screen</a></div>
       </article>
       <% if (d.courts.length > 0) { %>
@@ -33,14 +33,26 @@
           </div>
         </article>
       <% } %>
-      <% d.courts.forEach((c) => { const poomsae = c.kind === 'poomsae'; %>
+      <%# One card per court: its screen shows both events. Staff also get the mats, the judges' seats and the scores screen. %>
+      <% [...new Set(d.courts.map((c) => c.court))].forEach((court) => { const parts = d.courts.filter((c) => c.court === court); const kyorugi = parts.find((c) => c.kind !== 'poomsae'); const poomsae = parts.find((c) => c.kind === 'poomsae'); %>
         <article class="card">
-          <h3 class="card-title">Court <%= c.court %><%= poomsae ? ' · Poomsae' : '' %></h3>
-          <p class="sub"><%= c.done %> of <%= c.total %> <%= poomsae ? 'performances and bouts' : 'bouts' %> finished</p>
+          <h3 class="card-title">Court <%= court %></h3>
+          <p class="sub"><%= parts.reduce((n, c) => n + c.done, 0) %> of <%= parts.reduce((n, c) => n + c.total, 0) %> finished<%= kyorugi && poomsae ? ' · kyorugi and poomsae' : poomsae ? ' · poomsae' : '' %></p>
           <div class="actions">
-            <a class="btn" href="/screens/<%= competition.id %>/<%= poomsae ? 'poomsae/' : '' %><%= c.day %>/<%= c.court %>">Open screen</a>
-            <% if (staff) { %><a class="btn secondary" href="/admin/competitions/<%= competition.id %>/<%= poomsae ? 'poomsae/mat' : 'mat' %>/<%= c.day %>/<%= c.court %>">Record results</a><% } %>
-            <% if (staff && poomsae && competition.poomsae_judges > 1) { %><span class="mat-judges">Judge: <% for (let j = 1; j <= competition.poomsae_judges; j += 1) { %><a href="/admin/competitions/<%= competition.id %>/poomsae/judge/<%= c.day %>/<%= c.court %>/<%= j %>" aria-label="Judge <%= j %>, court <%= c.court %>"><%= j %></a><% } %></span><% } %>
+            <a class="btn" href="/screens/<%= competition.id %>/court/<%= d.day %>/<%= court %>">Open screen</a>
+            <% if (staff) { %>
+              <details class="menu">
+                <summary class="btn secondary">Officials</summary>
+                <div class="menu-list">
+                  <% if (kyorugi) { %><a href="/admin/competitions/<%= competition.id %>/mat/<%= d.day %>/<%= court %>">Kyorugi mat</a><% } %>
+                  <% if (poomsae) { %>
+                    <a href="/admin/competitions/<%= competition.id %>/poomsae/mat/<%= d.day %>/<%= court %>">Poomsae mat</a>
+                    <a href="/screens/<%= competition.id %>/poomsae/<%= d.day %>/<%= court %>/scoreboard">Scores screen</a>
+                    <% for (let j = 1; j <= competition.poomsae_judges; j += 1) { %><a href="/admin/competitions/<%= competition.id %>/poomsae/judge/<%= d.day %>/<%= court %>/<%= j %>">Judge <%= j %></a><% } %>
+                  <% } %>
+                </div>
+              </details>
+            <% } %>
           </div>
         </article>
       <% }) %>

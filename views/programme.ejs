@@ -10,7 +10,7 @@
   <% if (parts.length > 0) { %>
     <div class="actions">
       <a class="btn secondary" href="/competitions/<%= competition.id %>/bouts.pdf<%= pdfQuery ? `?${pdfQuery}` : '' %>">Download PDF</a>
-      <% if (competition.status === 'closed') { %><a class="btn secondary" href="/screens/<%= competition.id %>">Court screens</a><% } %>
+      <% if (competition.status === 'closed') { %><a class="btn secondary" href="/screens/<%= competition.id %>">Live screens</a><% } %>
     </div>
   <% } %>
 </div>

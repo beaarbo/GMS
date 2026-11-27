@@ -1920,9 +1920,9 @@ test('court screens show the bout on now, what is next and recent results', asyn
 
   const index = await admin.get(`/screens/${compId}`);
   assert.equal(index.status, 200);
-  assert.match(index.text, new RegExp(`href="/screens/${compId}/1/1">Open screen`));
+  assert.match(index.text, new RegExp(`href="/screens/${compId}/court/1/1">Open screen`));
 
-  const screen = await admin.get(`/screens/${compId}/1/1`);
+  const screen = await admin.get(`/screens/${compId}/court/1/1`);
   assert.equal(screen.status, 200);
   assert.match(screen.text, /<meta http-equiv="refresh" content="15">/);
   assert.match(screen.text, /Now fighting[\s\S]*class="screen-bout-number">Bout 1</);
@@ -1934,28 +1934,28 @@ test('court screens show the bout on now, what is next and recent results', asyn
   const first = db.prepare('SELECT * FROM bouts WHERE bout_number = 1').get();
   await post(admin, `/admin/competitions/${compId}/results/${first.id}`, { winner: 'blue' }, `/admin/competitions/${compId}/results`);
   const winner = db.prepare('SELECT f.last_name, f.first_name FROM registrations r JOIN fighters f ON f.id = r.fighter_id WHERE r.id = ?').get(first.blue_registration_id);
-  const later = (await admin.get(`/screens/${compId}/1/1`)).text;
+  const later = (await admin.get(`/screens/${compId}/court/1/1`)).text;
   assert.match(later, /Now fighting[\s\S]*class="screen-bout-number">Bout 2</);
   assert.match(later, new RegExp(`Recent results[\\s\\S]*${winner.last_name} ${winner.first_name}</strong> won`));
 
   // Coaches only once published, visitors never, and unknown courts don't exist.
-  assert.equal((await club.get(`/screens/${compId}/1/1`)).status, 404);
+  assert.equal((await club.get(`/screens/${compId}/court/1/1`)).status, 404);
   await post(admin, `${bouts}/publish`, {}, bouts);
-  assert.equal((await club.get(`/screens/${compId}/1/1`)).status, 200);
+  assert.equal((await club.get(`/screens/${compId}/court/1/1`)).status, 200);
   // Coaches find them from their bout list, which Home leads to.
-  const courtLink = new RegExp(`href="/screens/${compId}">Court screens`);
+  const courtLink = new RegExp(`href="/screens/${compId}">Live screens`);
   assert.match((await club.get(`/club/competitions/${compId}/bouts`).redirects(1)).text, courtLink);
   assert.match((await club.get('/home')).text, new RegExp(`href="/competitions/${compId}/bouts\\?club=mine">Our bouts`));
   const coachIndex = await club.get(`/screens/${compId}`);
   assert.equal(coachIndex.status, 200);
   assert.match(coachIndex.text, new RegExp(`href="/competitions/${compId}/bouts\\?club=mine">Our bouts`), 'the way back goes to their bout list');
   // Visitors see the published screens too, without logging in.
-  const visitorScreen = await request(app).get(`/screens/${compId}/1/1`);
+  const visitorScreen = await request(app).get(`/screens/${compId}/court/1/1`);
   assert.equal(visitorScreen.status, 200);
   assert.doesNotMatch(visitorScreen.text, /athlete-photo/, 'never photos');
   assert.equal((await request(app).get(`/screens/${compId}`)).status, 200);
-  assert.doesNotMatch((await request(app).get(`/screens/${compId}`)).text, /Record results|Call bouts/, 'no staff buttons');
-  assert.equal((await admin.get(`/screens/${compId}/1/9`)).status, 404);
+  assert.doesNotMatch((await request(app).get(`/screens/${compId}`)).text, /Kyorugi mat|Call bouts/, 'no staff buttons');
+  assert.equal((await admin.get(`/screens/${compId}/court/1/9`)).status, 404);
 });
 
 test('rebuilding the users table for officials keeps every linked row', async () => {
@@ -1997,8 +1997,8 @@ test('court screens get a live change event when a result is recorded', async ()
   const bouts = `/admin/competitions/${compId}/bouts`;
   await post(admin, `${bouts}/generate`, { courts: '1', start: '09:00', minutes: '10', rest: '0' }, bouts);
 
-  const page = (await admin.get(`/screens/${compId}/1/1`)).text;
-  assert.match(page, new RegExp(`data-live-events="/screens/${compId}/1/1/events"`));
+  const page = (await admin.get(`/screens/${compId}/court/1/1`)).text;
+  assert.match(page, new RegExp(`data-live-events="/screens/${compId}/court/1/1/events"`));
   assert.match(page, /<noscript><meta http-equiv="refresh"/, 'without JavaScript it still reloads itself');
   assert.match(page, /<script src="\/app.js" defer><\/script>/);
 
@@ -2012,7 +2012,7 @@ test('court screens get a live change event when a result is recorded', async ()
   const { port } = server.address();
   let received = '';
   const stream = await new Promise((resolve, reject) => {
-    const req = http.get({ port, path: `/screens/${compId}/1/1/events`, headers: { Cookie: cookie } }, (res) => {
+    const req = http.get({ port, path: `/screens/${compId}/court/1/1/events`, headers: { Cookie: cookie } }, (res) => {
       assert.equal(res.statusCode, 200);
       assert.match(res.headers['content-type'], /^text\/event-stream/);
       res.setEncoding('utf8');
@@ -2040,7 +2040,7 @@ test('court screens get a live change event when a result is recorded', async ()
 
   // Visitors see screens only once the bout list is published, and it isn't here.
   const anonymous = await new Promise((resolve) => {
-    const visit = http.get({ port, path: `/screens/${compId}/1/1/events` }, (res) => { resolve(res.statusCode); visit.destroy(); });
+    const visit = http.get({ port, path: `/screens/${compId}/court/1/1/events` }, (res) => { resolve(res.statusCode); visit.destroy(); });
   });
   assert.equal(anonymous, 404);
 
@@ -2325,10 +2325,10 @@ test('officials record results from a mat page for one court', async () => {
   assert.equal((await admin.get(`/admin/competitions/${compId}/mat/1/9`)).status, 404);
 
   // It's linked from the court screens list and the filtered results page.
-  assert.match((await admin.get(`/screens/${compId}`)).text, new RegExp(`href="${mat}">Record results`));
+  assert.match((await admin.get(`/screens/${compId}`)).text, new RegExp(`href="${mat}">Kyorugi mat`));
   assert.match((await admin.get(`/admin/competitions/${compId}/results?day=1&court=1`)).text, new RegExp(`href="${mat}">Open mat view`));
   await post(admin, `${bouts}/publish`, {}, bouts);
-  assert.doesNotMatch((await club.get(`/screens/${compId}`)).text, /Record results/, 'coaches only get the screen');
+  assert.doesNotMatch((await club.get(`/screens/${compId}`)).text, /Kyorugi mat/, 'coaches only get the screen');
 
   // The phone menu button is in the top bar, hidden until JavaScript shows it.
   const top = (await admin.get('/admin')).text;
@@ -2857,12 +2857,13 @@ test('poomsae on court screens and the mat page, judges\' scores, and final resu
   assert.equal(competition().poomsae_judges, 5, 'the judge count stays once there are scores');
 
   // The poomsae court screen: staff straight away, coaches once the order is published.
-  const screen = `/screens/${compId}/poomsae/1/1`;
+  const screen = `/screens/${compId}/court/1/1`;
+  assert.equal((await admin.get(`/screens/${compId}/poomsae/1/1`)).headers.location, screen, 'the old poomsae court screen moved');
   assert.match((await admin.get(screen)).text, new RegExp(`Now performing[\\s\\S]*?${performer(2).first_name} Form`));
   assert.equal((await club.get(screen)).status, 404);
   await post(admin, `${review}/publish`, { stage: 'lists' }, review);
   assert.equal((await club.get(screen)).status, 200);
-  assert.match((await club.get(`/screens/${compId}`)).text, new RegExp(`href="/screens/${compId}/poomsae/1/1"`));
+  assert.match((await club.get(`/screens/${compId}`)).text, new RegExp(`href="/screens/${compId}/court/1/1"`));
   for (const [place, marks] of [[2, ['8.1', '8.2', '8.3', '8.4', '8.5']], [3, ['6', '6', '6', '6', '6']]]) {
     await post(admin, `${review}/${performer(place).id}/score`, { ...Object.fromEntries(marks.map((m, i) => [`judge_${i + 1}`, m])), ...atMat }, mat);
   }
@@ -3082,6 +3083,14 @@ test('poomsae judges score from their phones by logging in as officials, and the
   const board = `/screens/${compId}/poomsae/1/1/scoreboard`;
   const boardPage = (await admin.get(board)).text;
   assert.match(boardPage, /Accuracy<\/th><td>3\.43<\/td>[\s\S]*Presentation<\/th><td>4\.40<\/td>[\s\S]*Total<\/th><td>7\.83<\/td>/);
+  assert.match(boardPage, /<th scope="row">3<\/th>\s*<td class="">2\.90<\/td>/, 'a row per judge with their marks');
+  // The next performer: rows fill in as judges send, the rest wait, and no total yet.
+  const second = db.prepare('SELECT id FROM poomsae_entries WHERE perform_order = 2').get().id;
+  await send(1, { ...sheet(1, 0, 0, ['1.5', '1.5', '1.5']), entry: String(second) });
+  const judging = (await admin.get(board)).text;
+  assert.match(judging, /Judging now[\s\S]*<th scope="row">1<\/th>\s*<td class="">4\.00<\/td>[\s\S]*<th scope="row">2<\/th>\s*<td colspan="2">Waiting/);
+  assert.doesNotMatch(judging, /Total<\/th>/);
+  assert.equal((await phones[0].get(board)).status, 200, 'officials open it');
   await post(admin, `${review}/publish`, { stage: 'lists' }, review);
   assert.equal((await club.get(board)).status, 404);
   // The activity log names the official who sent the sheet.
