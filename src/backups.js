@@ -96,10 +96,24 @@ function pruneBackups(dir, keep = DEFAULT_KEEP) {
 
 // Makes today's daily backup if there isn't one yet, then prunes. Safe to call
 // often: it does nothing once today's backup exists.
-async function runDailyBackup(db, dir, { keep = DEFAULT_KEEP, now = new Date() } = {}) {
-  if (!dir) return null;
+// Whether a scheduled backup made on `day` (YYYYMMDD) still covers `now` at this frequency:
+// the same day, the last seven days, or the same calendar month.
+function coveredBy(day, now, frequency) {
   const today = stamp(now).slice(0, 8);
-  if (listBackups(dir).some((b) => b.kind === 'daily' && b.day === today)) return null;
+  if (frequency === 'monthly') return day.slice(0, 6) === today.slice(0, 6);
+  if (frequency === 'weekly') {
+    const made = new Date(Number(day.slice(0, 4)), Number(day.slice(4, 6)) - 1, Number(day.slice(6)));
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return (start - made) / 86400000 < 7;
+  }
+  return day === today;
+}
+
+// The scheduled backup (kind "daily" in its name, whatever the frequency): made when none
+// covers today yet, at the Settings page's frequency (daily, weekly or monthly).
+async function runDailyBackup(db, dir, { keep = DEFAULT_KEEP, now = new Date(), frequency = 'daily' } = {}) {
+  if (!dir) return null;
+  if (listBackups(dir).some((b) => b.kind === 'daily' && coveredBy(b.day, now, frequency))) return null;
   const backup = await createBackup(db, dir, { kind: 'daily', now });
   pruneBackups(dir, keep);
   return backup;

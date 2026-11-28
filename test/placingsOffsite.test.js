@@ -112,3 +112,49 @@ test('backups go to S3-compatible storage, signed, and a failure is recorded and
   assert.match(page, /Off-site copy[\s\S]*emailed to <strong>off@site\.test[\s\S]*Sent<\/span> gms-1\.sqlite/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('scheduled backups follow the frequency, and off-site storage keeps only the newest few', async () => {
+  const { runDailyBackup } = require('../src/backups');
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gms-freq-'));
+  const at = (iso) => new Date(`${iso}T12:00:00`);
+  const run = (iso, frequency) => runDailyBackup(db, dir, { now: at(iso), frequency });
+  assert.ok(await run('2027-03-01', 'monthly'));
+  assert.equal(await run('2027-03-20', 'monthly'), null, 'same month');
+  assert.ok(await run('2027-04-02', 'monthly'), 'a new month');
+  assert.equal(await run('2027-04-08', 'weekly'), null, 'within seven days of the last');
+  assert.ok(await run('2027-04-09', 'weekly'), 'seven days on');
+  assert.equal(await run('2027-04-09', 'daily'), null);
+  assert.ok(await run('2027-04-10', 'daily'));
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  // The storage holds five backups and a file of someone else's; keeping 3 deletes the two oldest backups only.
+  const config = offsiteConfig({ OFFSITE_S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com', OFFSITE_S3_BUCKET: 'gms', OFFSITE_S3_ACCESS_KEY_ID: 'key', OFFSITE_S3_SECRET_ACCESS_KEY: 'secret' });
+  const names = ['gms-20270101-060000-daily.sqlite', 'gms-20270201-060000-daily.sqlite', 'gms-20270215-090000-manual.sqlite', 'gms-20270301-060000-daily.sqlite', 'gms-20270401-060000-daily.sqlite'];
+  const xml = `<ListBucketResult>${[...names.map((n) => `gms-backups/${n}`), 'gms-backups/notes.txt'].map((k) => `<Contents><Key>${k}</Key></Contents>`).join('')}</ListBucketResult>`;
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push(`${options.method} ${url}`);
+    return { ok: true, status: 200, text: async () => xml };
+  };
+  const { pruneOffsite } = require('../src/offsite');
+  const pruned = await pruneOffsite(config, 3, { fetchImpl: fakeFetch });
+  assert.deepEqual(pruned.deleted, ['gms-backups/gms-20270201-060000-daily.sqlite', 'gms-backups/gms-20270101-060000-daily.sqlite']);
+  assert.equal(calls[0], 'GET https://acct.r2.cloudflarestorage.com/gms?list-type=2&prefix=gms-backups%2F');
+  assert.deepEqual(calls.slice(1), [
+    'DELETE https://acct.r2.cloudflarestorage.com/gms/gms-backups/gms-20270201-060000-daily.sqlite',
+    'DELETE https://acct.r2.cloudflarestorage.com/gms/gms-backups/gms-20270101-060000-daily.sqlite',
+  ]);
+  assert.ok(!calls.some((c) => c.includes('notes.txt')), 'other files are left alone');
+
+  // sendOffsite prunes after each upload, keeping the Settings page's number.
+  saveSettings(db, { offsite_keep: '4' });
+  const sendDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gms-send-'));
+  fs.writeFileSync(path.join(sendDir, names[4]), 'backup');
+  calls.length = 0;
+  const sent = await sendOffsite({ db, mailer: { configured: true, send: async () => {} }, publicUrl: 'http://localhost' }, sendDir, { name: names[4], size: 6 }, { config, fetchImpl: fakeFetch });
+  assert.deepEqual([sent.ok, sent.removed], [true, 1]);
+  assert.equal(calls.filter((c) => c.startsWith('DELETE')).length, 1);
+  fs.rmSync(sendDir, { recursive: true, force: true });
+});

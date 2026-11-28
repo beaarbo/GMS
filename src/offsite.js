@@ -79,6 +79,45 @@ async function uploadBackup(config, name, data, { fetchImpl = fetch } = {}) {
   }
 }
 
+// One signed request to the bucket (path is under it, query already canonical). Returns the fetch response.
+function bucketRequest(config, method, key, { query = '', fetchImpl = fetch } = {}) {
+  const url = new URL(config.endpoint);
+  const path = `/${uriEncode(config.bucket)}${key ? `/${key.split('/').map(uriEncode).join('/')}` : ''}`;
+  const headers = signRequest({
+    method, path, query,
+    headers: { host: url.host, 'x-amz-content-sha256': sha256('') },
+    region: config.region, accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey,
+  });
+  delete headers.host;
+  return fetchImpl(`${config.endpoint}${path}${query ? `?${query}` : ''}`, { method, headers });
+}
+
+// Keeps the newest `keep` backups in the bucket's folder and deletes the rest. Only files
+// named like this site's backups (isBackupName) directly in that folder are counted or
+// deleted, so nothing else in the bucket is touched. Returns { ok, deleted } or { ok: false, error }.
+async function pruneOffsite(config, keep, { fetchImpl = fetch } = {}) {
+  const { isBackupName } = require('./backups');
+  try {
+    const listed = await bucketRequest(config, 'GET', '', { query: `list-type=2&prefix=${uriEncode(config.prefix)}`, fetchImpl });
+    if (!listed.ok) return { ok: false, error: `Listing the storage failed (${listed.status}).` };
+    const xml = await listed.text();
+    const keys = [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)]
+      .map((m) => m[1].replace(/&amp;/g, '&'))
+      .filter((key) => key.startsWith(config.prefix) && isBackupName(key.slice(config.prefix.length)))
+      .sort()
+      .reverse(); // names start with their date and time, so newest first
+    const deleted = [];
+    for (const key of keys.slice(keep)) {
+      const gone = await bucketRequest(config, 'DELETE', key, { fetchImpl });
+      if (!gone.ok && gone.status !== 404) return { ok: false, error: `Deleting ${key} from the storage failed (${gone.status}).`, deleted };
+      deleted.push(key);
+    }
+    return { ok: true, deleted };
+  } catch (error) {
+    return { ok: false, error: `Couldn't reach the storage service: ${error.message}` };
+  }
+}
+
 // How the last off-site copy went: { at, name, via, ok, error }, or null before the first.
 function offsiteStatus(db) {
   const row = db.prepare("SELECT value FROM site_settings WHERE key = 'offsite_last'").get();
@@ -100,6 +139,12 @@ async function sendOffsite(ctx, dir, backup, { config = offsiteConfig(), fetchIm
   if (config) {
     const result = await uploadBackup(config, backup.name, fs.readFileSync(path.join(dir, backup.name)), { fetchImpl });
     status = { via: 'storage', ok: result.ok, error: result.ok ? null : result.error };
+    // Only the newest few stay in the storage (Settings, default 3), counting the one just sent.
+    if (result.ok) {
+      const pruned = await pruneOffsite(config, loadSettings(db).offsiteKeep, { fetchImpl });
+      status.removed = pruned.deleted ? pruned.deleted.length : 0;
+      status.pruneError = pruned.ok ? null : pruned.error;
+    }
   } else if (loadSettings(db).offsiteBackupEmail) {
     const result = await emailBackup(ctx, dir, backup);
     status = { via: 'email', ok: Boolean(result.sent), error: result.sent ? null : result.reason };
@@ -117,4 +162,4 @@ async function sendOffsite(ctx, dir, backup, { config = offsiteConfig(), fetchIm
   return status;
 }
 
-module.exports = { offsiteConfig, signRequest, uploadBackup, offsiteStatus, sendOffsite };
+module.exports = { offsiteConfig, signRequest, uploadBackup, pruneOffsite, offsiteStatus, sendOffsite };

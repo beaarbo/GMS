@@ -115,7 +115,13 @@
     <% if (!backupsConfigured) { %><div class="notice info">Backups aren't set up on this server, so these only apply once they are.</div><% } %>
     <div class="form-row">
       <div class="field">
-        <label for="backup_keep_daily">Daily backups to keep</label>
+        <label for="backup_frequency">How often to back up</label>
+        <select id="backup_frequency" name="backup_frequency">
+          <% Object.entries(BACKUP_FREQUENCIES).forEach(([value, label]) => { %><option value="<%= value %>" <%= values.backup_frequency === value ? 'selected' : '' %>><%= label %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="backup_keep_daily">Scheduled backups to keep</label>
         <input id="backup_keep_daily" name="backup_keep_daily" type="number" min="1" max="365" inputmode="numeric" value="<%= values.backup_keep_daily %>" required>
       </div>
       <div class="field">
@@ -123,12 +129,17 @@
         <input id="backup_keep_manual" name="backup_keep_manual" type="number" min="1" max="100" inputmode="numeric" value="<%= values.backup_keep_manual %>" required>
       </div>
       <div class="field">
-        <label for="offsite_backup_email">Email each daily backup to <span class="hint">(optional)</span></label>
+        <label for="offsite_keep">Backups to keep in off-site storage</label>
+        <input id="offsite_keep" name="offsite_keep" type="number" min="1" max="100" inputmode="numeric" value="<%= values.offsite_keep %>" required>
+        <p class="hint"><%= offsiteStorage ? 'Older ones are deleted from the storage each time a new one arrives.' : 'Applies once off-site storage is set up (see the README).' %></p>
+      </div>
+      <div class="field">
+        <label for="offsite_backup_email">Email each backup to <span class="hint">(optional, when there's no storage)</span></label>
         <input id="offsite_backup_email" name="offsite_backup_email" type="email" maxlength="200" value="<%= values.offsite_backup_email %>" <%= user.owner ? '' : 'disabled' %>>
         <% if (!user.owner) { %><p class="hint">Only the main admin can change this.</p><% } %>
       </div>
     </div>
-    <p class="hint">An emailed copy survives if the server's disk is lost. A backup holds everyone's personal data and password hashes, so use an address only organisers can read. Backups over <%= maxEmailedMb %> MB are too big to email; download those from <a href="/admin/backups">Backups</a>.<% if (!mailConfigured) { %> <strong>Email isn't set up, so nothing can be sent yet.</strong><% } %></p>
+    <p class="hint">Each scheduled backup is made on the server and then copied off-site. Weekly or monthly means less to keep, but more could be lost if the database is damaged between backups; make one with Back up now before each competition. An emailed copy survives if the server's disk is lost. A backup holds everyone's personal data and password hashes, so use an address only organisers can read. Backups over <%= maxEmailedMb %> MB are too big to email; download those from <a href="/admin/backups">Backups</a>.<% if (!mailConfigured) { %> <strong>Email isn't set up, so nothing can be sent yet.</strong><% } %></p>
   </section>
 
   <div class="actions">

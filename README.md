@@ -268,7 +268,7 @@ The database holds personal data, including children's names and dates of birth,
 
 ## Backups
 
-The server saves a snapshot of the database once a day, in a `backups` folder next to the database file (on Railway, `/data/backups`). It keeps the newest 7 daily snapshots, plus the newest 10 made with **Back up now**, unless **Settings → Backups** says otherwise; it can also email each daily snapshot off-site. Each snapshot is checked before it's kept. Two optional settings change this:
+The server saves a snapshot of the database on a schedule, in a `backups` folder next to the database file (on Railway, `/data/backups`): daily unless **Settings → Backups → How often to back up** says weekly or monthly. It keeps the newest 7 scheduled snapshots, plus the newest 10 made with **Back up now**, unless that page says otherwise, and copies each scheduled snapshot off-site (below). Weekly or monthly means less to store but more to lose if the database is damaged between backups, so press **Back up now** before each competition. Each snapshot is checked before it's kept. Two optional settings change this:
 
 | Variable | Value |
 | --- | --- |
@@ -277,7 +277,7 @@ The server saves a snapshot of the database once a day, in a `backups` folder ne
 
 ### Off-site storage
 
-To keep a copy away from the Railway volume, set these variables and each daily backup is also uploaded to S3-compatible storage, of any size: Cloudflare R2 and Backblaze B2 both have free tiers. Create a bucket and an access key that can write to it, then add:
+To keep a copy away from the Railway volume, set these variables and each scheduled backup is also uploaded to S3-compatible storage, of any size: Cloudflare R2 and Backblaze B2 both have free tiers. Create a bucket and an access key that can write to it, then add:
 
 | Variable | Value |
 | --- | --- |
@@ -287,7 +287,7 @@ To keep a copy away from the Railway volume, set these variables and each daily 
 | `OFFSITE_S3_REGION` | Optional. `auto` for R2 (the default); for B2 the region in its endpoint, such as `us-west-004`. |
 | `OFFSITE_S3_PREFIX` | Optional folder in the bucket. Default: `gms-backups/`. |
 
-Storage wins over the off-site email on the Settings page, which only carries backups up to 7 MB. **Backups** shows where the last copy went and has **Send the newest backup off-site now**; when a copy fails, the main admin gets a notice. The storage keeps every file it's sent, so set a lifecycle rule in the bucket (for example, delete after 30 days) if you don't want them all. A backup holds everyone's personal data and password hashes, so keep the bucket private.
+Storage wins over the off-site email on the Settings page, which only carries backups up to 7 MB. **Backups** shows where the last copy went and has **Send the newest backup off-site now**; when a copy fails, the main admin gets a notice. After each upload the site deletes all but the newest backups in that folder: 3 unless **Settings → Backups → Backups to keep in off-site storage** says otherwise (so monthly backups keep about three months). It only counts and deletes files named like its own backups, so the access key needs permission to list and delete as well as write (R2's **Object Read & Write** has all three). Don't also set a delete-after-days rule on the bucket: with weekly or monthly backups it would delete copies the site means to keep. A backup holds everyone's personal data and password hashes, so keep the bucket private.
 
 Admins can make a backup and download any of them from **Backups** in the admin menu. Snapshots on the same disk don't survive losing that disk, so **download one regularly**, for example weekly and before each competition, and store it safely. A backup contains everyone's personal data and password hashes.
 

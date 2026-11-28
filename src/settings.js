@@ -20,6 +20,8 @@ const DEFAULTS = {
   public_club_icons: '0',
   document_retention_days: '',
   backup_keep_daily: '7',
+  backup_frequency: 'daily',
+  offsite_keep: '3',
   backup_keep_manual: '10',
   offsite_backup_email: '',
   // Competition defaults. Age groups are JSON; blank means the built-in template.
@@ -40,6 +42,7 @@ const DEFAULTS = {
   default_poomsae_rest: '0',
 };
 
+const BACKUP_FREQUENCIES = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
 const DOCUMENT_TYPES = { any: 'Pictures or PDF', images: 'Pictures only (JPG, PNG, WebP)', pdf: 'PDF only' };
 const PUBLIC_NAMES = { full: 'Full names', initials: 'First name and surname initial (Ana R.)' };
 
@@ -77,6 +80,8 @@ function loadSettings(db) {
     publicClubIcons: raw.public_club_icons === '1',
     documentRetentionDays: int(raw.document_retention_days),
     backupKeep: { daily: int(raw.backup_keep_daily) || 7, manual: int(raw.backup_keep_manual) || 10 },
+    backupFrequency: BACKUP_FREQUENCIES[raw.backup_frequency] ? raw.backup_frequency : 'daily',
+    offsiteKeep: int(raw.offsite_keep) || 3,
     offsiteBackupEmail: raw.offsite_backup_email,
     defaults: {
       kyorugiAgeGroups: parseJson(raw.default_kyorugi_ages, DEFAULT_AGE_GROUPS),
@@ -194,6 +199,8 @@ function readSiteSettings(body) {
     document_retention_days: text('document_retention_days', 4),
     backup_keep_daily: text('backup_keep_daily', 3),
     backup_keep_manual: text('backup_keep_manual', 3),
+    backup_frequency: BACKUP_FREQUENCIES[body.backup_frequency] ? body.backup_frequency : 'daily',
+    offsite_keep: text('offsite_keep', 3) || '3',
     offsite_backup_email: text('offsite_backup_email', 200).toLowerCase(),
   };
   const errors = [];
@@ -206,6 +213,7 @@ function readSiteSettings(body) {
   if (values.document_retention_days && !whole(values.document_retention_days, 1, 3650)) errors.push('Keep documents from 1 to 3650 days after a competition, or leave it blank to keep them.');
   if (!whole(values.backup_keep_daily, 1, 365)) errors.push('Keep from 1 to 365 daily backups.');
   if (!whole(values.backup_keep_manual, 1, 100)) errors.push('Keep from 1 to 100 manual backups.');
+  if (!whole(values.offsite_keep, 1, 100)) errors.push('Keep from 1 to 100 backups in off-site storage.');
   return { values, errors };
 }
 
@@ -250,6 +258,7 @@ function readCompetitionDefaults(body, { kyorugiAges, poomsaeAges }) {
 
 module.exports = {
   DOCUMENT_TYPES,
+  BACKUP_FREQUENCIES,
   PUBLIC_NAMES,
   loadSettings,
   saveSettings,

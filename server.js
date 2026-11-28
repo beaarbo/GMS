@@ -109,16 +109,16 @@ async function main() {
     console.log(`Email is sent through ${provider || `SMTP (${host})`}.`);
   }
   const storage = offsiteConfig();
-  console.log(storage ? `Daily backups are copied to ${storage.endpoint}, bucket ${storage.bucket}.` : 'Off-site backup storage is not set up (OFFSITE_S3_*), so daily backups only go off-site by email, if set.');
+  console.log(storage ? `Scheduled backups are copied to ${storage.endpoint}, bucket ${storage.bucket}.` : 'Off-site backup storage is not set up (OFFSITE_S3_*), so scheduled backups only go off-site by email, if set.');
 
   const checkBackups = () => {
-    runDailyBackup(db, backups.dir, { keep: backupKeep(db, backups.keep) })
+    runDailyBackup(db, backups.dir, { keep: backupKeep(db, backups.keep), frequency: loadSettings(db).backupFrequency })
       .then(async (made) => {
         if (!made) return;
-        console.log(`Daily backup saved: ${made.name}`);
+        console.log(`Scheduled backup saved: ${made.name}`);
         const sent = await sendOffsite({ db, mailer, publicUrl }, backups.dir, made);
-        if (sent.ok) console.log(`Daily backup sent off-site (${sent.via}): ${made.name}`);
-        else console.warn(`Daily backup not sent off-site: ${sent.error}`);
+        if (sent.ok) console.log(`Backup sent off-site (${sent.via}): ${made.name}`);
+        else console.warn(`Backup not sent off-site: ${sent.error}`);
       })
       .catch((error) => console.error('Daily backup failed:', error.message));
   };
