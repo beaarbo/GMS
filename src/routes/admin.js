@@ -29,6 +29,7 @@ const {
   saveDivisionDays,
   loadBoutList,
   hasResults,
+  setCourtMode,
   clearAllResults,
   getFighterDocument,
   weighInCounts,
@@ -944,18 +945,8 @@ function readSchedule(body, competition) {
 
 function saveSchedule(req, res) {
   const { values, errors } = readSchedule(req.body, req.competition);
-  // Fixed courts, or courts that take the next bout as they free up. It can change
-  // until a mat has loaded a bout or a result is in.
-  const mode = req.body.court_mode === 'free' ? 'free' : req.body.court_mode === 'fixed' ? 'fixed' : req.competition.court_mode;
-  if (mode !== req.competition.court_mode) {
-    const { db } = req.app.locals;
-    if (hasResults(db, req.competition.id) || db.prepare('SELECT 1 FROM bouts WHERE competition_id = ? AND loaded_at IS NOT NULL').get(req.competition.id)) {
-      errors.push('Courts can only change between fixed and as they free up before any bout is loaded or has a result.');
-    } else {
-      db.prepare('UPDATE competitions SET court_mode = ? WHERE id = ?').run(mode, req.competition.id);
-      req.competition.court_mode = mode;
-    }
-  }
+  const modeError = setCourtMode(req.app.locals.db, req.competition, req.body.court_mode);
+  if (modeError) errors.push(modeError);
   if (errors.length > 0) {
     errors.forEach((error) => req.flash('error', error));
     return false;

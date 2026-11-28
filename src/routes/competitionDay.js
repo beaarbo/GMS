@@ -60,6 +60,7 @@ const {
   reviewPoomsae,
   recordPoomsaeScore,
   hasPoomsaeScores,
+  setCourtMode,
   loadJudgeMarks,
 } = require('../services');
 const {
@@ -862,6 +863,11 @@ router.post('/competitions/:id(\\d+)/poomsae/schedule', requireRole('admin'), (r
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.start)) errors.push('Enter a valid start time.');
   if (!(values.minutes >= 1 && values.minutes <= 60)) errors.push('Enter from 1 to 60 minutes per bout.');
   if (!(values.rest >= 0 && values.rest <= 120)) errors.push('Enter a rest from 0 to 120 minutes.');
+  // The same court mode as the kyorugi schedule; saving below times everything again.
+  if (errors.length === 0) {
+    const modeError = setCourtMode(db, req.competition, req.body.court_mode);
+    if (modeError) errors.push(modeError);
+  }
   if (errors.length > 0) errors.forEach((error) => req.flash('error', error));
   else {
     savePoomsaeSchedule(db, req.competition.id, values);

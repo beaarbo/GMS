@@ -3621,8 +3621,11 @@ test('courts as they free up: a poomsae division loads onto a court as a whole, 
   const admin = await login(app, 'admin@test.test');
   const review = `/admin/competitions/${compId}/poomsae`;
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
-  db.prepare("UPDATE competitions SET status = 'closed', court_mode = 'free' WHERE id = ?").run(compId);
-  await post(admin, `${review}/schedule`, { courts: '2', start: '09:00', minutes: '5', rest: '0', judges: '1' }, review);
+  db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(compId);
+  // A poomsae-only competition picks courts as they free up on the poomsae schedule.
+  assert.match((await admin.get(`/admin/competitions/${compId}/bouts`)).text, /id="p-court-mode"/);
+  await post(admin, `${review}/schedule`, { courts: '2', start: '09:00', minutes: '5', rest: '0', judges: '1', court_mode: 'free' }, review);
+  assert.equal(db.prepare('SELECT court_mode FROM competitions WHERE id = ?').get(compId).court_mode, 'free');
   await post(admin, `${review}/order`, { division: 'all' }, review);
   const division = () => db.prepare('SELECT * FROM poomsae_divisions WHERE competition_id = ?').get(compId);
   assert.equal(division().list_court, null, 'no court until a mat loads it');
@@ -3639,6 +3642,8 @@ test('courts as they free up: a poomsae division loads onto a court as a whole, 
   // Loading from the sheet puts the whole list on the court; another court can't take it too.
   await post(admin, `${mat(1)}/load`, { unit: decodeURIComponent(unit) }, mat(1));
   assert.equal(division().list_court, 1);
+  await post(admin, `${review}/schedule`, { courts: '2', start: '09:00', minutes: '5', rest: '0', judges: '1', court_mode: 'fixed' }, review);
+  assert.equal(db.prepare('SELECT court_mode FROM competitions WHERE id = ?').get(compId).court_mode, 'free', 'locked once a division is loaded');
   assert.match((await admin.get(mat(1))).text, /Free[\s\S]*1 of 3/);
   await post(admin, `${mat(2)}/load`, { unit: decodeURIComponent(unit) }, mat(2));
   assert.equal(division().list_court, 1);

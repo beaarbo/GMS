@@ -2644,6 +2644,21 @@ function applyWalkovers(db, competitionId) {
   return settled;
 }
 
+// Fixed courts or courts as they free up (competitions.court_mode) can change until a
+// mat has loaded something or either event has a result. Returns an error, or null.
+function setCourtMode(db, competition, mode) {
+  if (!['fixed', 'free'].includes(mode) || mode === competition.court_mode) return null;
+  const id = competition.id;
+  const started = hasResults(db, id) || hasPoomsaeScores(db, id)
+    || db.prepare('SELECT 1 FROM bouts WHERE competition_id = ? AND loaded_at IS NOT NULL').get(id)
+    || db.prepare('SELECT 1 FROM poomsae_bouts WHERE competition_id = ? AND winner_entry_id IS NOT NULL').get(id)
+    || db.prepare('SELECT 1 FROM poomsae_divisions WHERE competition_id = ? AND (list_loaded_at IS NOT NULL OR bracket_loaded_at IS NOT NULL)').get(id);
+  if (started) return 'Courts can only change between fixed and as they free up before anything is loaded onto a court or has a result.';
+  db.prepare('UPDATE competitions SET court_mode = ? WHERE id = ?').run(mode, id);
+  competition.court_mode = mode;
+  return null;
+}
+
 function hasResults(db, competitionId) {
   return Boolean(
     db.prepare('SELECT 1 FROM bouts WHERE competition_id = ? AND winner_registration_id IS NOT NULL LIMIT 1').get(competitionId)
@@ -3206,6 +3221,7 @@ module.exports = {
   loadBoutList,
   listBouts,
   hasResults,
+  setCourtMode,
   recordResult,
   clearResult,
   applyWalkovers,
