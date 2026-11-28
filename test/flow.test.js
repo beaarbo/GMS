@@ -2786,7 +2786,19 @@ test('the bout list can be drawn before the weigh-in, and athletes out at the we
   const result = (bout, fields) => post(admin, `/admin/competitions/${compId}/results/${bout.id}`, fields, `/admin/competitions/${compId}/results`);
 
   // The weigh-in stays open after the draw, without moving anyone's class.
-  assert.match((await admin.get(weighIn)).text, /The bout list is drawn, so athletes stay in their weight class/);
+  const page = (await admin.get(weighIn)).text;
+  assert.match(page, /The bout list is drawn, so athletes stay in their weight class/);
+  // One row per first bout: both athletes of bout 1 side by side, and the bye on its own row.
+  const rows = page.split('<li class="weigh-bout">').slice(1);
+  assert.equal(rows.length, 2, 'the bout and the bye');
+  assert.match(rows[0], new RegExp(`<strong>${first.bout_number}</strong>[\\s\\S]*id="reg-${x}"[\\s\\S]*id="reg-${y}"`));
+  assert.match(rows[1], new RegExp(`<strong>Bye</strong>[\\s\\S]*then bout ${final().bout_number}[\\s\\S]*id="reg-${z}"`));
+  assert.doesNotMatch(page, /Not in the bout list/, 'everyone is drawn');
+  // A filter keeps the whole bout, so the opponent shows too.
+  const lastName = db.prepare('SELECT f.last_name FROM registrations r JOIN fighters f ON f.id = r.fighter_id WHERE r.id = ?').get(y).last_name;
+  const filtered = (await admin.get(`${weighIn}?q=${encodeURIComponent(lastName)}`)).text;
+  assert.equal(filtered.split('<li class="weigh-bout">').length - 1, 1);
+  assert.match(filtered, new RegExp(`id="reg-${x}"`), 'with their opponent');
 
   // The athlete with a bye misses the weigh-in: their opponent isn't known yet, so nothing happens until then.
   await weigh(z, { action: 'no_show' });

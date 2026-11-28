@@ -104,80 +104,67 @@
   </section>
 <% } %>
 
+<% const canEdit = competition.status === 'closed'; %>
+<%# Keeps the official's filters across each step. Search text is escaped, as it's free text. %>
+<% const kept = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => `<input type="hidden" name="${k}" value="${escapeHtml(v)}">`).join(''); %>
+<% const actionOf = (r) => `/admin/competitions/${competition.id}/weigh-in/${r.id}`; %>
+<% const step = (r) => ({ r, action: actionOf(r), canEdit, kept, pending, drawn }); %>
+<% const nameOf = (r) => { const page = `/admin/competitions/${competition.id}/athletes/${r.fighter_id}`; return `<a class="athlete-name" href="${page}">${include('../partials/athlete_photo', { url: r.photo_at ? `${page}/photo?v=${encodeURIComponent(r.photo_at)}` : null, name: `${r.first_name} ${r.last_name}`, size: 'md' })}<strong>${escapeHtml(r.last_name)}, ${escapeHtml(r.first_name)}</strong></a><br><span class="club-name hint">${include('../partials/club_icon', { clubId: r.club_id, name: r.club_name, size: 'sm' })}${escapeHtml(r.club_name)}</span>`; }; %>
+<% const deciding = (r) => pending && pending.registrationId === r.id; %>
+
+<% if (bouts) { const ready = new Set(taSheets.map((b) => b.id)); %>
+  <%# After the draw: each athlete's first bout, both athletes on one row (blue above red on a phone). %>
+  <section class="card" id="bouts">
+    <h2>Bouts <span class="hint">each athlete's first bout, in running order</span></h2>
+    <% if (bouts.length === 0) { %>
+      <p class="empty">No bouts match these filters.</p>
+    <% } else { %>
+      <ol class="weigh-bouts">
+        <% bouts.forEach((p) => { %>
+          <li class="weigh-bout">
+            <div class="weigh-bout-number">
+              <% if (p.bye) { %><strong>Bye</strong><% } else { %><span>Bout</span><strong><%= p.number %></strong><% } %>
+              <span class="hint"><%= p.bye ? (p.next ? `then bout ${p.next}` : '') : [p.time ? (free ? `about ${p.time}` : p.time) : '', !free && p.court ? `Court ${p.court}` : ''].filter(Boolean).join(' · ') %></span>
+              <% if (ready.has(p.id)) { %><span class="badge approved">TA sheet ready</span><% } %>
+            </div>
+            <% [['blue', 'Chung'], ['red', 'Hong']].forEach(([side, corner]) => { const r = p[side]; %>
+              <div class="weigh-side <%= side %><%= !r ? ' no-athlete' : deciding(r) ? ' row-attention' : '' %>"<%- r ? ` id="reg-${r.id}"` : '' %>>
+                <% if (!r) { %>
+                  <p class="hint">No opponent<%= p.next ? `: goes straight to bout ${p.next}` : '' %>.</p>
+                <% } else { %>
+                  <span class="weigh-corner"><%= corner %></span>
+                  <div><%- nameOf(r) %></div>
+                  <p class="hint"><strong><%= r.weight_class %></strong> · <%= GENDERS[r.gender] %> · <%= r.age_group %> · <%= r.belt_group %></p>
+                  <div class="weigh-side-state"><%- include('../partials/weigh_inspect', step(r)) %><%- include('../partials/weigh_result', { r }) %></div>
+                  <%- include('../partials/weigh_actions', step(r)) %>
+                <% } %>
+              </div>
+            <% }) %>
+          </li>
+        <% }) %>
+      </ol>
+    <% } %>
+  </section>
+<% } %>
+
+<% if (!bouts || rows.length > 0) { %>
 <section class="card">
+  <% if (bouts) { %><h2>Not in the bout list <span class="hint">left out of the draw</span></h2><% } %>
   <% if (rows.length === 0) { %>
     <p class="empty"><%= counts.total === 0 ? 'No approved athletes yet.' : 'No athletes match these filters.' %></p>
   <% } else { %>
-    <% const canEdit = competition.status === 'closed'; %>
-    <%# Keeps the official's filters across each step. Search text is escaped, as it's free text. %>
-    <% const keep = () => Object.entries(filters).filter(([, v]) => v).map(([k, v]) => `<input type="hidden" name="${k}" value="${escapeHtml(v)}">`).join(''); %>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Athlete</th><th>Inspection</th><th class="wide-only">Division</th><th>Weight class</th><th>Result</th><th></th></tr></thead>
         <tbody>
-          <% rows.forEach((r) => { const action = `/admin/competitions/${competition.id}/weigh-in/${r.id}`; const deciding = pending && pending.registrationId === r.id; %>
-            <tr id="reg-<%= r.id %>" class="<%= deciding ? 'row-attention' : '' %>">
-              <td>
-                <% const athletePage = `/admin/competitions/${competition.id}/athletes/${r.fighter_id}`; %>
-                <a class="athlete-name" href="<%= athletePage %>">
-                  <%- include('../partials/athlete_photo', { url: r.photo_at ? `${athletePage}/photo?v=${encodeURIComponent(r.photo_at)}` : null, name: `${r.first_name} ${r.last_name}`, size: 'md' }) %>
-                  <strong><%= r.last_name %>, <%= r.first_name %></strong>
-                </a><br><span class="club-name hint"><%- include('../partials/club_icon', { clubId: r.club_id, name: r.club_name, size: 'sm' }) %><%= r.club_name %></span></td>
-              <td>
-                <%# The inspection tick, apart from the weigh-in result: one tap ticks it, another clears it. %>
-                <% const name = `${r.first_name} ${r.last_name}`; %>
-                <% if (canEdit) { %>
-                  <form method="post" action="<%= action %>/inspection"<%- r.inspected_at ? ` data-confirm="Clear the inspection of ${escapeHtml(name)}?"` : '' %>>
-                    <input type="hidden" name="_csrf" value="<%= csrf %>"><%- keep() %>
-                    <input type="hidden" name="inspected" value="<%= r.inspected_at ? '0' : '1' %>">
-                    <button class="tick<%= r.inspected_at ? ' ticked' : '' %>" type="submit" aria-pressed="<%= r.inspected_at ? 'true' : 'false' %>" aria-label="<%= r.inspected_at ? `${name} passed inspection. Clear it` : `Mark ${name} as inspected` %>">
-                      <span class="tick-box" aria-hidden="true"><%= r.inspected_at ? '✓' : '' %></span><span><%= r.inspected_at ? 'Inspected' : 'Inspect' %></span>
-                    </button>
-                  </form>
-                <% } else if (r.inspected_at) { %>
-                  <span class="badge approved">Inspected</span>
-                <% } %>
-              </td>
+          <% rows.forEach((r) => { %>
+            <tr id="reg-<%= r.id %>" class="<%= deciding(r) ? 'row-attention' : '' %>">
+              <td><%- nameOf(r) %></td>
+              <td><%- include('../partials/weigh_inspect', step(r)) %></td>
               <td class="wide-only"><%= GENDERS[r.gender] %> · <%= r.age_group %> · <%= r.belt_group %></td>
               <td class="nowrap"><strong><%= r.weight_class %></strong><% if (r.entered_weight_class) { %><br><span class="hint">Entered as <%= r.entered_weight_class %></span><% } %></td>
-              <td>
-                <% if (r.weigh_status === 'passed') { %><span class="badge approved"><%= r.entered_weight_class ? 'Moved' : 'Made weight' %></span>
-                <% } else if (r.weigh_status === 'no_show') { %><span class="badge closed">No-show</span>
-                <% } else if (r.weigh_status === 'disqualified') { %><span class="badge rejected">Disqualified</span>
-                <% } else { %><span class="badge pending">Not weighed</span><% } %>
-              </td>
-              <td>
-                <% if (!canEdit) { %>
-                <% } else if (deciding) { %>
-                  <p class="warn-text"><%= pending.lighter ? 'Under' : 'Over' %> <%= pending.entered %>: their weight is in <%= pending.fits %>.</p>
-                  <div class="actions">
-                    <% if (pending.lighter) { %>
-                      <form method="post" action="<%= action %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><%- keep() %><button class="btn small" name="action" value="keep" type="submit">Keep in <%= pending.entered %></button></form>
-                    <% } %>
-                    <% if (!drawn) { %>
-                      <form method="post" action="<%= action %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><%- keep() %><input type="hidden" name="weight_class_id" value="<%= pending.fitsId %>"><button class="btn <%= pending.lighter ? 'secondary ' : '' %>small" name="action" value="move" type="submit">Move to <%= pending.fits %></button></form>
-                    <% } %>
-                    <% if (!pending.lighter || drawn) { %>
-                      <form method="post" action="<%= action %>"<%- drawn ? ' data-confirm="Disqualify them? Their opponent gets a walkover."' : '' %>><input type="hidden" name="_csrf" value="<%= csrf %>"><%- keep() %><button class="btn danger small" name="action" value="disqualify" type="submit"><%= drawn ? 'Disqualify: walkover' : 'Disqualify' %></button></form>
-                    <% } %>
-                    <form method="post" action="<%= action %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><%- keep() %><button class="btn secondary small" name="action" value="cancel" type="submit">Weigh again</button></form>
-                  </div>
-                <% } else if (!r.weigh_status) { %>
-                  <div class="actions">
-                    <form class="actions" method="post" action="<%= action %>">
-                      <input type="hidden" name="_csrf" value="<%= csrf %>"><%- keep() %>
-                      <input class="weight-input" name="weight_kg" type="number" step="0.1" min="10" max="250" inputmode="decimal" placeholder="kg" aria-label="Weight of <%= r.first_name %> <%= r.last_name %> in kg" required>
-                      <button class="btn small" name="action" value="check" type="submit">Check</button>
-                    </form>
-                    <form method="post" action="<%= action %>"<%- drawn ? ' data-confirm="Mark them as a no-show? Their opponent gets a walkover."' : '' %>><input type="hidden" name="_csrf" value="<%= csrf %>"><%- keep() %><button class="link-button" name="action" value="no_show" type="submit">No-show</button></form>
-                  </div>
-                <% } else { %>
-                  <form method="post" action="<%= action %>" data-confirm="Undo the weigh-in for <%= r.first_name %> <%= r.last_name %>?<%= r.entered_weight_class ? ` They go back to ${r.entered_weight_class}.` : '' %>">
-                    <input type="hidden" name="_csrf" value="<%= csrf %>"><%- keep() %>
-                    <button class="btn secondary small" name="action" value="reset" type="submit">Undo</button>
-                  </form>
-                <% } %>
-              </td>
+              <td><%- include('../partials/weigh_result', { r }) %></td>
+              <td><%- include('../partials/weigh_actions', step(r)) %></td>
             </tr>
           <% }) %>
         </tbody>
@@ -185,6 +172,7 @@
     </div>
   <% } %>
 </section>
+<% } %>
 <%- include('../partials/how_page', { points: [
   'Weights aren\'t saved, only the result.',
   'Tick Inspect once the athlete\'s kit and protectors have been checked. It\'s separate from the weight; tap it again to clear it.',

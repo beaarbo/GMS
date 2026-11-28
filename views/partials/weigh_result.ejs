@@ -1,0 +1,4 @@
+<% if (r.weigh_status === 'passed') { %><span class="badge approved"><%= r.entered_weight_class ? 'Moved' : 'Made weight' %></span>
+<% } else if (r.weigh_status === 'no_show') { %><span class="badge closed">No-show</span>
+<% } else if (r.weigh_status === 'disqualified') { %><span class="badge rejected">Disqualified</span>
+<% } else { %><span class="badge pending">Not weighed</span><% } %>

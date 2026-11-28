@@ -14,6 +14,7 @@ const {
   recordResult,
   clearResult,
   listWeighIns,
+  weighInBouts,
   weighInCounts,
   recordWeighIn,
   getEventDates,
@@ -206,11 +207,28 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
   });
   // An out-of-class result waiting for the official's decision. The next weigh-in step clears it.
   const pending = req.session.weighDecision && req.session.weighDecision.competitionId === req.competition.id ? req.session.weighDecision : null;
+  // After the draw: one row per first bout, shown when either athlete matches the
+  // filters (with their opponent beside them). Anyone not drawn stays in the athlete list.
+  const drawn = hasBoutList(db, req.competition.id);
+  let bouts = null;
+  let listed = rows;
+  if (drawn) {
+    const byId = new Map(all.map((r) => [r.id, r]));
+    const matching = new Set(rows.map((r) => r.id));
+    const pairs = weighInBouts(db, req.competition.id);
+    const inBouts = new Set(pairs.flatMap((p) => [p.blue, p.red]));
+    bouts = pairs
+      .filter((p) => matching.has(p.blue) || matching.has(p.red))
+      .map((p) => ({ ...p, blue: byId.get(p.blue) || null, red: byId.get(p.red) || null }));
+    listed = rows.filter((r) => !inBouts.has(r.id));
+  }
 
   res.render('admin/weighin', {
     title: 'Weigh-in',
     competition: req.competition,
-    rows,
+    rows: listed,
+    bouts,
+    free: req.competition.court_mode === 'free',
     filters,
     query: new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString(),
     counts: weighInCounts(db, req.competition.id),
@@ -219,7 +237,7 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
     // "-45 kg" repeats across age groups, so each names its age group and gender.
     weightClasses: [...new Map(all.map((r) => [r.weight_class_id, `${r.age_group} · ${GENDERS[r.gender]} · ${r.weight_class}`])).entries()],
     // After the draw, nobody changes class and anyone out gives their opponent a walkover.
-    drawn: hasBoutList(db, req.competition.id),
+    drawn,
     pending,
     // Bouts whose TA sheet can be printed, kept current live as weigh-ins, ticks and results come in.
     taSheets: taSheetBouts(db, req.competition),

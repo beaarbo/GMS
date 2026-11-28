@@ -1,0 +1,13 @@
+<%# The inspection tick, apart from the weigh-in result: one tap ticks it, another clears it. Needs r, action, canEdit, kept. %>
+<% const name = `${r.first_name} ${r.last_name}`; %>
+<% if (canEdit) { %>
+  <form method="post" action="<%= action %>/inspection"<%- r.inspected_at ? ` data-confirm="Clear the inspection of ${escapeHtml(name)}?"` : '' %>>
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><%- kept %>
+    <input type="hidden" name="inspected" value="<%= r.inspected_at ? '0' : '1' %>">
+    <button class="tick<%= r.inspected_at ? ' ticked' : '' %>" type="submit" aria-pressed="<%= r.inspected_at ? 'true' : 'false' %>" aria-label="<%= r.inspected_at ? `${name} passed inspection. Clear it` : `Mark ${name} as inspected` %>">
+      <span class="tick-box" aria-hidden="true"><%= r.inspected_at ? '✓' : '' %></span><span><%= r.inspected_at ? 'Inspected' : 'Inspect' %></span>
+    </button>
+  </form>
+<% } else if (r.inspected_at) { %>
+  <span class="badge approved">Inspected</span>
+<% } %>

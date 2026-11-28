@@ -2058,6 +2058,28 @@ function unloadBout(db, competition, boutId) {
 const DRAWN = "r.status = 'approved' AND (r.weigh_status IS NULL OR r.weigh_status = 'passed') AND r.withdrawn_at IS NULL";
 
 // Approved athletes and their weigh-in result, in division order.
+// The weigh-in after the draw: each athlete's first bout (a bye counts), so everyone
+// is on one row beside their first opponent. In running order; a bye sorts by the bout
+// its athlete waits for (next). { id, number, time, court, day, blue, red, bye, next }.
+function weighInBouts(db, competitionId) {
+  const pairs = [];
+  loadBoutList(db, competitionId).forEach((division) => {
+    const seen = new Set();
+    [...division.bouts].sort((a, b) => a.round - b.round || a.position - b.position).forEach((b) => {
+      const fresh = [b.blue, b.red].filter((s) => s && !seen.has(s.registrationId));
+      if (fresh.length === 0) return;
+      fresh.forEach((s) => seen.add(s.registrationId));
+      const next = b.isBye ? division.bouts.find((n) => n.round === b.round + 1 && n.position === Math.ceil(b.position / 2)) : null;
+      pairs.push({
+        id: b.id, number: b.number, time: b.time, court: b.court, day: division.day, bye: b.isBye, next: next ? next.number : null,
+        blue: b.blue ? b.blue.registrationId : null, red: b.red ? b.red.registrationId : null,
+      });
+    });
+  });
+  const order = (p) => (p.bye ? p.next : p.number) || 1e9;
+  return pairs.sort((a, b) => a.day - b.day || order(a) - order(b) || a.bye - b.bye);
+}
+
 function listWeighIns(db, competitionId) {
   return db
     .prepare(
@@ -3240,6 +3262,7 @@ module.exports = {
   hasResults,
   setCourtMode,
   freePoomsaeDays,
+  weighInBouts,
   recordResult,
   clearResult,
   applyWalkovers,
