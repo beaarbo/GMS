@@ -47,7 +47,19 @@ function formatDay(value) {
 }
 
 // Summarises sorted dates, for example "6-7 & 13-14 Feb 2027" for two weekends.
-function formatEventDates(dates) {
+// Other languages: each run of days as a date range in that language. Node's ranges
+// for Chinese and Japanese turn numeric (2026/3/14), so those join two full dates.
+function formatEventDates(dates, locale = 'en-GB') {
+  if (locale !== 'en-GB') {
+    const runs = [];
+    dates.forEach((value) => {
+      const run = runs[runs.length - 1];
+      if (run && utcDate(value) - utcDate(run.last) === 86400000) run.last = value;
+      else runs.push({ first: value, last: value });
+    });
+    const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: /^(zh|ja|ko)/.test(locale) ? 'long' : 'short', year: 'numeric', timeZone: 'UTC' });
+    return runs.map((r) => (r.first === r.last ? format.format(utcDate(r.first)) : (/^(zh|ja)/.test(locale) ? `${format.format(utcDate(r.first))}–${format.format(utcDate(r.last))}` : format.formatRange(utcDate(r.first), utcDate(r.last))))).join(', ');
+  }
   const months = [];
   dates.forEach((value) => {
     const date = utcDate(value);

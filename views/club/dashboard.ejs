@@ -1,63 +1,63 @@
 <%- include('../partials/top') %>
 <div class="page-head">
   <div class="title-row">
-    <a class="club-icon-edit" href="/club/icon" title="Change club icon">
+    <a class="club-icon-edit" href="/club/icon" title="<%= t('Change club icon') %>">
       <%- include('../partials/club_icon', { clubId: user.club_id, name: user.club_name, size: 'lg' }) %>
-      <span class="club-icon-edit-label">Edit</span>
+      <span class="club-icon-edit-label"><%= t('Edit') %></span>
     </a>
     <div>
       <h1><%= user.club_name %></h1>
-      <p class="sub">Your club's athletes. Enter them into competitions from <a href="/home">Home</a>.</p>
+      <p class="sub"><%= t("Your club's athletes. Enter them into competitions from") %> <a href="/home"><%= t('Home') %></a>.</p>
     </div>
   </div>
   <div class="actions">
-    <a class="btn secondary" href="/club/fighters/import">Import from spreadsheet</a>
-    <a class="btn secondary" href="/club/fighters/upload">Upload documents and photos</a>
-    <a class="btn" href="/club/fighters/new">Add athlete</a>
+    <a class="btn secondary" href="/club/fighters/import"><%= t('Import from spreadsheet') %></a>
+    <a class="btn secondary" href="/club/fighters/upload"><%= t('Upload documents and photos') %></a>
+    <a class="btn" href="/club/fighters/new"><%= t('Add athlete') %></a>
   </div>
 </div>
 
 <section class="card">
-  <h2>Athletes</h2>
+  <h2><%= t('Athletes') %></h2>
   <% if (fighters.length === 0) { %>
-    <p class="empty">No athletes yet. Add your first athlete to enter a competition.</p>
+    <p class="empty"><%= t('No athletes yet. Add your first athlete to enter a competition.') %></p>
   <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Name</th><th class="wide-only">Gender</th><th class="wide-only">Date of birth</th><th class="wide-only">Belt</th><th>Document</th><th></th></tr></thead>
+        <thead><tr><th><%= t('Name') %></th><th class="wide-only"><%= t('Gender') %></th><th class="wide-only"><%= t('Date of birth') %></th><th class="wide-only"><%= t('Belt') %></th><th><%= t('Document') %></th><th></th></tr></thead>
         <tbody>
           <% fighters.forEach((f) => { %>
             <tr>
               <td>
-                <a class="athlete-name" href="/club/fighters/<%= f.id %>/photo" title="<%= f.photo_at ? 'Change photo' : 'Add a photo' %>">
+                <a class="athlete-name" href="/club/fighters/<%= f.id %>/photo" title="<%= f.photo_at ? t('Change photo') : t('Add a photo') %>">
                   <%- include('../partials/athlete_photo', { url: f.photo_at ? `/club/fighters/${f.id}/photo/file?v=${encodeURIComponent(f.photo_at)}` : null, name: `${f.first_name} ${f.last_name}`, size: 'sm' }) %>
                   <strong><%= f.last_name %>, <%= f.first_name %></strong>
                 </a>
               </td>
-              <td class="wide-only"><%= GENDERS[f.gender] %></td>
+              <td class="wide-only"><%= t(GENDERS[f.gender]) %></td>
               <td class="wide-only nowrap"><%= formatDate(f.date_of_birth) %></td>
-              <td class="wide-only"><%= beltName(f.belt_rank) %></td>
+              <td class="wide-only"><%= t(beltName(f.belt_rank)) %></td>
               <td>
                 <% if (f.document_type) { %>
                   <%# The card's check: checked, refused (with why: upload a new one), or waiting for the organiser. %>
-                  <% if (f.card_checked_at) { %><a href="/club/fighters/<%= f.id %>/document"><span class="badge approved">Checked</span></a>
-                  <% } else if (f.card_refused) { %><a href="/club/fighters/<%= f.id %>/document"><span class="badge rejected">Refused</span></a><div class="hint"><%= f.card_refused %> Upload a new one.</div>
-                  <% } else { %><a href="/club/fighters/<%= f.id %>/document"><span class="badge pending">Not checked yet</span></a><% } %>
+                  <% if (f.card_checked_at) { %><a href="/club/fighters/<%= f.id %>/document"><span class="badge approved"><%= t('Checked') %></span></a>
+                  <% } else if (f.card_refused) { %><a href="/club/fighters/<%= f.id %>/document"><span class="badge rejected"><%= t('Refused') %></span></a><div class="hint"><%= t(f.card_refused) %> <%= t('Upload a new one.') %></div>
+                  <% } else { %><a href="/club/fighters/<%= f.id %>/document"><span class="badge pending"><%= t('Not checked yet') %></span></a><% } %>
                 <% } else { %>
-                  <a class="btn small" href="/club/fighters/<%= f.id %>/document">Upload <%= documentLabel(documentTypeFor(f.belt_rank)) %></a>
+                  <a class="btn small" href="/club/fighters/<%= f.id %>/document"><%= t('Upload {document}', { document: t(documentLabel(documentTypeFor(f.belt_rank))) }) %></a>
                 <% } %>
               </td>
               <td>
                 <%# The name opens the photo. Edit waits while the athlete has an active entry, and
                     Remove once they have any entry history, as the server refuses them then. %>
-                <% if (f.entered) { %><span class="hint">Entered</span><% } %>
+                <% if (f.entered) { %><span class="hint"><%= t('Entered') %></span><% } %>
                 <% if (!f.entered || !f.kept) { %>
                   <div class="actions">
-                    <% if (!f.entered) { %><a class="btn secondary small" href="/club/fighters/<%= f.id %>/edit">Edit</a><% } %>
+                    <% if (!f.entered) { %><a class="btn secondary small" href="/club/fighters/<%= f.id %>/edit"><%= t('Edit') %></a><% } %>
                     <% if (!f.kept) { %>
-                      <form method="post" action="/club/fighters/<%= f.id %>/delete" data-confirm="Remove <%= f.first_name %> <%= f.last_name %>?">
+                      <form method="post" action="/club/fighters/<%= f.id %>/delete" data-confirm="<%= t('Remove {name}?', { name: `${f.first_name} ${f.last_name}` }) %>">
                         <input type="hidden" name="_csrf" value="<%= csrf %>">
-                        <button class="btn danger small" type="submit">Remove</button>
+                        <button class="btn danger small" type="submit"><%= t('Remove') %></button>
                       </form>
                     <% } %>
                   </div>

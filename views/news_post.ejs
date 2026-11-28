@@ -1,12 +1,12 @@
 <%- include('partials/top') %>
-<p class="breadcrumb"><a href="/news">News</a></p>
+<p class="breadcrumb"><a href="/news"><%= t('News') %></a></p>
 <article class="card medium">
   <%- include('partials/news_meta', { post }) %>
   <h1><%= post.title %></h1>
   <%- include('partials/news_body', { text: post.body }) %>
   <% if (user && user.role === 'admin') { %>
     <div class="actions">
-      <a class="btn secondary small" href="/admin/news/<%= post.id %>/edit">Edit</a>
+      <a class="btn secondary small" href="/admin/news/<%= post.id %>/edit"><%= t('Edit') %></a>
     </div>
   <% } %>
 </article>

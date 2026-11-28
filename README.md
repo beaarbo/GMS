@@ -139,6 +139,10 @@ Visitors without an account see one page: the upcoming competitions, the latest 
 
 Logged in, on small screens the menu folds behind a **Menu** button, so the pinned top bar stays short. Without JavaScript the full menu shows instead.
 
+## Languages
+
+The footer of every page has a language switch: English, 中文, Bahasa Melayu, 한국어 and 日本語. Visitors first see the language their browser asks for. Logged-in users keep their choice on their account, and coaches get their emails and notifications in it. Public pages, live screens, logging in and every coach page are translated; admin and official pages, PDFs and spreadsheets stay in English, and so do names and what organisers type themselves (division and group names, news). The translations are in `locales/` (one file per language, English phrase to translation) and were drafted by machine, so have a native speaker check them.
+
 ## Dark theme
 
 The site follows the device's light or dark setting. Logged-in people can choose **Auto** (follow the device), **Light** or **Dark** on **My account → Theme**; it applies at once and is kept with the account, so every device follows, and the browser keeps using it after logging out. Court screens always stay dark, and printed pages are always light.

@@ -122,7 +122,7 @@ router.post('/login/code', authLimiter, (req, res, next) => {
     if (left.length < hashes.length) {
       db.prepare('UPDATE users SET totp_recovery = ? WHERE id = ?').run(JSON.stringify(left), user.id);
       logActivity(db, { user, action: 'account.recovery_code', summary: `Logged in with a recovery code (${left.length} left)` });
-      req.flash('info', `You used a recovery code. ${left.length} left. If you lost your phone, turn two-step login off and on again on My account for new ones.`);
+      req.flash('info', req.t('You used a recovery code. {n} left. If you lost your phone, turn two-step login off and on again on My account for new ones.', { n: left.length }));
       ok = true;
     }
   }
@@ -176,7 +176,7 @@ router.post(
     });
     return startSession(req, userId, (error) => {
       if (error) return next(error);
-      req.flash('success', `Welcome, ${values.full_name}. Apply to your club to get started.`);
+      req.flash('success', req.t('Welcome, {name}. Apply to your club to get started.', { name: values.full_name }));
       return res.redirect('/coach');
     });
   })

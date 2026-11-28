@@ -1,41 +1,41 @@
 <%- include('../partials/top') %>
 <div class="card narrow">
-  <h1>Join a club</h1>
+  <h1><%= t('Join a club') %></h1>
   <% const pending = application && application.status === 'pending'; %>
   <% if (pending) { %>
-    <p><span class="badge pending">Waiting for approval</span></p>
-    <p>You applied to <strong><%= application.club_name %></strong>. You can enter athletes once an admin approves you.</p>
-    <h2>What happens next</h2>
+    <p><span class="badge pending"><%= t('Waiting for approval') %></span></p>
+    <p><%= t('You applied to {club}. You can enter athletes once an admin approves you.', { club: application.club_name }) %></p>
+    <h2><%= t('What happens next') %></h2>
     <ol class="next-list">
-      <li>An organiser checks your application. This usually takes a day or two.</li>
-      <li>You get an email<%= user.email ? ` at ${user.email}` : '' %> and a notification here when you're approved.</li>
-      <li>Then log in, add your club's athletes and enter them into competitions.</li>
+      <li><%= t('An organiser checks your application. This usually takes a day or two.') %></li>
+      <li><%= user.email ? t("You get an email at {email} and a notification here when you're approved.", { email: user.email }) : t("You get an email and a notification here when you're approved.") %></li>
+      <li><%= t("Then log in, add your club's athletes and enter them into competitions.") %></li>
     </ol>
-    <p class="hint">Meanwhile you can set up two-step login on <a href="/account">My account</a>.</p>
-    <form method="post" action="/coach/withdraw" data-confirm="Withdraw your application?">
+    <p class="hint"><%= t('Meanwhile you can set up two-step login on') %> <a href="/account"><%= t('My account') %></a>.</p>
+    <form method="post" action="/coach/withdraw" data-confirm="<%= t('Withdraw your application?') %>">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <button class="btn danger" type="submit">Withdraw application</button>
+      <button class="btn danger" type="submit"><%= t('Withdraw application') %></button>
     </form>
   <% } else { %>
     <% if (application && application.status === 'rejected') { %>
-      <div class="notice error" role="status">Your application to <%= application.club_name %> was rejected: <%= application.review_note %></div>
+      <div class="notice error" role="status"><%= t('Your application to {club} was rejected: {reason}', { club: application.club_name, reason: application.review_note }) %></div>
     <% } else if (application && application.status === 'removed') { %>
-      <div class="notice info" role="status">An admin removed you from <%= application.club_name %>. You can apply to a club again below.</div>
+      <div class="notice info" role="status"><%= t('An admin removed you from {club}. You can apply to a club again below.', { club: application.club_name }) %></div>
     <% } %>
     <% if (clubs.length === 0) { %>
-      <p class="empty">No clubs have been created yet. Please check back once the organiser has added yours.</p>
+      <p class="empty"><%= t('No clubs have been created yet. Please check back once the organiser has added yours.') %></p>
     <% } else { %>
-      <p class="sub">Choose your club. An admin reviews each application before you can enter athletes.</p>
+      <p class="sub"><%= t('Choose your club. An admin reviews each application before you can enter athletes.') %></p>
       <form method="post" action="/coach/apply">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="field">
-          <label for="club_id">Club</label>
+          <label for="club_id"><%= t('Club') %></label>
           <select id="club_id" name="club_id" required>
-            <option value="">Select</option>
+            <option value=""><%= t('Select') %></option>
             <% clubs.forEach((club) => { %><option value="<%= club.id %>"><%= club.name %><%= club.country ? ` (${club.country})` : '' %></option><% }) %>
           </select>
         </div>
-        <button class="btn" type="submit">Apply to join</button>
+        <button class="btn" type="submit"><%= t('Apply to join') %></button>
       </form>
     <% } %>
   <% } %>

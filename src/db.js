@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   -- My settings: 'auto', 'dark' or 'light', and which emails they want (JSON of opt-outs).
   theme TEXT NOT NULL DEFAULT 'auto',
+  language TEXT,
   email_opt_out TEXT NOT NULL DEFAULT '[]',
   -- Two-step login: the authenticator secret, and hashes of one-time recovery codes.
   totp_secret TEXT,
@@ -1058,6 +1059,14 @@ function migrateCardHashes(db) {
   })();
 }
 
+// v37: each user's chosen language (NULL follows the browser), for pages and emails.
+function migrateLanguage(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'users', 'language', 'TEXT');
+    db.pragma('user_version = 37');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1095,6 +1104,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 34) migrateCourtMode(db);
   if (db.pragma('user_version', { simple: true }) < 35) migrateCardChecks(db);
   if (db.pragma('user_version', { simple: true }) < 36) migrateCardHashes(db);
+  if (db.pragma('user_version', { simple: true }) < 37) migrateLanguage(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

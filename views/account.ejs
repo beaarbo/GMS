@@ -1,13 +1,13 @@
 <%- include('partials/top') %>
 <div class="page-head">
   <div>
-    <h1>My account</h1>
-    <p class="sub"><%= { admin: 'Admin account', official: 'Official account', coach: 'Coach account' }[account.role] %> · <%= account.email || `Station account: ${account.account_name}` %></p>
+    <h1><%= t('My account') %></h1>
+    <p class="sub"><%= t({ admin: 'Admin account', official: 'Official account', coach: 'Coach account' }[account.role]) %> · <%= account.email || t('Station account: {name}', { name: account.account_name }) %></p>
   </div>
 </div>
 
 <% if (account.must_change_password) { %>
-  <div class="notice info" role="status">Welcome. You logged in with a one-time password, so choose your own under <a href="#password">Password</a> before using the rest of the site.</div>
+  <div class="notice info" role="status"><%= t('Welcome. You logged in with a one-time password, so choose your own under Password before using the rest of the site.') %></div>
 <% } %>
 
 <%# One settings row per topic: its title and a short note, then the form. %>
@@ -15,32 +15,32 @@
   <% if (!account.email) { %>
   <section class="settings-row" id="station">
     <div class="settings-label">
-      <h2>Station account</h2>
-      <p class="hint">Shared by whoever works this station.</p>
+      <h2><%= t('Station account') %></h2>
+      <p class="hint"><%= t('Shared by whoever works this station.') %></p>
     </div>
     <div class="settings-body">
-      <p>You log in as <strong><%= account.account_name %></strong>. Its password, what it can do and where it opens are set by the organisers: ask an admin to change them.</p>
+      <p><%= t('You log in as {name}. Its password, what it can do and where it opens are set by the organisers: ask an admin to change them.', { name: account.account_name }) %></p>
     </div>
   </section>
   <% } else { %>
   <section class="settings-row" id="details">
     <div class="settings-label">
-      <h2>Details</h2>
-      <p class="hint">Your name and number, for the organisers.</p>
+      <h2><%= t('Details') %></h2>
+      <p class="hint"><%= t('Your name and number, for the organisers.') %></p>
     </div>
     <div class="settings-body">
-      <% if (errors.details) { %><div class="notice error" role="alert"><%= errors.details %></div><% } %>
+      <% if (errors.details) { %><div class="notice error" role="alert"><%= t(errors.details) %></div><% } %>
       <form method="post" action="/account/details">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="field">
-          <label for="full_name">Name</label>
+          <label for="full_name"><%= t('Name') %></label>
           <input id="full_name" name="full_name" value="<%= values.full_name ?? account.full_name %>" autocomplete="name" required>
         </div>
         <div class="field">
-          <label for="phone">Contact number</label>
+          <label for="phone"><%= t('Contact number') %></label>
           <input id="phone" name="phone" type="tel" value="<%= values.phone ?? account.phone %>" autocomplete="tel" <%= account.role === 'coach' ? 'required' : '' %>>
         </div>
-        <button class="btn" type="submit">Save details</button>
+        <button class="btn" type="submit"><%= t('Save details') %></button>
       </form>
     </div>
   </section>
@@ -48,15 +48,15 @@
   <% } %>
   <section class="settings-row" id="appearance">
     <div class="settings-label">
-      <h2>Theme</h2>
-      <p class="hint">Kept with your account, so every device you log in on uses it.</p>
+      <h2><%= t('Theme') %></h2>
+      <p class="hint"><%= t('Kept with your account, so every device you log in on uses it.') %></p>
     </div>
     <div class="settings-body">
       <form method="post" action="/account/theme" data-theme-form>
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <fieldset class="theme-choice">
-          <legend class="visually-hidden">Theme</legend>
-          <% [['auto', 'Auto', 'Follows the device'], ['light', 'Light', 'Always light'], ['dark', 'Dark', 'Always dark']].forEach(([value, label, note]) => { %>
+          <legend class="visually-hidden"><%= t('Theme') %></legend>
+          <% [['auto', t('Auto'), t('Follows the device')], ['light', t('Light'), t('Always light')], ['dark', t('Dark'), t('Always dark')]].forEach(([value, label, note]) => { %>
             <label class="theme-option">
               <input type="radio" name="theme" value="<%= value %>" <%= account.theme === value ? 'checked' : '' %>>
               <span class="theme-swatch theme-swatch-<%= value %>" aria-hidden="true"></span>
@@ -65,7 +65,7 @@
           <% }) %>
         </fieldset>
         <%# With JavaScript the theme changes as soon as it's picked (public/app.js). %>
-        <button class="btn" type="submit" data-theme-save>Save theme</button>
+        <button class="btn" type="submit" data-theme-save><%= t('Save theme') %></button>
       </form>
     </div>
   </section>
@@ -73,91 +73,91 @@
   <% if (account.email) { %>
   <section class="settings-row" id="email">
     <div class="settings-label">
-      <h2>Email</h2>
-      <p class="hint">You log in with <strong><%= account.email %></strong>. We'll let that address know if it changes.</p>
+      <h2><%= t('Email') %></h2>
+      <p class="hint"><%= t("You log in with {email}. We'll let that address know if it changes.", { email: account.email }) %></p>
     </div>
     <div class="settings-body">
-      <% if (errors.email) { %><div class="notice error" role="alert"><%= errors.email %></div><% } %>
+      <% if (errors.email) { %><div class="notice error" role="alert"><%= t(errors.email) %></div><% } %>
       <form method="post" action="/account/email">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="field">
-          <label for="email">New email</label>
+          <label for="email"><%= t('New email') %></label>
           <input id="email" name="email" type="email" value="<%= values.email || '' %>" autocomplete="email" required>
         </div>
         <div class="field">
-          <label for="email_password">Current password</label>
+          <label for="email_password"><%= t('Current password') %></label>
           <input id="email_password" name="current_password" type="password" autocomplete="current-password" required>
         </div>
-        <button class="btn" type="submit">Change email</button>
+        <button class="btn" type="submit"><%= t('Change email') %></button>
       </form>
     </div>
   </section>
 
   <section class="settings-row" id="password">
     <div class="settings-label">
-      <h2>Password</h2>
-      <p class="hint">At least 10 characters. Changing it logs you out on any other devices.</p>
+      <h2><%= t('Password') %></h2>
+      <p class="hint"><%= t('At least 10 characters. Changing it logs you out on any other devices.') %></p>
     </div>
     <div class="settings-body">
-      <% if (errors.password) { %><div class="notice error" role="alert"><%= errors.password %></div><% } %>
+      <% if (errors.password) { %><div class="notice error" role="alert"><%= t(errors.password) %></div><% } %>
       <form method="post" action="/account/password">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="field">
-          <label for="current_password">Current password</label>
+          <label for="current_password"><%= t('Current password') %></label>
           <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
         </div>
         <div class="field">
-          <label for="new_password">New password</label>
+          <label for="new_password"><%= t('New password') %></label>
           <input id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="10" maxlength="72" required>
         </div>
         <div class="field">
-          <label for="confirm_password">Repeat new password</label>
+          <label for="confirm_password"><%= t('Repeat new password') %></label>
           <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" minlength="10" maxlength="72" required>
         </div>
-        <button class="btn" type="submit">Change password</button>
+        <button class="btn" type="submit"><%= t('Change password') %></button>
       </form>
     </div>
   </section>
 
   <section class="settings-row" id="two-step">
     <div class="settings-label">
-      <h2>Two-step login</h2>
-      <p class="hint">A code from your phone as well as your password, so a stolen password alone can't get in.</p>
+      <h2><%= t('Two-step login') %></h2>
+      <p class="hint"><%= t("A code from your phone as well as your password, so a stolen password alone can't get in.") %></p>
     </div>
     <div class="settings-body">
-      <% if (errors.twoStep) { %><div class="notice error" role="alert"><%= errors.twoStep %></div><% } %>
+      <% if (errors.twoStep) { %><div class="notice error" role="alert"><%= t(errors.twoStep) %></div><% } %>
       <% if (recoveryCodes) { %>
-        <div class="notice success" role="status">Two-step login is on. Save these recovery codes now: each one logs you in once without your phone, and they won't be shown again.</div>
+        <div class="notice success" role="status"><%= t("Two-step login is on. Save these recovery codes now: each one logs you in once without your phone, and they won't be shown again.") %></div>
         <ul class="recovery-codes"><% recoveryCodes.forEach((code) => { %><li><code><%= code %></code></li><% }) %></ul>
       <% } else if (account.two_step) { %>
-        <p><span class="badge approved">On</span> <%= recoveryLeft %> recovery code<%= recoveryLeft === 1 ? '' : 's' %> left.</p>
+        <p><span class="badge approved"><%= t('On') %></span> <%= recoveryLeft === 1 ? t('1 recovery code left.') : t('{n} recovery codes left.', { n: recoveryLeft }) %></p>
       <% } %>
       <% if (account.two_step) { %>
-        <form method="post" action="/account/two-step/off" data-confirm="Turn off two-step login?">
+        <form method="post" action="/account/two-step/off" data-confirm="<%= t('Turn off two-step login?') %>">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <div class="field">
-            <label for="off_password">Current password</label>
+            <label for="off_password"><%= t('Current password') %></label>
             <input id="off_password" name="current_password" type="password" autocomplete="current-password" required>
-            <p class="hint">To get new recovery codes, turn it off and on again.</p>
+            <p class="hint"><%= t('To get new recovery codes, turn it off and on again.') %></p>
           </div>
-          <button class="btn secondary" type="submit">Turn off two-step login</button>
+          <button class="btn secondary" type="submit"><%= t('Turn off two-step login') %></button>
         </form>
       <% } else if (twoStepSetup) { %>
         <ol class="steps">
-          <li>Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password and others) and add an account by typing a key.</li>
-          <li>Enter this key, as a time-based code: <code class="setup-key"><%= twoStepSetup.key %></code> <a class="hint" href="<%= twoStepSetup.link %>">Or open it in an authenticator app on this device</a></li>
-          <li>Type the six-digit code the app shows.</li>
+          <li><%= t('Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password and others) and add an account by typing a key.') %></li>
+          <li><%= t('Enter this key, as a time-based code:') %> <code class="setup-key"><%= twoStepSetup.key %></code> <a class="hint" href="<%= twoStepSetup.link %>"><%= t('Or open it in an authenticator app on this device') %></a></li>
+          <li><%= t('Type the six-digit code the app shows.') %></li>
         </ol>
         <form method="post" action="/account/two-step/confirm" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required aria-label="Six-digit code">
-          <button class="btn" type="submit">Turn on</button>
+          <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required aria-label="<%= t('Six-digit code') %>">
+          <button class="btn" type="submit"><%= t('Turn on') %></button>
         </form>
       <% } else { %>
-        <p><span class="badge draft">Off</span></p>
+        <p><span class="badge draft"><%= t('Off') %></span></p>
         <form method="post" action="/account/two-step/start">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <button class="btn" type="submit">Set up two-step login</button>
+          <button class="btn" type="submit"><%= t('Set up two-step login') %></button>
         </form>
       <% } %>
     </div>
@@ -167,16 +167,16 @@
   <% if (emailChoices.length > 0) { %>
     <section class="settings-row" id="emails">
       <div class="settings-label">
-        <h2>Notifications</h2>
-        <p class="hint">Emails about your account's security, password resets and club approvals always come.</p>
+        <h2><%= t('Notifications') %></h2>
+        <p class="hint"><%= t("Emails about your account's security, password resets and club approvals always come.") %></p>
       </div>
       <div class="settings-body">
         <form method="post" action="/account/emails">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <% emailChoices.forEach(([key, kind]) => { %>
-            <label class="check"><input type="checkbox" name="kind" value="<%= key %>" <%= optedOut.includes(key) ? '' : 'checked' %>> <%= kind.label %></label>
+            <label class="check"><input type="checkbox" name="kind" value="<%= key %>" <%= optedOut.includes(key) ? '' : 'checked' %>> <%= t(kind.label) %></label>
           <% }) %>
-          <button class="btn" type="submit">Save notifications</button>
+          <button class="btn" type="submit"><%= t('Save notifications') %></button>
         </form>
       </div>
     </section>
@@ -185,48 +185,48 @@
   <% if (account.role === 'coach') { %>
     <section class="settings-row" id="club">
       <div class="settings-label">
-        <h2>Club</h2>
-        <p class="hint">An admin approves every change of club.</p>
+        <h2><%= t('Club') %></h2>
+        <p class="hint"><%= t('An admin approves every change of club.') %></p>
       </div>
       <div class="settings-body">
-        <% if (errors.club) { %><div class="notice error" role="alert"><%= errors.club %></div><% } %>
+        <% if (errors.club) { %><div class="notice error" role="alert"><%= t(errors.club) %></div><% } %>
         <% if (clubName) { %>
-          <p class="club-name"><%- include('partials/club_icon', { clubId: account.club_id, name: clubName, size: 'md' }) %><span>You coach for <strong><%= clubName %></strong>. <a href="/club/icon">Change club icon</a></span></p>
+          <p class="club-name"><%- include('partials/club_icon', { clubId: account.club_id, name: clubName, size: 'md' }) %><span><%= t('You coach for {club}.', { club: clubName }) %> <a href="/club/icon"><%= t('Change club icon') %></a></span></p>
         <% } else { %>
-          <p>You are not in a club yet.</p>
+          <p><%= t('You are not in a club yet.') %></p>
         <% } %>
 
         <% if (pending) { %>
-          <div class="notice info">Your request to <%= clubName ? 'move to' : 'join' %> <strong><%= pending.club %></strong> is waiting for an admin.</div>
-          <form method="post" action="/account/club/withdraw" data-confirm="Withdraw your request to <%= pending.club %>?">
+          <div class="notice info"><%= clubName ? t('Your request to move to {club} is waiting for an admin.', { club: pending.club }) : t('Your request to join {club} is waiting for an admin.', { club: pending.club }) %></div>
+          <form method="post" action="/account/club/withdraw" data-confirm="<%= t('Withdraw your request to {club}?', { club: pending.club }) %>">
             <input type="hidden" name="_csrf" value="<%= csrf %>">
-            <button class="btn secondary" type="submit">Withdraw request</button>
+            <button class="btn secondary" type="submit"><%= t('Withdraw request') %></button>
           </form>
         <% } else { %>
           <% const others = clubs.filter((c) => c.id !== account.club_id); %>
           <% if (others.length === 0) { %>
-            <p class="empty">There are no other clubs to choose from.</p>
+            <p class="empty"><%= t('There are no other clubs to choose from.') %></p>
           <% } else { %>
             <form method="post" action="/account/club">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
               <div class="field">
-                <label for="club_id"><%= clubName ? 'Move to another club' : 'Join a club' %></label>
+                <label for="club_id"><%= clubName ? t('Move to another club') : t('Join a club') %></label>
                 <select id="club_id" name="club_id" required>
-                  <option value="">Select</option>
+                  <option value=""><%= t('Select') %></option>
                   <% others.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %><%= c.country ? ` (${c.country})` : '' %></option><% }) %>
                 </select>
-                <% if (clubName) { %><p class="hint">You stay in <%= clubName %> until then.</p><% } %>
+                <% if (clubName) { %><p class="hint"><%= t('You stay in {club} until then.', { club: clubName }) %></p><% } %>
               </div>
-              <button class="btn" type="submit"><%= clubName ? 'Request change' : 'Apply to join' %></button>
+              <button class="btn" type="submit"><%= clubName ? t('Request change') : t('Apply to join') %></button>
             </form>
           <% } %>
         <% } %>
 
         <% if (clubName) { %>
-          <form class="account-leave" method="post" action="/account/club/leave" data-confirm="Leave <%= clubName %>? You'll need an admin's approval to join a club again.">
+          <form class="account-leave" method="post" action="/account/club/leave" data-confirm="<%= t("Leave {club}? You'll need an admin's approval to join a club again.", { club: clubName }) %>">
             <input type="hidden" name="_csrf" value="<%= csrf %>">
-            <button class="btn danger small" type="submit">Leave <%= clubName %></button>
-            <p class="hint">The club keeps its athletes and their registrations.</p>
+            <button class="btn danger small" type="submit"><%= t('Leave {club}', { club: clubName }) %></button>
+            <p class="hint"><%= t('The club keeps its athletes and their registrations.') %></p>
           </form>
         <% } %>
       </div>

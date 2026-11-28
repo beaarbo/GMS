@@ -2,24 +2,24 @@
 <p class="breadcrumb"><a href="/competitions/<%= competition.id %>"><%= competition.name %></a></p>
 <div class="page-head">
   <div>
-    <h1>Results</h1>
+    <h1><%= t('Results') %></h1>
     <p class="sub"><%= competition.name %> · <%= competition.venue %>, <%= eventDatesText(competition) %></p>
   </div>
 </div>
 
 <%- include('partials/programme_nav') %>
 
-<% if (staff) { %><div class="notice info">You see every decided division. Visitors and coaches see only what you've published.</div><% } %>
+<% if (staff) { %><div class="notice info"><%= t("You see every decided division. Visitors and coaches see only what you've published.") %></div><% } %>
 
-<%- include('partials/medals', { medals: { table }, highlightClubId, medalHint: 'Kyorugi and poomsae together. In a bracket, both losing semifinalists get bronze; ranked poomsae gives 1st, 2nd and 3rd, shared on equal scores.' }) %>
+<%- include('partials/medals', { medals: { table }, highlightClubId, medalHint: t('Kyorugi and poomsae together. In a bracket, both losing semifinalists get bronze; ranked poomsae gives 1st, 2nd and 3rd, shared on equal scores.') }) %>
 
 <% ['Kyorugi', 'Poomsae'].forEach((event) => { const list = divisions.filter((d) => d.event === event); %>
   <% if (list.length > 0) { %>
     <section class="card">
-      <h2><%= event %></h2>
+      <h2><%= t(event) %></h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Division</th><th>Gold</th><th>Silver</th><th>Bronze</th></tr></thead>
+          <thead><tr><th><%= t('Division') %></th><th><%= t('Gold') %></th><th><%= t('Silver') %></th><th><%= t('Bronze') %></th></tr></thead>
           <tbody>
             <% list.forEach((d) => { %>
               <tr>

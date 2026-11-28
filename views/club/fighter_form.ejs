@@ -1,48 +1,48 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/club">Athletes</a></p>
+<p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
 <div class="card narrow">
-  <h1><%= title %></h1>
+  <h1><%= t(title) %></h1>
   <%- include('../partials/errors') %>
   <form method="post" action="<%= action %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-row">
       <div class="field">
-        <label for="first_name">First name</label>
+        <label for="first_name"><%= t('First name') %></label>
         <input id="first_name" name="first_name" value="<%= fighter.first_name || '' %>" required>
       </div>
       <div class="field">
-        <label for="last_name">Last name</label>
+        <label for="last_name"><%= t('Last name') %></label>
         <input id="last_name" name="last_name" value="<%= fighter.last_name || '' %>" required>
       </div>
     </div>
     <div class="form-row">
       <div class="field">
-        <label for="gender">Gender</label>
+        <label for="gender"><%= t('Gender') %></label>
         <select id="gender" name="gender" required>
-          <option value="">Select</option>
+          <option value=""><%= t('Select') %></option>
           <% Object.entries(GENDERS).forEach(([value, label]) => { %>
-            <option value="<%= value %>" <%= fighter.gender === value ? 'selected' : '' %>><%= label %></option>
+            <option value="<%= value %>" <%= fighter.gender === value ? 'selected' : '' %>><%= t(label) %></option>
           <% }) %>
         </select>
       </div>
       <div class="field">
-        <label for="date_of_birth">Date of birth</label>
+        <label for="date_of_birth"><%= t('Date of birth') %></label>
         <input id="date_of_birth" name="date_of_birth" type="date" value="<%= fighter.date_of_birth || '' %>" max="<%= today() %>" required>
       </div>
     </div>
     <div class="field">
-      <label for="belt_rank">Belt</label>
+      <label for="belt_rank"><%= t('Belt') %></label>
       <select id="belt_rank" name="belt_rank" required>
-        <option value="">Select</option>
+        <option value=""><%= t('Select') %></option>
         <% BELTS.forEach((b) => { %>
-          <option value="<%= b.rank %>" <%= Number(fighter.belt_rank) === b.rank ? 'selected' : '' %>><%= b.name %></option>
+          <option value="<%= b.rank %>" <%= Number(fighter.belt_rank) === b.rank ? 'selected' : '' %>><%= t(b.name) %></option>
         <% }) %>
       </select>
     </div>
-    <p class="hint">Weight is entered for each competition, when you register the athlete.</p>
+    <p class="hint"><%= t('Weight is entered for each competition, when you register the athlete.') %></p>
     <div class="actions">
-      <button class="btn" type="submit">Save athlete</button>
-      <a class="btn secondary" href="/club">Cancel</a>
+      <button class="btn" type="submit"><%= t('Save athlete') %></button>
+      <a class="btn secondary" href="/club"><%= t('Cancel') %></a>
     </div>
   </form>
 </div>

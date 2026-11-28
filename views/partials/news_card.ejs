@@ -3,5 +3,5 @@
   <%- include('news_meta', { post }) %>
   <h3 class="card-title"><a class="title-link" href="/news/<%= post.id %>"><%= post.title %></a></h3>
   <p class="preview"><%= newsSummary(post.body) %></p>
-  <a href="/news/<%= post.id %>">Read more</a>
+  <a href="/news/<%= post.id %>"><%= t('Read more') %></a>
 </article>

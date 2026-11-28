@@ -5,32 +5,32 @@
     <%- include('partials/comp_logo', { competition, size: 'lg' }) %>
     <div>
       <h1><%= competition.name %></h1>
-      <p class="sub"><%= EVENT_TYPES[competition.events] %> · <%= eventDatesText(competition) %> · <%= competition.venue %></p>
-      <p class="sub">Registration deadline: <%= deadlineText(competition) %> · <%= open ? timeLeft(competition) : 'Closed' %></p>
+      <p class="sub"><%= t(EVENT_TYPES[competition.events]) %> · <%= eventDatesText(competition) %> · <%= competition.venue %></p>
+      <p class="sub"><%= t('Registration deadline: {date}', { date: deadlineText(competition) }) %> · <%= open ? timeLeft(competition) : t('Closed') %></p>
     </div>
   </div>
   <% if (user && user.club_id) { %>
-    <a class="btn" href="/club/competitions/<%= competition.id %>"><%= open ? 'Enter athletes' : 'Your entries' %></a>
+    <a class="btn" href="/club/competitions/<%= competition.id %>"><%= open ? t('Enter athletes') : t('Your entries') %></a>
   <% } else if (user && user.role === 'coach') { %>
-    <a class="btn" href="/coach">Join a club to enter</a>
+    <a class="btn" href="/coach"><%= t('Join a club to enter') %></a>
   <% } else if (!user && open && site.coachSignup) { %>
-    <a class="btn" href="/register">Create a coach account to enter</a>
+    <a class="btn" href="/register"><%= t('Create a coach account to enter') %></a>
   <% } %>
 </div>
 
 <% if (hasBoutList) { %>
   <section class="card">
-    <h2>Bout list and results</h2>
-    <p class="sub">Who competes when, on which court, and who won<%= hasKyorugi(competition) && hasPoomsae(competition) ? ', for kyorugi and poomsae together' : '' %>.</p>
+    <h2><%= t('Bout list and results') %></h2>
+    <p class="sub"><%= hasKyorugi(competition) && hasPoomsae(competition) ? t('Who competes when, on which court, and who won, for kyorugi and poomsae together.') : t('Who competes when, on which court, and who won.') %></p>
     <div class="actions">
-      <a class="btn" href="/competitions/<%= competition.id %>/bouts">Bout list</a>
-      <% if (liveDay) { %><a class="btn secondary" href="/screens/<%= competition.id %>/main/<%= liveDay %>">Live courts</a><% } %>
-      <% if (hasResults) { %><a class="btn secondary" href="/competitions/<%= competition.id %>/results">Results and medals</a><% } %>
+      <a class="btn" href="/competitions/<%= competition.id %>/bouts"><%= t('Bout list') %></a>
+      <% if (liveDay) { %><a class="btn secondary" href="/screens/<%= competition.id %>/main/<%= liveDay %>"><%= t('Live courts') %></a><% } %>
+      <% if (hasResults) { %><a class="btn secondary" href="/competitions/<%= competition.id %>/results"><%= t('Results and medals') %></a><% } %>
       <details class="menu">
-        <summary class="btn secondary">More</summary>
+        <summary class="btn secondary"><%= t('More') %></summary>
         <div class="menu-list">
-          <a href="/competitions/<%= competition.id %>/bouts.pdf">Download PDF</a>
-          <% if (competition.status === 'closed') { %><a href="/screens/<%= competition.id %>">Live screens</a><% } %>
+          <a href="/competitions/<%= competition.id %>/bouts.pdf"><%= t('Download PDF') %></a>
+          <% if (competition.status === 'closed') { %><a href="/screens/<%= competition.id %>"><%= t('Live screens') %></a><% } %>
         </div>
       </details>
     </div>
@@ -39,25 +39,25 @@
 
 <% if (user && user.role === 'admin') { %>
   <div class="actions page-actions">
-    <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/edit">Edit details</a>
-    <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/files">Logo and files</a>
+    <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/edit"><%= t('Edit details') %></a>
+    <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/files"><%= t('Logo and files') %></a>
   </div>
 <% } %>
 
 <% if (competition.description) { %>
   <section class="card">
-    <h2>About this competition</h2>
+    <h2><%= t('About this competition') %></h2>
     <%- include('partials/news_body', { text: competition.description }) %>
   </section>
 <% } %>
 
 <% if (photos.length > 0) { %>
   <section class="card" id="photos">
-    <h2>Photos</h2>
+    <h2><%= t('Photos') %></h2>
     <%# Each opens full size; photo ids never change, so the links can be cached. %>
     <div class="photo-grid">
       <% photos.forEach((photo, i) => { const src = `/competitions/${competition.id}/photos/${photo.id}`; %>
-        <a href="<%= src %>" target="_blank" rel="noopener"><img src="<%= src %>" alt="<%= competition.name %>, photo <%= i + 1 %> of <%= photos.length %>" loading="lazy"></a>
+        <a href="<%= src %>" target="_blank" rel="noopener"><img src="<%= src %>" alt="<%= t('{name}, photo {n} of {count}', { name: competition.name, n: i + 1, count: photos.length }) %>" loading="lazy"></a>
       <% }) %>
     </div>
   </section>
@@ -65,7 +65,7 @@
 
 <% if (competition.map_query) { %>
   <section class="card">
-    <h2>Location</h2>
+    <h2><%= t('Location') %></h2>
     <p class="sub"><%= competition.venue %></p>
     <%- include('partials/map', { query: competition.map_query, label: competition.venue }) %>
   </section>
@@ -73,7 +73,7 @@
 
 <% if (files.length > 0) { %>
   <section class="card">
-    <h2>Documents</h2>
+    <h2><%= t('Documents') %></h2>
     <ul class="file-list">
       <% files.forEach((file) => { %>
         <li>
@@ -88,18 +88,18 @@
 <%# The rules, folded away: open each to read it. Visitors mostly want the bout list and results above. %>
 <% if (hasPoomsae(competition)) { %>
   <details class="card fold">
-    <summary><h2>Poomsae divisions</h2></summary>
-    <p class="sub">Individual, pair (2 athletes) and team (3 athletes) events, divided by age group and then belt group, with boys and girls apart. Pairs and teams of boys and girls together compete as mixed, and are placed by their oldest athlete and highest belt.
-      <% if (competition.poomsae_format === 'elimination') { %>Entries face each other in a single-elimination bracket.
-      <% } else if (competition.poomsae_format === 'cut') { %>In divisions with more than <%= competition.poomsae_cut %> entries, everyone performs in a score round and the top <%= competition.poomsae_cut %> go into a single-elimination bracket, seeded by their score. Smaller divisions go straight to the bracket.
-      <% } else { %>Entries are ranked by their judged score.<% } %>
-      <%= competition.age_basis === 'year' ? 'Age is the competition year minus the birth year.' : 'Age is taken on the first day of the event.' %>
-      <% if (competition.max_per_club_division) { %>Each club can enter at most <strong><%= competition.max_per_club_division %></strong> entr<%= competition.max_per_club_division === 1 ? 'y' : 'ies' %> per division.<% } %></p>
+    <summary><h2><%= t('Poomsae divisions') %></h2></summary>
+    <p class="sub"><%= t('Individual, pair (2 athletes) and team (3 athletes) events, divided by age group and then belt group, with boys and girls apart. Pairs and teams of boys and girls together compete as mixed, and are placed by their oldest athlete and highest belt.') %>
+      <% if (competition.poomsae_format === 'elimination') { %><%= t('Entries face each other in a single-elimination bracket.') %>
+      <% } else if (competition.poomsae_format === 'cut') { %><%= t('In divisions with more than {cut} entries, everyone performs in a score round and the top {cut} go into a single-elimination bracket, seeded by their score. Smaller divisions go straight to the bracket.', { cut: competition.poomsae_cut }) %>
+      <% } else { %><%= t('Entries are ranked by their judged score.') %><% } %>
+      <%= competition.age_basis === 'year' ? t('Age is the competition year minus the birth year.') : t('Age is taken on the first day of the event.') %>
+      <% if (competition.max_per_club_division) { %><%= competition.max_per_club_division === 1 ? t('Each club can enter at most 1 entry per division.') : t('Each club can enter at most {n} entries per division.', { n: competition.max_per_club_division }) %><% } %></p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Poomsae age group</th><th>Ages</th></tr></thead>
+        <thead><tr><th><%= t('Poomsae age group') %></th><th><%= t('Ages') %></th></tr></thead>
         <tbody>
-          <% setup.poomsaeAgeGroups.forEach((g) => { %><tr><td><strong><%= g.name %></strong><% if (g.family && g.family !== 'individual') { %> <span class="hint"><%= AGE_FAMILIES[g.family] %></span><% } %></td><td class="nowrap"><%= g.min_age %>–<%= g.max_age %></td></tr><% }) %>
+          <% setup.poomsaeAgeGroups.forEach((g) => { %><tr><td><strong><%= g.name %></strong><% if (g.family && g.family !== 'individual') { %> <span class="hint"><%= t(AGE_FAMILIES[g.family]) %></span><% } %></td><td class="nowrap"><%= g.min_age %>–<%= g.max_age %></td></tr><% }) %>
         </tbody>
       </table>
     </div>
@@ -108,13 +108,13 @@
 
 <% if (hasKyorugi(competition)) { %>
 <details class="card fold">
-  <summary><h2>Kyorugi divisions</h2></summary>
-  <p class="sub">Athletes are grouped by gender, age, belt and weight.
-    <%= competition.age_basis === 'year' ? 'Age is the competition year minus the birth year.' : 'Age is taken on the first day of the event.' %>
-    <% if (competition.max_per_club_division) { %>Each club can enter at most <strong><%= competition.max_per_club_division %></strong> athlete<%= competition.max_per_club_division === 1 ? '' : 's' %> per division.<% } %></p>
+  <summary><h2><%= t('Kyorugi divisions') %></h2></summary>
+  <p class="sub"><%= t('Athletes are grouped by gender, age, belt and weight.') %>
+    <%= competition.age_basis === 'year' ? t('Age is the competition year minus the birth year.') : t('Age is taken on the first day of the event.') %>
+    <% if (competition.max_per_club_division) { %><%= competition.max_per_club_division === 1 ? t('Each club can enter at most 1 athlete per division.') : t('Each club can enter at most {n} athletes per division.', { n: competition.max_per_club_division }) %><% } %></p>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Age group</th><th>Ages</th><th>Male weight classes</th><th>Female weight classes</th></tr></thead>
+      <thead><tr><th><%= t('Age group') %></th><th><%= t('Ages') %></th><th><%= t('Male weight classes') %></th><th><%= t('Female weight classes') %></th></tr></thead>
       <tbody>
         <% setup.ageGroups.forEach((g) => { const classes = (gender) => setup.weightClasses.filter((w) => w.age_group_id === g.id && w.gender === gender).map((w) => w.label).join(', '); %>
           <tr>
@@ -131,15 +131,15 @@
 <% } %>
 
 <details class="card fold">
-  <summary><h2>Belt groups</h2></summary>
+  <summary><h2><%= t('Belt groups') %></h2></summary>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Group</th><th>Belts</th></tr></thead>
+      <thead><tr><th><%= t('Group') %></th><th><%= t('Belts') %></th></tr></thead>
       <tbody>
         <% setup.beltGroups.forEach((g) => { %>
           <tr>
             <td><strong><%= g.name %></strong></td>
-            <td><%= BELTS.filter((b) => b.rank >= g.min_rank && b.rank <= g.max_rank).map((b) => b.name).join(', ') %></td>
+            <td><%= BELTS.filter((b) => b.rank >= g.min_rank && b.rank <= g.max_rank).map((b) => t(b.name)).join(', ') %></td>
           </tr>
         <% }) %>
       </tbody>

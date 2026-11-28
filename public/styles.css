@@ -193,6 +193,11 @@ html { scroll-padding-top: calc(var(--topbar-height, 72px) + var(--space-3)); }
 
 main { padding-top: var(--space-5); padding-bottom: var(--space-6); }
 .footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   color: var(--muted);
   font-size: var(--text-sm);
   padding-top: var(--space-4);
@@ -785,6 +790,8 @@ body.mat { background: var(--page); }
   body { background: #fff; }
   .card { break-inside: avoid; border-color: #999; box-shadow: none; }
 }.photo-preview { margin: var(--space-3) 0 0; }
+.language-form { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.language-form select { width: auto; }
 .photo-preview .photo-tile { margin: 0; }
 .photo-preview figcaption { overflow-wrap: anywhere; }
 .photo-preview .photo-problem img { opacity: 0.5; border-color: var(--hong); }

@@ -6,6 +6,7 @@ const path = require('path');
 const { formatEventDates } = require('./divisions');
 const { getEventDates, addNotifications, adminIds } = require('./services');
 const { loadSettings } = require('./settings');
+const { translator, localeOf } = require('./i18n');
 
 const DAY_MS = 24 * 3600000;
 
@@ -23,28 +24,33 @@ const EMAIL_KINDS = {
 // SQL that drops people who turned off this kind of email (users table aliased u).
 const wants = (kind) => `NOT EXISTS (SELECT 1 FROM json_each(u.email_opt_out) WHERE value = '${kind}')`;
 
-function deadlineText(competition) {
-  return `${competition.registration_deadline} at ${competition.registration_deadline_time}`;
+function deadlineText(competition, t = translator('en')) {
+  return t('{date} at {time}', { date: competition.registration_deadline, time: competition.registration_deadline_time });
 }
 
-function clubCoachEmails(db, clubId, kind) {
-  return db.prepare(`SELECT u.email FROM users u WHERE u.role = 'coach' AND u.club_id = ? AND ${wants(kind)}`).all(clubId).map((u) => u.email);
+// A club's coaches who want this kind of email, with their language.
+function clubCoaches(db, clubId, kind) {
+  return db.prepare(`SELECT u.email, u.language FROM users u WHERE u.role = 'coach' AND u.club_id = ? AND ${wants(kind)}`).all(clubId);
 }
+
+// One email per person in their own language: compose(t, locale) gives { subject, text }.
+function sendEach(ctx, people, compose) {
+  return Promise.all(people.map((p) => ctx.mailer.send({ to: p.email, ...compose(translator(p.language), localeOf(p.language)) })));
+}
+const personByEmail = (db, email) => db.prepare('SELECT email, language FROM users WHERE email = ?').get(email) || { email, language: null };
 
 // Every coach of the club, for in-app notices (email choices don't apply).
 const clubCoachIds = (db, clubId) => db.prepare("SELECT id FROM users WHERE role = 'coach' AND club_id = ?").all(clubId).map((u) => u.id);
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function sendAll(ctx, emails, subject, text) {
   return Promise.all(emails.map((to) => ctx.mailer.send({ to, subject, text })));
 }
 
 function sendPasswordReset(ctx, email, token) {
-  return ctx.mailer.send({
-    to: email,
-    subject: 'Reset your password',
-    text: `Use this link to choose a new password. It works once and expires in 1 hour:\n\n${ctx.publicUrl}/reset-password/${token}\n\nIf you didn't ask for this, you can ignore this email and your password won't change.`,
-  });
+  return sendEach(ctx, [personByEmail(ctx.db, email)], (t) => ({
+    subject: t('Reset your password'),
+    text: `${t('Use this link to choose a new password. It works once and expires in 1 hour:')}\n\n${ctx.publicUrl}/reset-password/${token}\n\n${t("If you didn't ask for this, you can ignore this email and your password won't change.")}`,
+  })).then(([sent]) => sent);
 }
 
 function notifyAdminsOfApplication(ctx, userId, clubId) {
@@ -75,53 +81,50 @@ function sendAdminInvite(ctx, { email, name, password, invitedBy }) {
   });
 }
 
-// A security notice for changes the account holder should know about.
+// A security notice for changes the account holder should know about. what is a
+// sentence, or (t) => sentence when it carries values.
 function notifyAccountChange(ctx, email, what) {
-  return ctx.mailer.send({
-    to: email,
-    subject: 'Your account was changed',
-    text: `${what}\n\nIf this wasn't you, reset your password straight away at ${ctx.publicUrl}/forgot-password and contact the organiser.`,
-  });
+  return sendEach(ctx, [personByEmail(ctx.db, email)], (t) => ({
+    subject: t('Your account was changed'),
+    text: `${typeof what === 'function' ? what(t) : t(what)}\n\n${t("If this wasn't you, reset your password straight away at {link} and contact the organiser.", { link: `${ctx.publicUrl}/forgot-password` })}`,
+  })).then(([sent]) => sent);
 }
 
 function notifyApplicationApproved(ctx, applicationId) {
   const row = ctx.db
     .prepare(
-      `SELECT u.id, u.email, c.name AS club FROM club_applications a
+      `SELECT u.id, u.email, u.language, c.name AS club FROM club_applications a
        JOIN users u ON u.id = a.user_id JOIN clubs c ON c.id = a.club_id WHERE a.id = ?`
     )
     .get(applicationId);
-  addNotifications(ctx.db, [row.id], `You're approved as a coach for ${row.club}. You can now add its athletes and enter them into competitions.`, '/club');
-  return ctx.mailer.send({
-    to: row.email,
-    subject: `You're approved for ${row.club}`,
-    text: `An admin approved you as a coach for ${row.club}. You can now add its athletes and enter them into competitions:\n\n${ctx.publicUrl}/club`,
-  });
+  addNotifications(ctx.db, [row.id], (t) => t("You're approved as a coach for {club}. You can now add its athletes and enter them into competitions.", { club: row.club }), '/club');
+  return sendEach(ctx, [row], (t) => ({
+    subject: t("You're approved for {club}", { club: row.club }),
+    text: `${t('An admin approved you as a coach for {club}. You can now add its athletes and enter them into competitions:', { club: row.club })}\n\n${ctx.publicUrl}/club`,
+  })).then(([sent]) => sent);
 }
 
 function notifyApplicationRejected(ctx, applicationId, note) {
   const row = ctx.db
     .prepare(
-      `SELECT u.id, u.email, c.name AS club FROM club_applications a
+      `SELECT u.id, u.email, u.language, c.name AS club FROM club_applications a
        JOIN users u ON u.id = a.user_id JOIN clubs c ON c.id = a.club_id WHERE a.id = ?`
     )
     .get(applicationId);
-  addNotifications(ctx.db, [row.id], `Your application to join ${row.club} was rejected: ${note}`, '/coach');
-  return ctx.mailer.send({
-    to: row.email,
-    subject: `Your application to ${row.club} was rejected`,
-    text: `An admin rejected your application to join ${row.club}.\n\nReason: ${note}\n\nYou can apply again here: ${ctx.publicUrl}/coach`,
-  });
+  addNotifications(ctx.db, [row.id], (t) => t('Your application to join {club} was rejected: {reason}', { club: row.club, reason: note }), '/coach');
+  return sendEach(ctx, [row], (t) => ({
+    subject: t('Your application to {club} was rejected', { club: row.club }),
+    text: `${t('An admin rejected your application to join {club}.', { club: row.club })}\n\n${t('Reason: {reason}', { reason: note })}\n\n${t('You can apply again here:')} ${ctx.publicUrl}/coach`,
+  })).then(([sent]) => sent);
 }
 
 function notifyCoachRemoved(ctx, email, clubName) {
   const coach = ctx.db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-  if (coach) addNotifications(ctx.db, [coach.id], `You were removed as a coach for ${clubName}.`, '/coach');
-  return ctx.mailer.send({
-    to: email,
-    subject: `You were removed from ${clubName}`,
-    text: `An admin removed you as a coach for ${clubName}, so you can no longer enter its athletes.\n\nYou can apply to a club here: ${ctx.publicUrl}/coach`,
-  });
+  if (coach) addNotifications(ctx.db, [coach.id], (t) => t('You were removed as a coach for {club}.', { club: clubName }), '/coach');
+  return sendEach(ctx, [personByEmail(ctx.db, email)], (t) => ({
+    subject: t('You were removed from {club}', { club: clubName }),
+    text: `${t('An admin removed you as a coach for {club}, so you can no longer enter its athletes.', { club: clubName })}\n\n${t('You can apply to a club here:')} ${ctx.publicUrl}/coach`,
+  })).then(([sent]) => sent);
 }
 
 // Sends each club one summary of the decisions in a single review action.
@@ -141,13 +144,15 @@ function notifyRegistrationDecisions(ctx, competition, registrationIds, decision
 
   const sends = [...clubs.entries()].map(([clubId, list]) => {
     const lines = list.map((r) => `- ${r.first_name} ${r.last_name}${decision === 'rejected' ? `: ${r.review_note}` : ''}`);
-    addNotifications(db, clubCoachIds(db, clubId), `${plural(list.length, 'registration')} for ${competition.name} ${decision}: ${list.map((r) => `${r.first_name} ${r.last_name}`).join(', ')}.`, `/club/competitions/${competition.id}`);
-    return sendAll(
-      ctx,
-      clubCoachEmails(db, clubId, 'decisions'),
-      `Registrations ${decision}: ${competition.name}`,
-      `These registrations for ${competition.name} were ${decision}:\n\n${lines.join('\n')}\n\nDetails: ${ctx.publicUrl}/club/competitions/${competition.id}`
-    );
+    const values = { competition: competition.name, n: list.length, names: list.map((r) => `${r.first_name} ${r.last_name}`).join(', ') };
+    const approved = decision === 'approved';
+    addNotifications(db, clubCoachIds(db, clubId), (t) => (list.length === 1
+      ? t(approved ? '1 registration for {competition} approved: {names}.' : '1 registration for {competition} rejected: {names}.', values)
+      : t(approved ? '{n} registrations for {competition} approved: {names}.' : '{n} registrations for {competition} rejected: {names}.', values)), `/club/competitions/${competition.id}`);
+    return sendEach(ctx, clubCoaches(db, clubId, 'decisions'), (t) => ({
+      subject: t(approved ? 'Registrations approved: {competition}' : 'Registrations rejected: {competition}', values),
+      text: `${t(approved ? 'These registrations for {competition} were approved:' : 'These registrations for {competition} were rejected:', values)}\n\n${lines.join('\n')}\n\n${t('Details:')} ${ctx.publicUrl}/club/competitions/${competition.id}`,
+    }));
   });
   return Promise.all(sends);
 }
@@ -160,13 +165,15 @@ function notifyPoomsaeDecisions(ctx, competition, entries, decision) {
   return Promise.all(
     [...clubs.entries()].map(([clubId, list]) => {
       const lines = list.map((e) => `- ${e.names} (${e.event})${decision === 'rejected' ? `: ${e.review_note}` : ''}`);
-      addNotifications(ctx.db, clubCoachIds(ctx.db, clubId), `${list.length} poomsae entr${list.length === 1 ? 'y' : 'ies'} for ${competition.name} ${decision}: ${list.map((e) => e.names).join(', ')}.`, `/club/competitions/${competition.id}/poomsae`);
-      return sendAll(
-        ctx,
-        clubCoachEmails(ctx.db, clubId, 'decisions'),
-        `Poomsae entries ${decision}: ${competition.name}`,
-        `These poomsae entries for ${competition.name} were ${decision}:\n\n${lines.join('\n')}\n\nDetails: ${ctx.publicUrl}/club/competitions/${competition.id}/poomsae`
-      );
+      const values = { competition: competition.name, n: list.length, names: list.map((e) => e.names).join(', ') };
+      const approved = decision === 'approved';
+      addNotifications(ctx.db, clubCoachIds(ctx.db, clubId), (t) => (list.length === 1
+        ? t(approved ? '1 poomsae entry for {competition} approved: {names}.' : '1 poomsae entry for {competition} rejected: {names}.', values)
+        : t(approved ? '{n} poomsae entries for {competition} approved: {names}.' : '{n} poomsae entries for {competition} rejected: {names}.', values)), `/club/competitions/${competition.id}/poomsae`);
+      return sendEach(ctx, clubCoaches(ctx.db, clubId, 'decisions'), (t) => ({
+        subject: t(approved ? 'Poomsae entries approved: {competition}' : 'Poomsae entries rejected: {competition}', values),
+        text: `${t(approved ? 'These poomsae entries for {competition} were approved:' : 'These poomsae entries for {competition} were rejected:', values)}\n\n${lines.join('\n')}\n\n${t('Details:')} ${ctx.publicUrl}/club/competitions/${competition.id}/poomsae`,
+      }));
     })
   );
 }
@@ -176,13 +183,15 @@ function notifyPoomsaeDecisions(ctx, competition, entries, decision) {
 function notifyPoomsaePublished(ctx, competition, what = 'performance order') {
   const { db } = ctx;
   const clubs = db.prepare("SELECT DISTINCT club_id FROM poomsae_entries WHERE competition_id = ? AND status = 'approved'").all(competition.id);
-  addNotifications(db, clubs.flatMap((club) => clubCoachIds(db, club.club_id)), `The poomsae ${what} for ${competition.name} ${what === 'brackets' ? 'are' : 'is'} published.`, `/club/competitions/${competition.id}/poomsae`);
-  return sendAll(
-    ctx,
-    clubs.flatMap((club) => clubCoachEmails(db, club.club_id, 'published')),
-    `Poomsae ${what} published: ${competition.name}`,
-    `The poomsae ${what} for ${competition.name} (${formatEventDates(getEventDates(db, competition.id))}) ${what === 'brackets' ? 'are' : 'is'} ready.\n\nSee when your athletes perform: ${ctx.publicUrl}/club/competitions/${competition.id}/poomsae`
-  );
+  const brackets = what === 'brackets';
+  addNotifications(db, clubs.flatMap((club) => clubCoachIds(db, club.club_id)), (t) => t(brackets ? 'The poomsae brackets for {competition} are published.' : 'The poomsae performance order for {competition} is published.', { competition: competition.name }), `/club/competitions/${competition.id}/poomsae`);
+  return sendEach(ctx, clubs.flatMap((club) => clubCoaches(db, club.club_id, 'published')), (t, locale) => {
+    const values = { competition: competition.name, dates: formatEventDates(getEventDates(db, competition.id), locale) };
+    return {
+      subject: t(brackets ? 'Poomsae brackets published: {competition}' : 'Poomsae performance order published: {competition}', values),
+      text: `${t(brackets ? 'The poomsae brackets for {competition} ({dates}) are ready.' : 'The poomsae performance order for {competition} ({dates}) is ready.', values)}\n\n${t('See when your athletes perform:')} ${ctx.publicUrl}/club/competitions/${competition.id}/poomsae`,
+    };
+  });
 }
 
 function notifyBoutListPublished(ctx, competition) {
@@ -194,14 +203,11 @@ function notifyBoutListPublished(ctx, competition) {
        WHERE b.competition_id = ? AND b.round = 1`
     )
     .all(competition.id);
-  const emails = clubs.flatMap((club) => clubCoachEmails(db, club.club_id, 'published'));
-  addNotifications(db, clubs.flatMap((club) => clubCoachIds(db, club.club_id)), `The bout list for ${competition.name} is published.`, `/competitions/${competition.id}/bouts?club=mine`);
-  return sendAll(
-    ctx,
-    emails,
-    `Bout list published: ${competition.name}`,
-    `The bout list for ${competition.name} (${formatEventDates(getEventDates(db, competition.id))}) is ready.\n\nSee your athletes' bouts, courts and times: ${ctx.publicUrl}/competitions/${competition.id}/bouts?club=mine`
-  );
+  addNotifications(db, clubs.flatMap((club) => clubCoachIds(db, club.club_id)), (t) => t('The bout list for {competition} is published.', { competition: competition.name }), `/competitions/${competition.id}/bouts?club=mine`);
+  return sendEach(ctx, clubs.flatMap((club) => clubCoaches(db, club.club_id, 'published')), (t, locale) => ({
+    subject: t('Bout list published: {competition}', { competition: competition.name }),
+    text: `${t('The bout list for {competition} ({dates}) is ready.', { competition: competition.name, dates: formatEventDates(getEventDates(db, competition.id), locale) })}\n\n${t("See your athletes' bouts, courts and times:")} ${ctx.publicUrl}/competitions/${competition.id}/bouts?club=mine`,
+  }));
 }
 
 // Reminds every approved coach once, when a deadline is within the days set on
@@ -217,17 +223,16 @@ async function sendDeadlineReminders(ctx, now = Date.now()) {
   if (due.length === 0) return 0;
   const coachIds = db.prepare("SELECT id FROM users WHERE role = 'coach' AND club_id IS NOT NULL").all().map((u) => u.id);
 
-  const emails = db.prepare(`SELECT u.email FROM users u WHERE u.role = 'coach' AND u.club_id IS NOT NULL AND ${wants('reminders')}`).all().map((u) => u.email);
+  const coaches = db.prepare(`SELECT u.email, u.language FROM users u WHERE u.role = 'coach' AND u.club_id IS NOT NULL AND ${wants('reminders')}`).all();
   await Promise.all(
     due.map((competition) => {
       db.prepare("UPDATE competitions SET reminder_sent_at = datetime('now') WHERE id = ?").run(competition.id);
-      addNotifications(db, coachIds, `Registration for ${competition.name} closes on ${deadlineText(competition)}.`, `/club/competitions/${competition.id}`);
-      return sendAll(
-        ctx,
-        emails,
-        `Registration closes soon: ${competition.name}`,
-        `Registration for ${competition.name} closes on ${deadlineText(competition)}.\n\nRegister your athletes here: ${ctx.publicUrl}/club/competitions/${competition.id}`
-      );
+      const closes = (t) => t('Registration for {competition} closes on {deadline}.', { competition: competition.name, deadline: deadlineText(competition, t) });
+      addNotifications(db, coachIds, closes, `/club/competitions/${competition.id}`);
+      return sendEach(ctx, coaches, (t) => ({
+        subject: t('Registration closes soon: {competition}', { competition: competition.name }),
+        text: `${closes(t)}\n\n${t('Register your athletes here:')} ${ctx.publicUrl}/club/competitions/${competition.id}`,
+      }));
     })
   );
   return due.length;
@@ -235,9 +240,12 @@ async function sendDeadlineReminders(ctx, now = Date.now()) {
 
 // A news post, emailed to every coach who asked for it on publishing. Returns how many.
 async function notifyNewsPosted(ctx, post) {
-  const coaches = ctx.db.prepare(`SELECT u.email FROM users u WHERE u.role = 'coach' AND ${wants('news')}`).all().map((u) => u.email);
-  addNotifications(ctx.db, ctx.db.prepare("SELECT id FROM users WHERE role = 'coach'").all().map((u) => u.id), `News: ${post.title}`, `/news/${post.id}`);
-  await sendAll(ctx, coaches, `News: ${post.title}`, `${post.title}\n\n${post.body}\n\nRead it on the site: ${ctx.publicUrl}/news/${post.id}\n`);
+  const coaches = ctx.db.prepare(`SELECT u.email, u.language FROM users u WHERE u.role = 'coach' AND ${wants('news')}`).all();
+  addNotifications(ctx.db, ctx.db.prepare("SELECT id FROM users WHERE role = 'coach'").all().map((u) => u.id), (t) => t('News: {title}', { title: post.title }), `/news/${post.id}`);
+  await sendEach(ctx, coaches, (t) => ({
+    subject: t('News: {title}', { title: post.title }),
+    text: `${post.title}\n\n${post.body}\n\n${t('Read it on the site:')} ${ctx.publicUrl}/news/${post.id}\n`,
+  }));
   return coaches.length;
 }
 
@@ -246,13 +254,12 @@ async function notifyNewsPosted(ctx, post) {
 function notifyDivisionMerged(ctx, competition, moves) {
   const byClub = new Map();
   moves.forEach((m) => byClub.set(m.clubId, [...(byClub.get(m.clubId) || []), m]));
-  byClub.forEach((clubMoves, clubId) => addNotifications(ctx.db, clubCoachIds(ctx.db, clubId), `Division change for ${competition.name}: ${clubMoves.map((m) => `${m.name} moved from ${m.from} to ${m.to}`).join('; ')}.`, `/club/competitions/${competition.id}`));
-  return Promise.all([...byClub.entries()].map(([clubId, clubMoves]) => sendAll(
-    ctx,
-    clubCoachEmails(ctx.db, clubId, 'divisions'),
-    `Division change: ${competition.name}`,
-    `The organiser moved ${clubMoves.length === 1 ? 'an athlete' : 'athletes'} from your club into another division, so ${clubMoves.length === 1 ? 'they have' : 'they have'} an opponent:\n\n${clubMoves.map((m) => `- ${m.name}: from ${m.from} to ${m.to}`).join('\n')}\n\nSee your entries: ${ctx.publicUrl}/club/competitions/${competition.id}\n`
-  )));
+  const moved = (t, m) => t('{name} moved from {from} to {to}', m);
+  byClub.forEach((clubMoves, clubId) => addNotifications(ctx.db, clubCoachIds(ctx.db, clubId), (t) => t('Division change for {competition}: {moves}.', { competition: competition.name, moves: clubMoves.map((m) => moved(t, m)).join('; ') }), `/club/competitions/${competition.id}`));
+  return Promise.all([...byClub.entries()].map(([clubId, clubMoves]) => sendEach(ctx, clubCoaches(ctx.db, clubId, 'divisions'), (t) => ({
+    subject: t('Division change: {competition}', { competition: competition.name }),
+    text: `${t(clubMoves.length === 1 ? 'The organiser moved an athlete from your club into another division, so they have an opponent:' : 'The organiser moved athletes from your club into another division, so they have an opponent:')}\n\n${clubMoves.map((m) => `- ${t('{name}: from {from} to {to}', m)}`).join('\n')}\n\n${t('See your entries:')} ${ctx.publicUrl}/club/competitions/${competition.id}\n`,
+  }))));
 }
 
 // Email services cap a message near 10 MB once encoded, so larger backups stay on the server.

@@ -1,28 +1,28 @@
 <%- include('partials/top') %>
 <div class="card narrow">
   <%- include('partials/auth_tabs', { active: 'register' }) %>
-  <h1>Create a coach account</h1>
-  <p class="sub">After signing up, apply to join your club. Once an admin approves you, you can enter its athletes into competitions.</p>
+  <h1><%= t('Create a coach account') %></h1>
+  <p class="sub"><%= t('After signing up, apply to join your club. Once an admin approves you, you can enter its athletes into competitions.') %></p>
   <%- include('partials/errors') %>
   <form method="post" action="/register">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="field">
-      <label for="full_name">Full name</label>
+      <label for="full_name"><%= t('Full name') %></label>
       <input id="full_name" name="full_name" value="<%= values.full_name || '' %>" autocomplete="name" required>
     </div>
     <div class="field">
-      <label for="phone">Contact number</label>
+      <label for="phone"><%= t('Contact number') %></label>
       <input id="phone" name="phone" type="tel" value="<%= values.phone || '' %>" autocomplete="tel" required>
     </div>
     <div class="field">
-      <label for="email">Email</label>
+      <label for="email"><%= t('Email') %></label>
       <input id="email" name="email" type="email" value="<%= values.email || '' %>" autocomplete="username" required>
     </div>
     <div class="field">
-      <label for="password">Password <span class="hint">(at least 10 characters)</span></label>
+      <label for="password"><%= t('Password') %> <span class="hint"><%= t('(at least 10 characters)') %></span></label>
       <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="72" required>
     </div>
-    <button class="btn" type="submit">Create account</button>
+    <button class="btn" type="submit"><%= t('Create account') %></button>
   </form>
 </div>
 <%- include('partials/bottom') %>

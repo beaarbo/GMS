@@ -1,41 +1,41 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/club">Athletes</a></p>
+<p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
 <div class="card medium">
-  <h1>Import athletes</h1>
-  <p class="sub">Add many athletes at once from an Excel or Google Sheets file.</p>
-  <% if (error) { %><div class="notice error" role="alert"><%= error %></div><% } %>
+  <h1><%= t('Import athletes') %></h1>
+  <p class="sub"><%= t('Add many athletes at once from an Excel or Google Sheets file.') %></p>
+  <% if (error) { %><div class="notice error" role="alert"><%= t(error) %></div><% } %>
 
-  <h2>1. Fill in the template</h2>
-  <p class="sub">Download a template, add one athlete per row, and keep the header row.</p>
+  <h2><%= t('1. Fill in the template') %></h2>
+  <p class="sub"><%= t('Download a template, add one athlete per row, and keep the header row.') %></p>
   <div class="actions">
-    <a class="btn secondary" href="/club/fighters/import/template.xlsx">Excel template (.xlsx)</a>
-    <a class="btn secondary" href="/club/fighters/import/template.csv">CSV template</a>
+    <a class="btn secondary" href="/club/fighters/import/template.xlsx"><%= t('Excel template (.xlsx)') %></a>
+    <a class="btn secondary" href="/club/fighters/import/template.csv"><%= t('CSV template') %></a>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Column</th><th>What to enter</th></tr></thead>
+      <thead><tr><th><%= t('Column') %></th><th><%= t('What to enter') %></th></tr></thead>
       <tbody>
-        <tr><td><strong>First name</strong>, <strong>Last name</strong></td><td>As they should appear on the bout list</td></tr>
-        <tr><td><strong>Gender</strong></td><td>M or F</td></tr>
-        <tr><td><strong>Date of birth</strong></td><td>YYYY-MM-DD, for example 2012-03-24. DD/MM/YYYY and Excel date cells also work.</td></tr>
+        <tr><td><strong>First name</strong>, <strong>Last name</strong></td><td><%= t('As they should appear on the bout list') %></td></tr>
+        <tr><td><strong>Gender</strong></td><td><%= t('M or F') %></td></tr>
+        <tr><td><strong>Date of birth</strong></td><td><%= t('YYYY-MM-DD, for example 2012-03-24. DD/MM/YYYY and Excel date cells also work.') %></td></tr>
         <tr><td><strong>Belt</strong></td><td><%= BELTS.map((b) => b.name).join(', ') %></td></tr>
       </tbody>
     </table>
   </div>
-  <p class="hint">Columns can be in any order. Weight isn't in the sheet: you pick a weight class for each competition when you register the athlete. Up to <%= maxRows %> athletes per file.</p>
-  <p class="hint">Using Google Sheets? Choose File &gt; Download &gt; Microsoft Excel (.xlsx) or Comma-separated values (.csv), then upload that file here.</p>
+  <p class="hint"><%= t("Columns can be in any order. Weight isn't in the sheet: you pick a weight class for each competition when you register the athlete. Up to {n} athletes per file.", { n: maxRows }) %></p>
+  <p class="hint"><%= t('Using Google Sheets? Choose File > Download > Microsoft Excel (.xlsx) or Comma-separated values (.csv), then upload that file here.') %></p>
 
-  <h2>2. Upload it</h2>
+  <h2><%= t('2. Upload it') %></h2>
   <form method="post" action="/club/fighters/import" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="field">
-      <label for="sheet">Spreadsheet</label>
+      <label for="sheet"><%= t('Spreadsheet') %></label>
       <input id="sheet" name="sheet" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
-      <p class="hint">.xlsx or .csv, up to 1 MB. You'll see a preview before anything is saved.</p>
+      <p class="hint"><%= t(".xlsx or .csv, up to 1 MB. You'll see a preview before anything is saved.") %></p>
     </div>
     <div class="actions">
-      <button class="btn" type="submit">Preview import</button>
-      <a class="btn secondary" href="/club">Cancel</a>
+      <button class="btn" type="submit"><%= t('Preview import') %></button>
+      <a class="btn secondary" href="/club"><%= t('Cancel') %></a>
     </div>
   </form>
 </div>

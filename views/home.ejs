@@ -3,18 +3,18 @@
 <section class="section">
   <div class="page-head">
     <div>
-      <h1>Taekwondo competitions</h1>
-      <p class="sub">Kyorugi and poomsae: entries, bout lists and results.</p>
+      <h1><%= t('Taekwondo competitions') %></h1>
+      <p class="sub"><%= t('Kyorugi and poomsae: entries, bout lists and results.') %></p>
     </div>
   </div>
 
   <% if (competitions.length === 0) { %>
-    <%- include('partials/empty', past.length > 0 ? { message: 'No competitions are coming up right now.', href: '#past', label: 'Past results' } : { message: 'No competitions have been posted yet. Check back soon.' }) %>
+    <%- include('partials/empty', past.length > 0 ? { message: t('No competitions are coming up right now.'), href: '#past', label: t('Past results') } : { message: t('No competitions have been posted yet. Check back soon.') }) %>
   <% } else { %>
     <%# On now: its first day has come (its last hasn't passed, or it would be under Past results). %>
     <% const onNow = competitions.filter((c) => c.event_date <= today()); %>
     <% const comingUp = competitions.filter((c) => c.event_date > today()); %>
-    <% [['On now', onNow], ['Coming up', comingUp]].filter(([, list]) => list.length > 0).forEach(([heading, list]) => { %>
+    <% [[t('On now'), onNow], [t('Coming up'), comingUp]].filter(([, list]) => list.length > 0).forEach(([heading, list]) => { %>
       <div class="section-head"><h2><%= heading %></h2></div>
       <div class="card-grid">
         <% list.forEach((c) => { %><%- include('partials/competition_card', { c }) %><% }) %>
@@ -25,7 +25,7 @@
 
 <% if (past.length > 0) { %>
   <section class="section" id="past">
-    <div class="section-head"><h2>Past results</h2></div>
+    <div class="section-head"><h2><%= t('Past results') %></h2></div>
     <ul class="past-list">
       <% past.forEach((c) => { %>
         <li>
@@ -34,7 +34,7 @@
             <a class="title-link" href="/competitions/<%= c.id %>"><strong><%= c.name %></strong></a>
             <span class="sub"><%= eventDatesText(c) %> · <%= c.venue %></span>
           </div>
-          <% if (c.hasResults) { %><a class="btn secondary small" href="/competitions/<%= c.id %>/results">Results</a><% } %>
+          <% if (c.hasResults) { %><a class="btn secondary small" href="/competitions/<%= c.id %>/results"><%= t('Results') %></a><% } %>
         </li>
       <% }) %>
     </ul>
@@ -42,14 +42,14 @@
 <% } %>
 <section class="section" id="news">
   <div class="section-head">
-    <h2>News</h2>
+    <h2><%= t('News') %></h2>
     <div class="actions">
-      <% if (moreNews) { %><a href="/news">All news</a><% } %>
-      <% if (user && user.role === 'admin') { %><a href="/admin/news">Manage posts</a><% } %>
+      <% if (moreNews) { %><a href="/news"><%= t('All news') %></a><% } %>
+      <% if (user && user.role === 'admin') { %><a href="/admin/news"><%= t('Manage posts') %></a><% } %>
     </div>
   </div>
   <% if (news.length === 0) { %>
-    <div class="card"><p class="empty">No news yet. Check back soon.</p></div>
+    <div class="card"><p class="empty"><%= t('No news yet. Check back soon.') %></p></div>
   <% } %>
   <% news.forEach((post) => { %><%- include('partials/news_card', { post }) %><% }) %>
 </section>

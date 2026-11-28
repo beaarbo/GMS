@@ -113,8 +113,8 @@ router.post(
     db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, req.user.id);
     req.logActivity('account.email_changed', `Changed their email from ${oldEmail} to ${email}`);
     // Tells the old address, so someone who took over the account can't hide it.
-    notifyAccountChange(notify, oldEmail, `The email address for your account was changed to ${email}.`);
-    req.flash('success', `Email changed. Use ${email} to log in from now on.`);
+    notifyAccountChange(notify, oldEmail, (t) => t('The email address for your account was changed to {email}.', { email }));
+    req.flash('success', req.t('Email changed. Use {email} to log in from now on.', { email }));
     return res.redirect('/account');
   })
 );
@@ -221,7 +221,7 @@ router.post('/club', requireCoach, (req, res) => {
     req.user.club_id ? `Asked to move from ${req.user.club_name} to ${club.name}` : `Applied to join ${club.name}`
   );
   notifyAdminsOfApplication(notify, req.user.id, clubId);
-  req.flash('success', `Request sent. An admin will review it.${req.user.club_id ? ` You stay in ${req.user.club_name} until then.` : ''}`);
+  req.flash('success', `${req.t('Request sent. An admin will review it.')}${req.user.club_id ? ` ${req.t('You stay in {club} until then.', { club: req.user.club_name })}` : ''}`);
   return res.redirect('/account');
 });
 
@@ -247,7 +247,7 @@ router.post('/club/leave', requireCoach, (req, res) => {
     ).run(req.user.id);
   })();
   req.logActivity('coach.left', `Left ${req.user.club_name}`);
-  req.flash('success', `You left ${req.user.club_name}. Its athletes stay with the club.`);
+  req.flash('success', req.t('You left {club}. Its athletes stay with the club.', { club: req.user.club_name }));
   return res.redirect('/account');
 });
 

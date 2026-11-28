@@ -207,6 +207,53 @@ document.addEventListener('change', (event) => {
   });
 }());
 
+// Athlete photos (inputs with data-shrink-photo="<max bytes>"): a phone photo over
+// the limit is redrawn as a smaller JPEG before it's sent, so it isn't refused.
+// The form's buttons wait while that happens. Without this, the server's limit applies.
+(function () {
+  const LONG_SIDE = 1200;
+  async function shrink(file, maxBytes) {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    for (let side = LONG_SIDE; side >= 300; side = Math.round(side * 0.75)) {
+      const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; // a PNG's see-through parts, as JPEG has none
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.85, 0.7]) {
+        const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
+        if (blob && blob.size <= maxBytes) return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
+      }
+    }
+    return null;
+  }
+  document.addEventListener('change', async (event) => {
+    const input = event.target;
+    if (!input.matches('[data-shrink-photo]') || !window.createImageBitmap || !window.DataTransfer) return;
+    const maxBytes = Number(input.dataset.shrinkPhoto);
+    const file = input.files[0];
+    if (!file || file.size <= maxBytes || !/^image\/(jpeg|png)$/.test(file.type)) return;
+    const buttons = [...input.form.querySelectorAll('button[type="submit"], button:not([type])')];
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      const small = await shrink(file, maxBytes);
+      if (small) {
+        const transfer = new DataTransfer();
+        transfer.items.add(small);
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    } catch (error) {
+      // Not a picture the browser can read: send it as it is, and the server explains.
+    } finally {
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  });
+}());
+
 // Poomsae draw wheel. The server makes the random pick and records it; the wheel
 // only shows it, spinning to each poomsae drawn. Without JavaScript (or fetch)
 // the form posts normally and the page shows the result.
@@ -679,6 +726,7 @@ document.addEventListener('change', (event) => {
     const transfer = new DataTransfer();
     if (file) transfer.items.add(file);
     input.files = transfer.files;
+    if (file) input.dispatchEvent(new Event('change', { bubbles: true })); // so a big photo is shrunk
   };
   const isPdf = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 
@@ -947,3 +995,12 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
   sheet.addEventListener('input', update);
   update();
 });
+
+// The footer's language switch: picking a language sends it at once.
+(function languagePick() {
+  const pick = document.querySelector('[data-language-pick]');
+  if (!pick) return;
+  const go = pick.form.querySelector('[data-language-go]');
+  if (go) go.hidden = true;
+  pick.addEventListener('change', () => pick.form.submit());
+}());

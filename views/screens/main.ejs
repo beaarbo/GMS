@@ -1,26 +1,26 @@
 <!doctype html>
-<html lang="en" class="screen-page">
+<html lang="<%= lang === 'zh' ? 'zh-Hans' : lang %>" class="screen-page">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <%# With JavaScript the page updates live as results and calls come in. Without it, it reloads itself. %>
   <noscript><meta http-equiv="refresh" content="<%= refreshSeconds %>"></noscript>
-  <title>Bout screen · <%= competition.name %></title>
+  <title><%= t('Bout screen') %> · <%= competition.name %></title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body class="screen main-screen" data-live-events="/screens/<%= competition.id %>/main/<%= day %>/events">
-<% const side = (item, color) => item[color] || { name: item[`${color}Placeholder`] || 'To be decided', club: '' }; %>
+<% const side = (item, color) => item[color] || { name: item[`${color}Placeholder`] || t('To be decided'), club: '' }; %>
 <%# The event and division of a bout or performer. Kyorugi titles already start with KYORUGI; poomsae ones don't name the event. %>
-<% const category = (item) => (item.kind || item.event === 'Poomsae' ? `Poomsae · ${item.title}` : item.title || ''); %>
+<% const category = (item) => (item.kind || item.event === 'Poomsae' ? `${t('Poomsae')} · ${item.title}` : item.title || ''); %>
 <header class="screen-head">
   <div>
-    <p class="screen-court">All courts</p>
+    <p class="screen-court"><%= t('All courts') %></p>
     <p class="screen-sub"><%= competition.name %> · <%= dayLabel %></p>
   </div>
   <div class="screen-sub screen-right">
     <span class="screen-status" id="screen-status" hidden></span>
-    <span data-live-part="progress">Updated <%= updatedAt %></span>
+    <span data-live-part="progress"><%= t('Updated {time}', { time: updatedAt }) %></span>
   </div>
 </header>
 
@@ -29,18 +29,18 @@
     <% courts.forEach((c) => { %>
       <section class="main-tile">
         <div class="main-tile-head">
-          <h2 class="screen-label"><a class="main-tile-link" href="/screens/<%= competition.id %>/court/<%= day %>/<%= c.court %>"><%= c.label %></a></h2>
-          <span class="screen-sub"><%= c.done %> of <%= c.total %> done</span>
+          <h2 class="screen-label"><a class="main-tile-link" href="/screens/<%= competition.id %>/court/<%= day %>/<%= c.court %>"><%= tLabel(c.label) %></a></h2>
+          <span class="screen-sub"><%= t('{done} of {total} done', { done: c.done, total: c.total }) %></span>
         </div>
         <% if (!c.now) { %>
-          <p class="screen-empty"><%= free && queue.length > 0 ? 'Free: taking the next bout.' : c.next ? 'Waiting for earlier results.' : 'All finished.' %></p>
+          <p class="screen-empty"><%= free && queue.length > 0 ? t('Free: taking the next bout.') : c.next ? t('Waiting for earlier results.') : t('All finished.') %></p>
         <% } else if (c.now.kind === 'perform') { %>
-          <p class="main-now"><span class="screen-number"><%= c.now.place %></span><span class="screen-sub"><%= c.now.time %> · performing</span></p>
+          <p class="main-now"><span class="screen-number"><%= c.now.place %></span><span class="screen-sub"><%= c.now.time %> · <%= t('performing') %></span></p>
           <p class="main-category"><%= category(c.now) %></p>
           <p class="main-name"><%= c.now.name %></p>
           <p class="screen-sub"><%= c.now.club %></p>
         <% } else { const blue = side(c.now, 'blue'); const red = side(c.now, 'red'); %>
-          <p class="main-now"><span class="screen-number"><%= c.now.number %></span><span class="screen-sub"><%= c.now.time %> · Bout <%= c.now.number %></span></p>
+          <p class="main-now"><span class="screen-number"><%= c.now.number %></span><span class="screen-sub"><%= c.now.time %> · <%= t('Bout {n}', { n: c.now.number }) %></span></p>
           <p class="main-category"><%= category(c.now) %></p>
           <p class="main-name blue-text"><%= blue.name %></p>
           <p class="screen-sub"><%= blue.club %></p>
@@ -48,7 +48,7 @@
           <p class="screen-sub"><%= red.club %></p>
         <% } %>
         <% if (c.next) { %>
-          <p class="main-next">Next: <%= c.next.kind === 'perform' ? `${c.next.name} (${c.next.time})` : `Bout ${c.next.number} · ${side(c.next, 'blue').name} vs ${side(c.next, 'red').name}` %></p>
+          <p class="main-next"><%= t('Next') %>: <%= c.next.kind === 'perform' ? `${c.next.name} (${c.next.time})` : `${t('Bout {n}', { n: c.next.number })} · ${side(c.next, 'blue').name} ${t('vs')} ${side(c.next, 'red').name}` %></p>
         <% } %>
       </section>
     <% }) %>
@@ -57,20 +57,20 @@
   <% if (free && queue.length > 0) { %>
     <%# Courts as they free up: the next bouts, for whichever court is free first. %>
     <section class="main-queue">
-      <p class="screen-label">Next, any court</p>
+      <p class="screen-label"><%= t('Next, any court') %></p>
       <ol class="main-call-list">
-        <% queue.forEach((b) => { %><li><span class="screen-number"><%= b.number %></span><span>about <%= b.time %><br><span class="blue-text"><%= side(b, 'blue').name %></span> vs <span class="red-text"><%= side(b, 'red').name %></span></span></li><% }) %>
+        <% queue.forEach((b) => { %><li><span class="screen-number"><%= b.number %></span><span><%= t('about {time}', { time: b.time }) %><br><span class="blue-text"><%= side(b, 'blue').name %></span> <%= t('vs') %> <span class="red-text"><%= side(b, 'red').name %></span></span></li><% }) %>
       </ol>
     </section>
   <% } %>
   <%# The latest bout call, for the warm-up area. %>
   <section class="main-call">
     <% if (!call) { %>
-      <p class="screen-label">Now calling</p>
-      <p class="screen-empty">No bouts called yet.</p>
+      <p class="screen-label"><%= t('Now calling') %></p>
+      <p class="screen-empty"><%= t('No bouts called yet.') %></p>
     <% } else { %>
       <div class="main-call-head">
-        <p class="screen-label">Now calling · <%= call.at %></p>
+        <p class="screen-label"><%= t('Now calling') %> · <%= call.at %></p>
         <p class="main-call-text<%= call.division_key ? ' long' : '' %>"><%= call.text[0].toUpperCase() + call.text.slice(1) %></p>
       </div>
       <%# The band holds at most 12, so a big call never pushes the courts off a TV; the call screen lists them all. %>
@@ -80,9 +80,9 @@
           <li class="<%= p.done ? 'screen-done' : '' %>"><span class="screen-number"><%= p.order || i + 1 %></span><span><%= p.time || '' %><br><strong><%= p.name %></strong></span></li>
         <% }) %>
         <% shownBouts.forEach((b) => { %>
-          <li class="<%= b.winner || b.noContest ? 'screen-done' : '' %>"><span class="screen-number"><%= b.number %></span><span>Court <%= b.court %> · <%= b.time %><br><span class="main-call-category"><%= category(b) %></span><br><span class="blue-text"><%= side(b, 'blue').name %></span> vs <span class="red-text"><%= side(b, 'red').name %></span></span></li>
+          <li class="<%= b.winner || b.noContest ? 'screen-done' : '' %>"><span class="screen-number"><%= b.number %></span><span><%= t('Court {n}', { n: b.court }) %> · <%= b.time %><br><span class="main-call-category"><%= category(b) %></span><br><span class="blue-text"><%= side(b, 'blue').name %></span> <%= t('vs') %> <span class="red-text"><%= side(b, 'red').name %></span></span></li>
         <% }) %>
-        <% if (more > 0) { %><li class="main-call-more">+<%= more %> more on the call screen</li><% } %>
+        <% if (more > 0) { %><li class="main-call-more"><%= t('+{n} more on the call screen', { n: more }) %></li><% } %>
       </ol>
     <% } %>
   </section>

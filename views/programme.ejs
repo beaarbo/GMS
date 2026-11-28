@@ -4,13 +4,13 @@
 <p class="breadcrumb"><a href="/competitions/<%= competition.id %>"><%= competition.name %></a></p>
 <div class="page-head">
   <div>
-    <h1>Bout list</h1>
-    <p class="sub"><%= competition.name %> · <%= competition.venue %>, <%= eventDatesText(competition) %> · in running order</p>
+    <h1><%= t('Bout list') %></h1>
+    <p class="sub"><%= competition.name %> · <%= competition.venue %>, <%= eventDatesText(competition) %> · <%= t('in running order') %></p>
   </div>
   <% if (parts.length > 0) { %>
     <div class="actions">
-      <a class="btn secondary" href="/competitions/<%= competition.id %>/bouts.pdf<%= pdfQuery ? `?${pdfQuery}` : '' %>">Download PDF</a>
-      <% if (competition.status === 'closed') { %><a class="btn secondary" href="/screens/<%= competition.id %>">Live screens</a><% } %>
+      <a class="btn secondary" href="/competitions/<%= competition.id %>/bouts.pdf<%= pdfQuery ? `?${pdfQuery}` : '' %>"><%= t('Download PDF') %></a>
+      <% if (competition.status === 'closed') { %><a class="btn secondary" href="/screens/<%= competition.id %>"><%= t('Live screens') %></a><% } %>
     </div>
   <% } %>
 </div>
@@ -21,33 +21,33 @@
   <%# My club: the coach's competitors in time order, before their divisions. %>
   <section class="card" id="my-club">
     <div class="section-head">
-      <h2>Your athletes</h2>
+      <h2><%= t('Your athletes') %></h2>
       <%# One PDF per event, so a coach can print the kyorugi and poomsae lists separately. %>
       <div class="actions">
-        <% [['kyorugi', 'Kyorugi', hasKyorugi(competition)], ['poomsae', 'Poomsae', hasPoomsae(competition)]].filter(([, , has]) => has).forEach(([value, label]) => { %>
-          <a class="btn secondary" href="/competitions/<%= competition.id %>/bouts/my-club.pdf?event=<%= value %>">Download <%= label.toLowerCase() %> (PDF)</a>
+        <% [['kyorugi', t('Download kyorugi (PDF)'), hasKyorugi(competition)], ['poomsae', t('Download poomsae (PDF)'), hasPoomsae(competition)]].filter(([, , has]) => has).forEach(([value, label]) => { %>
+          <a class="btn secondary" href="/competitions/<%= competition.id %>/bouts/my-club.pdf?event=<%= value %>"><%= label %></a>
         <% }) %>
       </div>
     </div>
     <% if (competitors.length === 0) { %>
-      <p class="empty">None of your club's athletes are on the published bout list<%= filters.event ? ' for this event' : '' %> yet.</p>
+      <p class="empty"><%= filters.event ? t("None of your club's athletes are on the published bout list for this event yet.") : t("None of your club's athletes are on the published bout list yet.") %></p>
     <% } else { %>
-      <p class="sub"><%= competitors.length %> on the bout list, in the order they compete. Their divisions are below.</p>
+      <p class="sub"><%= t('{n} on the bout list, in the order they compete. Their divisions are below.', { n: competitors.length }) %></p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Athlete</th><th>Event</th><th>Division</th><th>Day</th><th>Court</th><th>Next</th><th>Time</th><th>Poomsae</th><th>Status</th></tr></thead>
+          <thead><tr><th><%= t('Athlete') %></th><th><%= t('Event') %></th><th><%= t('Division') %></th><th><%= t('Day') %></th><th><%= t('Court') %></th><th><%= t('Next') %></th><th><%= t('Time') %></th><th><%= t('Poomsae') %></th><th><%= t('Status') %></th></tr></thead>
           <tbody>
             <% competitors.forEach((c) => { %>
               <tr>
                 <td><strong><%= c.name %></strong></td>
-                <td><%= c.event %></td>
+                <td><%= t(c.event) %></td>
                 <td><%= c.division %></td>
                 <td class="nowrap"><%= c.dayLabel %></td>
-                <td class="nowrap"><%= c.court %></td>
-                <td class="nowrap"><%= c.next %></td>
+                <td class="nowrap"><%= tLabel(c.court) %></td>
+                <td class="nowrap"><%= tLabel(c.next) %></td>
                 <td class="nowrap"><%= c.time || '–' %></td>
                 <td><%= c.poomsae ? c.poomsae.join(' · ') : '–' %></td>
-                <td><%= c.status %></td>
+                <td><%= t(c.status) %></td>
               </tr>
             <% }) %>
           </tbody>
@@ -58,23 +58,23 @@
 <% } %>
 
 <% if (parts.length === 0) { %>
-  <% if (!competitors) { %><%- include('partials/empty', filters.q ? { message: `No one called "${filters.q}" is on the published bout list.`, href: clearSearch, label: 'Show everyone' } : { message: 'Nothing is published for these filters yet.', href: `/competitions/${competition.id}/bouts`, label: 'Show everything' }) %><% } %>
+  <% if (!competitors) { %><%- include('partials/empty', filters.q ? { message: t('No one called "{q}" is on the published bout list.', { q: filters.q }), href: clearSearch, label: t('Show everyone') } : { message: t('Nothing is published for these filters yet.'), href: `/competitions/${competition.id}/bouts`, label: t('Show everything') }) %><% } %>
 <% } else { %>
   <% const days = [...new Set(parts.map((p) => p.dayLabel || ''))]; %>
   <% if (!competitors) { %>
   <section class="card">
-    <h2>Running order</h2>
+    <h2><%= t('Running order') %></h2>
     <% days.forEach((day) => { const list = parts.filter((p) => (p.dayLabel || '') === day); %>
-      <h3><%= day && day !== '-' ? `Day ${day}` : 'Day to be set' %></h3>
+      <h3><%= day && day !== '-' ? t('Day {n}', { n: day }) : t('Day to be set') %></h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Court</th><th>Starts</th><th>Event</th><th>Division</th></tr></thead>
+          <thead><tr><th><%= t('Court') %></th><th><%= t('Starts') %></th><th><%= t('Event') %></th><th><%= t('Division') %></th></tr></thead>
           <tbody>
             <% list.forEach((p) => { %>
               <tr>
-                <td class="nowrap"><%= p.courtLabel %></td>
+                <td class="nowrap"><%= tLabel(p.courtLabel) %></td>
                 <td class="nowrap"><%= p.start || '–' %></td>
-                <td><%= p.event %><%= p.kind === 'list' ? ' order' : p.kind === 'bracket' ? ' bracket' : '' %></td>
+                <td><%= p.kind === 'list' ? t('{event} order', { event: t(p.event) }) : p.kind === 'bracket' ? t('{event} bracket', { event: t(p.event) }) : t(p.event) %></td>
                 <td><a href="#<%= p.anchor %>"><%= p.title %></a></td>
               </tr>
             <% }) %>

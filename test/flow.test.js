@@ -654,7 +654,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 36);
+  assert.equal(db.pragma('user_version', { simple: true }), 37);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -819,7 +819,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 36);
+  assert.equal(db.pragma('user_version', { simple: true }), 37);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -993,7 +993,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 36);
+  assert.equal(db.pragma('user_version', { simple: true }), 37);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1333,7 +1333,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 36);
+  assert.equal(db.pragma('user_version', { simple: true }), 37);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1613,7 +1613,7 @@ test('anyone logged in can update their name and phone', async () => {
   const page = await coach.get('/account');
   assert.equal(page.status, 200);
   assert.match(page.text, /My account/);
-  assert.match(page.text, /You coach for <strong>Tigers<\/strong>/);
+  assert.match(page.text, /You coach for Tigers\./);
 
   assert.equal((await post(coach, '/account/details', { full_name: '', phone: '1' }, '/account')).status, 400);
   await post(coach, '/account/details', { full_name: 'Coach Ana', phone: '555-9999' }, '/account');
@@ -1982,7 +1982,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 36);
+  assert.equal(db.pragma('user_version', { simple: true }), 37);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2262,7 +2262,7 @@ test('a competition can limit how many athletes one club enters in a division', 
     return db.prepare('SELECT * FROM registrations WHERE fighter_id = ?').get(fighter.id);
   };
 
-  assert.match((await tigers.get(form)).text, /Your club can enter at most <strong>2<\/strong> athletes in each division/);
+  assert.match((await tigers.get(form)).text, /Your club can enter at most 2 athletes in each division/);
   assert.ok(await enter(tigers, 'One', 48));
   assert.ok(await enter(tigers, 'Two', 48));
   assert.equal(await enter(tigers, 'Three', 48), undefined, 'a third in the same division is refused');
@@ -2286,7 +2286,7 @@ test('a competition can limit how many athletes one club enters in a division', 
   assert.equal((await post(admin, edit, { ...base, max_per_club_division: '0' }, `${edit}/edit`)).status, 400);
   await post(admin, edit, { ...base, max_per_club_division: '3' }, `${edit}/edit`);
   assert.equal(db.prepare('SELECT max_per_club_division AS n FROM competitions WHERE id = ?').get(compId).n, 3);
-  assert.match((await request(app).get(`/competitions/${compId}`)).text, /at most <strong>3<\/strong> athletes per division/);
+  assert.match((await request(app).get(`/competitions/${compId}`)).text, /at most 3 athletes per division/);
   await post(admin, edit, { ...base, max_per_club_division: '' }, `${edit}/edit`);
   assert.equal(db.prepare('SELECT max_per_club_division AS n FROM competitions WHERE id = ?').get(compId).n, null);
   assert.doesNotMatch((await request(app).get(`/competitions/${compId}`)).text, /athletes per division/);
@@ -2478,7 +2478,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 36);
+  assert.equal(db.pragma('user_version', { simple: true }), 37);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -3240,7 +3240,7 @@ test('coaches follow their club on the shared bout list, and uploads return to t
   // Home is the hub: the published competition's one main button is the club's bouts.
   const home = (await club.get('/home')).text;
   assert.match(home, new RegExp(`class="btn" href="/competitions/${compId}/bouts\\?club=mine">Our bouts<`));
-  assert.match(home, /<strong>\d+<\/strong> athletes?/);
+  assert.match(home, /<p>\d+ athletes?/);
 
   // A document opened from the entry page goes back there; anything else goes to the athlete list.
   // A new athlete, not entered yet, so their document can still be uploaded.

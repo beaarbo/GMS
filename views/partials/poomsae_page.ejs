@@ -3,14 +3,14 @@
   <div class="division-head">
     <h2><%= page.title %></h2>
     <p class="stats">
-      <% page.meta.forEach((line) => { const [label, value] = line.split(': '); %><span><%= label %>: <strong><%= value %></strong></span><% }) %>
+      <% page.meta.forEach((line) => { const [label, value] = line.split(': '); %><span><%= t(label) %>: <strong><%= value %></strong></span><% }) %>
     </p>
   </div>
   <% if (page.kind === 'list') { %>
-    <p class="sub">Performance order, drawn at random.</p>
+    <p class="sub"><%= t('Performance order, drawn at random.') %></p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th class="num">#</th><th>Athletes</th><th>Club</th><th>Time</th></tr></thead>
+        <thead><tr><th class="num">#</th><th><%= t('Athletes') %></th><th><%= t('Club') %></th><th><%= t('Time') %></th></tr></thead>
         <tbody>
           <% page.performers.forEach((p, i) => { %><tr<%- highlightClubId && p.clubId === highlightClubId ? ' class="own-row"' : '' %>><td class="num"><%= i + 1 %></td><td><strong><%= p.name %></strong></td><td><%= p.club %></td><td class="nowrap"><%= p.time || '–' %></td></tr><% }) %>
         </tbody>

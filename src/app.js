@@ -14,6 +14,7 @@ const { createLiveUpdates } = require('./live');
 const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
 const { MAX_IMPORT_BYTES } = require('./athleteImport');
 const { officialAccess, competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
+const { LANGUAGES, LANGUAGE_COOKIE, isLanguage, localeOf, translator, pickLanguage, readCookie } = require('./i18n');
 const publicRoutes = require('./routes/public');
 const authRoutes = require('./routes/auth');
 const clubRoutes = require('./routes/club');
@@ -86,9 +87,9 @@ function tokensMatch(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
-function formatDate(value) {
+function formatDate(value, locale = 'en-GB') {
   if (!value) return '';
-  return new Date(`${value}T00:00:00Z`).toLocaleDateString('en-GB', {
+  return new Date(`${value}T00:00:00Z`).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -241,7 +242,13 @@ function createApp({
   });
 
   function baseLocals(req) {
+    // The language before the account is known (pages drawn early, like Form expired).
+    const lang = pickLanguage({ cookie: readCookie(req.headers.cookie, LANGUAGE_COOKIE), acceptLanguage: req.headers['accept-language'] });
     return {
+      lang,
+      t: translator(lang),
+      languages: LANGUAGES,
+      currentUrl: req.originalUrl,
       // The Settings page: site name, footer, privacy and registration rules.
       site: loadSettings(db),
       emailKinds: EMAIL_KINDS,
@@ -301,7 +308,7 @@ function createApp({
     if (req.session.userId) {
       const user = db
         .prepare(
-          `SELECT u.id, u.email, u.role, u.full_name, u.club_id, c.name AS club_name, u.theme,
+          `SELECT u.id, u.email, u.role, u.full_name, u.club_id, c.name AS club_name, u.theme, u.language,
              u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password,
              u.account_name, u.official_permissions, u.official_competitions, u.official_station,
              (SELECT COUNT(*) FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL) AS unread
@@ -321,6 +328,34 @@ function createApp({
       res.locals.user = req.user;
     }
     req.site = res.locals.site;
+    // The page language: the visitor's choice (cookie or account), else the browser's.
+    const lang = pickLanguage({ cookie: readCookie(req.headers.cookie, LANGUAGE_COOKIE), account: req.user && req.user.language, acceptLanguage: req.headers['accept-language'] });
+    const locale = localeOf(lang);
+    // Emails and notices follow the account's language: until one is picked, the one shown now.
+    if (req.user && !req.user.language) {
+      db.prepare('UPDATE users SET language = ? WHERE id = ?').run(lang, req.user.id);
+      req.user.language = lang;
+    }
+    req.lang = lang;
+    req.t = translator(lang);
+    Object.assign(res.locals, {
+      lang,
+      t: req.t,
+      languages: LANGUAGES,
+      currentUrl: req.originalUrl,
+      statusLabel: (status) => req.t(`${String(status).charAt(0).toUpperCase()}${String(status).slice(1)}`),
+      formatDate: (value) => formatDate(value, locale),
+      postDate: (value) => new Date(`${String(value).replace(' ', 'T')}Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }),
+      eventDatesText: (c) => formatEventDates(getEventDates(db, c.competition_id ?? c.id), locale),
+      deadlineText: (c) => `${formatDate(c.registration_deadline, locale)}, ${c.registration_deadline_time}`,
+      timeLeft: (c) => timeLeft(c, req.t),
+      // Labels built in services ("Court 2", "Bout 14", "No court") in the page language.
+      tLabel: (text) => {
+        const s = String(text ?? '');
+        const whole = req.t(s);
+        return whole !== s ? whole : s.replace(/\b(Court|Bout) (\d+)/g, (all, word, n) => req.t(`${word} {n}`, { n }));
+      },
+    });
     res.locals.flash = req.session.flash || [];
     delete req.session.flash;
     req.flash = (type, text) => {
@@ -397,6 +432,18 @@ function createApp({
 
   app.use(publicRoutes);
   app.use(authRoutes);
+  // The footer's language switch: remembered in a cookie, and on the account when logged in.
+  app.post('/language', (req, res) => {
+    const code = String(req.body.language || '');
+    if (isLanguage(code)) {
+      res.cookie(LANGUAGE_COOKIE, code, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true, secure: production });
+      if (req.user) db.prepare('UPDATE users SET language = ? WHERE id = ?').run(code, req.user.id);
+    }
+    const back = String(req.body.back || '/');
+    // Only a path on this site, never "//elsewhere" or "/\elsewhere".
+    return res.redirect(/^\/(?![/\\])/.test(back) ? back : '/');
+  });
+
   app.use('/home', coachHomeRoutes);
   app.use('/club', clubRoutes);
   app.use('/coach', coachRoutes);

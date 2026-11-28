@@ -49,10 +49,13 @@ function isRegistrationOpen(competition) {
 // Runs on each request, so a competition closes by itself when its deadline passes.
 // In-app notices, shown on the Notifications page. They go to everyone named,
 // whatever their email choices, and are kept for 90 days.
+// text is a string, or (t) => string to write it in each person's own language.
 function addNotifications(db, userIds, text, link = null) {
   const insert = db.prepare('INSERT INTO notifications (user_id, text, link) VALUES (?, ?, ?)');
+  const languageOf = db.prepare('SELECT language FROM users WHERE id = ?');
+  const { translator } = require('./i18n');
   db.transaction(() => {
-    [...new Set(userIds)].forEach((id) => insert.run(id, text, link));
+    [...new Set(userIds)].forEach((id) => insert.run(id, typeof text === 'function' ? text(translator((languageOf.get(id) || {}).language)) : text, link));
     db.prepare("DELETE FROM notifications WHERE at < datetime('now', '-90 days')").run();
   })();
   signalUsers(db, userIds);
@@ -185,12 +188,13 @@ function closeExpiredCompetitions(db) {
   });
 }
 
-function timeLeft(competition) {
+// t: the page's translator (English when left out).
+function timeLeft(competition, t = require('./i18n').translator('en')) {
   const closesAt = new Date(`${competition.registration_deadline}T${competition.registration_deadline_time}:59`);
   const hours = Math.floor((closesAt.getTime() - Date.now()) / 3600000);
-  if (hours >= 48) return `${Math.floor(hours / 24)} days left`;
-  if (hours >= 2) return `${hours} hours left`;
-  return 'Closing soon';
+  if (hours >= 48) return t('{n} days left', { n: Math.floor(hours / 24) });
+  if (hours >= 2) return t('{n} hours left', { n: hours });
+  return t('Closing soon');
 }
 
 function loadDivisionSetup(db, competitionId) {

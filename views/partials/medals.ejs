@@ -2,13 +2,13 @@
     medalHint and highlightClubId (a coach's own club, highlighted). %>
 <% const ownClub = typeof highlightClubId === 'undefined' ? null : highlightClubId; %>
 <section class="card">
-  <h2><%= typeof medalTitle === 'undefined' ? 'Medal standings' : medalTitle %></h2>
+  <h2><%= typeof medalTitle === 'undefined' ? t('Medal standings') : medalTitle %></h2>
   <% if (medals.table.length === 0) { %>
-    <p class="empty">No medals yet.</p>
+    <p class="empty"><%= t('No medals yet.') %></p>
   <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Club</th><th class="medal-count">Gold</th><th class="medal-count">Silver</th><th class="medal-count">Bronze</th><th class="medal-count">Total</th></tr></thead>
+        <thead><tr><th><%= t('Club') %></th><th class="medal-count"><%= t('Gold') %></th><th class="medal-count"><%= t('Silver') %></th><th class="medal-count"><%= t('Bronze') %></th><th class="medal-count"><%= t('Total') %></th></tr></thead>
         <tbody>
           <% medals.table.forEach((row) => { %>
             <tr<%- ownClub && ownClub === row.clubId ? ' class="own-row"' : '' %>>
@@ -22,6 +22,6 @@
         </tbody>
       </table>
     </div>
-    <p class="hint"><%= typeof medalHint === 'undefined' ? "Each losing semifinalist gets bronze. Athletes alone in a division aren't counted." : medalHint %></p>
+    <p class="hint"><%= typeof medalHint === 'undefined' ? t("Each losing semifinalist gets bronze. Athletes alone in a division aren't counted.") : medalHint %></p>
   <% } %>
 </section>

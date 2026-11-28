@@ -104,6 +104,7 @@ test('the main screen\'s calling band shows at most 12, then how many more', asy
     competition: { id: 1, name: 'Cup' }, day: 1, dayLabel: 'Day 1', refreshSeconds: 15, updatedAt: '09:00', free: false, queue: [],
     courts: [{ court: 1, label: 'Court 1', now: null, next: null, done: 0, total: 20 }],
     call: { text: 'bouts 1-20', at: '09:00', bouts, division: null, division_key: null },
+    lang: 'en', t: require('../src/i18n').translator('en'), tLabel: (s) => s,
   });
   assert.equal((html.match(/class="screen-number">/g) || []).length, 12);
   assert.match(html, /\+8 more on the call screen/);

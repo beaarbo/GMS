@@ -2,7 +2,7 @@
 <% const tabHref = (value) => `/admin/competitions/${competition.id}/${page}${value ? `?event=${value}` : ''}`; %>
 <% const tabCurrent = (on) => (on ? ' class="current-filter" aria-current="page"' : ''); %>
 <p class="stats">
-  <a href="<%= tabHref(null) %>"<%- tabCurrent(!event) %>>Both events</a>
-  <a href="<%= tabHref('kyorugi') %>"<%- tabCurrent(event === 'kyorugi') %>>Kyorugi</a>
-  <a href="<%= tabHref('poomsae') %>"<%- tabCurrent(event === 'poomsae') %>>Poomsae</a>
+  <a href="<%= tabHref(null) %>"<%- tabCurrent(!event) %>><%= t('Both events') %></a>
+  <a href="<%= tabHref('kyorugi') %>"<%- tabCurrent(event === 'kyorugi') %>><%= t('Kyorugi') %></a>
+  <a href="<%= tabHref('poomsae') %>"<%- tabCurrent(event === 'poomsae') %>><%= t('Poomsae') %></a>
 </p>

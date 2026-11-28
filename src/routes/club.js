@@ -113,7 +113,7 @@ router.post('/fighters', (req, res) => {
     .run({ ...values, club_id: req.user.club_id });
   req.logActivity('athlete.added', `Added ${values.first_name} ${values.last_name} to ${req.user.club_name}`);
   const label = documentLabel(documentTypeFor(values.belt_rank));
-  req.flash('success', `${values.first_name} ${values.last_name} added. Now upload their ${label}, which they need to enter competitions.`);
+  req.flash('success', req.t('{name} added. Now upload their {document}, which they need to enter competitions.', { name: `${values.first_name} ${values.last_name}`, document: req.t(label) }));
   return res.redirect(`/club/fighters/${fighterId}/document`);
 });
 
@@ -299,11 +299,11 @@ router.post('/fighters/upload', (req, res) => {
     if (!fighter || file.size === 0) return;
     const name = `${fighter.first_name} ${fighter.last_name}`;
     if (field[1] === 'document') {
-      if (documentLocked(db, fighter.id)) return refused.push(`${name}: the document is locked by an approved entry`);
+      if (documentLocked(db, fighter.id)) return refused.push(`${name}: ${req.t('the document is locked by an approved entry')}`);
       const type = acceptedDocument(file.buffer, req.site.documentTypes);
-      if (!type) return refused.push(`${name}: ${file.originalname} isn't accepted, upload ${acceptedDocumentText(req.site.documentTypes)}`);
+      if (!type) return refused.push(`${name}: ${req.t("{file} isn't accepted, upload {types}", { file: file.originalname, types: req.t(acceptedDocumentText(req.site.documentTypes)) })}`);
       const small = cardPictureProblem(file.buffer);
-      if (small) return refused.push(`${name}: ${small}`);
+      if (small) return refused.push(`${name}: ${req.t(small)}`);
       saveFighterDocument(db, fighter, { data: file.buffer, contentType: type.contentType, userId: req.user.id });
       req.logActivity('document.uploaded', `Uploaded the ${documentLabel(documentTypeFor(fighter.belt_rank))} for ${name} (${req.user.club_name})`);
       afterNewCard(req, fighter);
@@ -311,19 +311,19 @@ router.post('/fighters/upload', (req, res) => {
       return undefined;
     }
     const type = detectPhotoType(file.buffer);
-    if (!type) return refused.push(`${name}: the photo must be a JPG or PNG`);
-    if (file.size > MAX_ICON_BYTES) return refused.push(`${name}: the photo is over the 1 MB limit`);
+    if (!type) return refused.push(`${name}: ${req.t('the photo must be a JPG or PNG')}`);
+    if (file.size > MAX_ICON_BYTES) return refused.push(`${name}: ${req.t('the photo is over the 1 MB limit')}`);
     saveFighterPhoto(db, fighter.id, { data: file.buffer, contentType: type.contentType, userId: req.user.id });
     req.logActivity('athlete.photo', `Uploaded a photo of ${name} (${req.user.club_name})`);
     saved.photo += 1;
     return undefined;
   });
-  const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const count = (n, one, many) => (n === 1 ? req.t(one) : req.t(many, { n }));
   if (saved.document + saved.photo > 0) {
-    const parts = [[saved.document, 'document'], [saved.photo, 'photo']].filter(([n]) => n > 0).map(([n, one]) => count(n, one));
-    req.flash('success', `Saved ${parts.join(' and ')}.`);
+    const parts = [[saved.document, '1 document', '{n} documents'], [saved.photo, '1 photo', '{n} photos']].filter(([n]) => n > 0).map(([n, one, many]) => count(n, one, many));
+    req.flash('success', req.t('Saved {list}.', { list: parts.join(req.t(' and ')) }));
   }
-  if (refused.length > 0) req.flash('error', `Not saved: ${refused.join('; ')}.`);
+  if (refused.length > 0) req.flash('error', req.t('Not saved: {list}.', { list: refused.join('; ') }));
   if (saved.document + saved.photo + refused.length === 0) req.flash('error', 'Choose some files first.');
   return res.redirect(back);
 });
@@ -365,7 +365,7 @@ router.post('/fighters/:id(\\d+)/photo', (req, res) => {
   if (!type) return photoPage(req, res, fighter, 400, 'That file type is not accepted. Upload a JPG or PNG photo.');
   saveFighterPhoto(req.app.locals.db, fighter.id, { data: req.file.buffer, contentType: type.contentType, userId: req.user.id });
   req.logActivity('athlete.photo', `Uploaded a photo of ${fighter.first_name} ${fighter.last_name} (${req.user.club_name})`);
-  req.flash('success', `Photo saved for ${fighter.first_name} ${fighter.last_name}.`);
+  req.flash('success', req.t('Photo saved for {name}.', { name: `${fighter.first_name} ${fighter.last_name}` }));
   return res.redirect('/club');
 });
 
@@ -374,7 +374,7 @@ router.post('/fighters/:id(\\d+)/photo/delete', (req, res) => {
   if (!fighter) return notFound(res);
   if (deleteFighterPhoto(req.app.locals.db, fighter.id)) {
     req.logActivity('athlete.photo_removed', `Removed the photo of ${fighter.first_name} ${fighter.last_name} (${req.user.club_name})`);
-    req.flash('success', `Photo removed for ${fighter.first_name} ${fighter.last_name}.`);
+    req.flash('success', req.t('Photo removed for {name}.', { name: `${fighter.first_name} ${fighter.last_name}` }));
   }
   return res.redirect('/club');
 });
@@ -410,7 +410,8 @@ router.post('/fighters/:id(\\d+)/document', (req, res) => {
   saveFighterDocument(db, fighter, { data: req.file.buffer, contentType: type.contentType, userId: req.user.id });
   const label = documentLabel(documentTypeFor(fighter.belt_rank));
   req.logActivity('document.uploaded', `Uploaded the ${label} for ${fighter.first_name} ${fighter.last_name} (${req.user.club_name})`);
-  req.flash('success', `${label[0].toUpperCase()}${label.slice(1)} saved for ${fighter.first_name} ${fighter.last_name}.`);
+  const saved = req.t('{document} saved for {name}.', { document: req.t(label), name: `${fighter.first_name} ${fighter.last_name}` });
+  req.flash('success', `${saved[0].toUpperCase()}${saved.slice(1)}`);
   afterNewCard(req, fighter);
   return res.redirect(entryPageBack(req.query.back) || '/club');
 });
@@ -432,8 +433,8 @@ function afterNewCard(req, fighter) {
     req.logActivity('card.reopened', `${name} (${req.user.club_name}) has a new card: ${c.count} entr${c.count === 1 ? 'y' : 'ies'} back for review`, c.id);
     addNotifications(db, adminIds(db), `${name} (${req.user.club_name}) has a new card for ${c.name}: check it.`, `/admin/competitions/${c.id}/cards?fighter=${fighter.id}`);
   });
-  if (reopened.length > 0) req.flash('success', `${name}'s entries for ${reopened.map((c) => c.name).join(', ')} are back for review with the new card.`);
-  if (locked.length > 0) req.flash('error', `The bout list for ${locked.join(', ')} is already drawn, so ${name}'s refused entry stays refused. Contact the organiser.`);
+  if (reopened.length > 0) req.flash('success', req.t("{name}'s entries for {competitions} are back for review with the new card.", { name, competitions: reopened.map((c) => c.name).join(', ') }));
+  if (locked.length > 0) req.flash('error', req.t("The bout list for {competitions} is already drawn, so {name}'s refused entry stays refused. Contact the organiser.", { name, competitions: locked.join(', ') }));
 }
 
 router.get('/fighters/:id(\\d+)/edit', (req, res) => {
@@ -478,7 +479,7 @@ router.post('/fighters/:id(\\d+)', (req, res) => {
   // A grading card can't prove a black belt, or the other way round.
   if (documentTypeFor(values.belt_rank) !== documentTypeFor(fighter.belt_rank)) {
     db.prepare('DELETE FROM fighter_documents WHERE fighter_id = ?').run(fighter.id);
-    req.flash('success', `Athlete updated. Their new belt needs a ${documentLabel(documentTypeFor(values.belt_rank))}, so please upload one.`);
+    req.flash('success', req.t('Athlete updated. Their new belt needs a {document}, so please upload one.', { document: req.t(documentLabel(documentTypeFor(values.belt_rank))) }));
     return res.redirect(`/club/fighters/${fighter.id}/document`);
   }
   req.flash('success', 'Athlete updated.');
@@ -573,13 +574,13 @@ router.post('/competitions/:id(\\d+)/enter', (req, res) => {
         approved.push(reg.id);
       }
     } else {
-      req.flash('error', `${fighter.first_name} ${fighter.last_name}: ${result.error}`);
+      req.flash('error', `${fighter.first_name} ${fighter.last_name}: ${req.t(result.error)}`);
     }
   });
   notifyRegistrationDecisions(req.app.locals.notify, competition, approved, 'approved');
   const waiting = entered - approved.length;
-  if (approved.length > 0) req.flash('success', `${approved.length} athlete${approved.length === 1 ? '' : 's'} approved straight away: card already checked.`);
-  if (waiting > 0) req.flash('success', `${waiting} athlete${waiting === 1 ? '' : 's'} submitted for approval.`);
+  if (approved.length > 0) req.flash('success', approved.length === 1 ? req.t('1 athlete approved straight away: card already checked.') : req.t('{n} athletes approved straight away: card already checked.', { n: approved.length }));
+  if (waiting > 0) req.flash('success', waiting === 1 ? req.t('1 athlete submitted for approval.') : req.t('{n} athletes submitted for approval.', { n: waiting }));
   return res.redirect(back);
 });
 
@@ -703,14 +704,15 @@ router.post('/competitions/:id(\\d+)/poomsae/enter', (req, res) => {
         approved.push(getPoomsaeEntry(db, competition.id, result.id));
       }
     } else {
-      req.flash('error', `${names || POOMSAE_EVENTS[event].label}: ${result.error}`);
+      req.flash('error', `${names || req.t(POOMSAE_EVENTS[event].label)}: ${req.t(result.error)}`);
     }
   });
   notifyPoomsaeDecisions(req.app.locals.notify, competition, approved, 'approved');
-  const label = POOMSAE_EVENTS[event].label.toLowerCase();
+  const label = req.t(POOMSAE_EVENTS[event].label).toLowerCase();
   const waiting = entered - approved.length;
-  if (approved.length > 0) req.flash('success', `${approved.length} ${label} entr${approved.length === 1 ? 'y' : 'ies'} approved straight away: cards already checked.`);
-  if (waiting > 0) req.flash('success', `${waiting} ${label} entr${waiting === 1 ? 'y' : 'ies'} submitted for approval.`);
+  const n = (count, one, many) => (count === 1 ? req.t(one, { event: label }) : req.t(many, { event: label, n: count }));
+  if (approved.length > 0) req.flash('success', n(approved.length, '1 {event} entry approved straight away: cards already checked.', '{n} {event} entries approved straight away: cards already checked.'));
+  if (waiting > 0) req.flash('success', n(waiting, '1 {event} entry submitted for approval.', '{n} {event} entries submitted for approval.'));
   return res.redirect(poomsaePath(competition));
 });
 

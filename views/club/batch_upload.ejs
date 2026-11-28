@@ -1,60 +1,60 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/club">Athletes</a></p>
+<p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
 <div class="page-head">
   <div>
-    <h1>Upload documents and photos</h1>
-    <p class="sub">Add files for several athletes, then save them together. Nothing is saved until you press Save all.</p>
+    <h1><%= t('Upload documents and photos') %></h1>
+    <p class="sub"><%= t('Add files for several athletes, then save them together. Nothing is saved until you press Save all.') %></p>
   </div>
   <div class="actions">
-    <a class="btn secondary" href="/club/fighters/file-names.xlsx">File names to use (Excel)</a>
+    <a class="btn secondary" href="/club/fighters/file-names.xlsx"><%= t('File names to use (Excel)') %></a>
   </div>
 </div>
 
 <% const documentAccept = { any: 'image/jpeg,image/png,image/webp,application/pdf', images: 'image/jpeg,image/png,image/webp', pdf: 'application/pdf' }[site.documentTypes]; %>
 <% if (fighters.length === 0) { %>
-  <%- include('../partials/empty', { message: 'Add your athletes first. Their documents and photos come after.', href: '/club/fighters/new', label: 'Add athlete' }) %>
+  <%- include('../partials/empty', { message: t('Add your athletes first. Their documents and photos come after.'), href: '/club/fighters/new', label: t('Add athlete') }) %>
 <% } else { %>
   <form method="post" action="/club/fighters/upload" enctype="multipart/form-data" class="batch-upload" data-batch-upload data-max-files="<%= maxFiles %>" data-max-bytes="<%= maxBytes %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
 
     <%# Shown by public/app.js: many files at once, put into the rows below by name. %>
     <section class="card batch-pick" data-batch-pick hidden>
-      <h2>Choose many files</h2>
-      <p class="sub">Pick or drop all the files at once. Each goes to the athlete whose first and last names are in its file name. "photo" in the name makes it the photo, and "card", "grading" or "certificate" the document. Check the rows below before you save.</p>
+      <h2><%= t('Choose many files') %></h2>
+      <p class="sub"><%= t('Pick or drop all the files at once. Each goes to the athlete whose first and last names are in its file name. "photo" in the name makes it the photo, and "card", "grading" or "certificate" the document. Check the rows below before you save.') %></p>
       <label class="batch-drop">
-        <span class="btn secondary">Choose files</span>
-        <span class="hint">or drop them here</span>
+        <span class="btn secondary"><%= t('Choose files') %></span>
+        <span class="hint"><%= t('or drop them here') %></span>
         <input class="visually-hidden" type="file" multiple accept="<%= documentAccept %>,image/jpeg,image/png" data-batch-files>
       </label>
       <p class="batch-count" aria-live="polite" data-batch-count></p>
       <div data-batch-unmatched hidden>
-        <h3>To check</h3>
-        <p class="hint">These didn't match one athlete. Choose who each belongs to, or leave it out.</p>
+        <h3><%= t('To check') %></h3>
+        <p class="hint"><%= t("These didn't match one athlete. Choose who each belongs to, or leave it out.") %></p>
         <ul class="batch-unmatched"></ul>
       </div>
     </section>
 
     <section class="card">
-      <h2>Athletes</h2>
-      <p class="sub">Up to <%= maxFiles %> files (<%= Math.round(maxBytes / 1024 / 1024) %> MB) each time you save. Documents: <%= documentsText %>, up to 5 MB. Photos: JPG or PNG, up to 1 MB.</p>
+      <h2><%= t('Athletes') %></h2>
+      <p class="sub"><%= t('Up to {n} files ({mb} MB) each time you save. Documents: {types}, up to 5 MB. Photos: JPG or PNG, up to 1 MB; bigger phone photos are made smaller for you.', { n: maxFiles, mb: Math.round(maxBytes / 1024 / 1024), types: t(documentsText) }) %></p>
       <div class="table-wrap">
         <table class="batch-table">
-          <thead><tr><th>Athlete</th><th>Document</th><th>Photo</th></tr></thead>
+          <thead><tr><th><%= t('Athlete') %></th><th><%= t('Document') %></th><th><%= t('Photo') %></th></tr></thead>
           <tbody>
             <% fighters.forEach((f) => { const name = `${f.first_name} ${f.last_name}`; %>
               <tr data-batch-row data-id="<%= f.id %>" data-first="<%= f.first_name %>" data-last="<%= f.last_name %>" data-name="<%= f.last_name %>, <%= f.first_name %>">
-                <td><strong><%= f.last_name %>, <%= f.first_name %></strong><br><span class="hint"><%= f.label %></span></td>
+                <td><strong><%= f.last_name %>, <%= f.first_name %></strong><br><span class="hint"><%= t(f.label) %></span></td>
                 <td>
                   <% if (f.locked) { %>
-                    <span class="badge closed">Locked</span><br><span class="hint">An approved entry holds it.</span>
+                    <span class="badge closed"><%= t('Locked') %></span><br><span class="hint"><%= t('An approved entry holds it.') %></span>
                   <% } else { %>
-                    <span class="badge <%= f.document_type ? 'approved' : 'pending' %>"><%= f.document_type ? 'Uploaded' : 'Missing' %></span>
-                    <input type="file" name="document_<%= f.id %>" accept="<%= documentAccept %>" aria-label="<%= f.label %> for <%= name %>">
+                    <span class="badge <%= f.document_type ? 'approved' : 'pending' %>"><%= f.document_type ? t('Uploaded') : t('Missing') %></span>
+                    <input type="file" name="document_<%= f.id %>" accept="<%= documentAccept %>" aria-label="<%= t('{document} for {name}', { document: t(f.label), name }) %>">
                   <% } %>
                 </td>
                 <td>
-                  <span class="badge <%= f.photo_at ? 'approved' : 'closed' %>"><%= f.photo_at ? 'Has photo' : 'No photo' %></span>
-                  <input type="file" name="photo_<%= f.id %>" accept="image/jpeg,image/png" aria-label="Photo of <%= name %>">
+                  <span class="badge <%= f.photo_at ? 'approved' : 'closed' %>"><%= f.photo_at ? t('Has photo') : t('No photo') %></span>
+                  <input type="file" name="photo_<%= f.id %>" accept="image/jpeg,image/png" data-shrink-photo="1048576" aria-label="<%= t('Photo of {name}', { name }) %>">
                 </td>
               </tr>
             <% }) %>
@@ -62,8 +62,8 @@
         </table>
       </div>
       <div class="actions">
-        <button class="btn" type="submit">Save all</button>
-        <a class="btn secondary" href="/club">Cancel</a>
+        <button class="btn" type="submit"><%= t('Save all') %></button>
+        <a class="btn secondary" href="/club"><%= t('Cancel') %></a>
       </div>
     </section>
   </form>

@@ -1,49 +1,49 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/club">Athletes</a></p>
+<p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
 <div class="page-head">
   <div>
     <h1><%= competition.name %></h1>
-    <p class="sub"><%= eventDatesText(competition) %> · <%= competition.venue %> · Registration deadline: <%= deadlineText(competition) %> · <%= open ? timeLeft(competition) : 'Closed' %></p>
-    <% if (competition.max_per_club_division) { %><p class="sub">Your club can enter at most <strong><%= competition.max_per_club_division %></strong> athlete<%= competition.max_per_club_division === 1 ? '' : 's' %> in each division.</p><% } %>
+    <p class="sub"><%= eventDatesText(competition) %> · <%= competition.venue %> · <%= t('Registration deadline: {date}', { date: deadlineText(competition) }) %> · <%= open ? timeLeft(competition) : t('Closed') %></p>
+    <% if (competition.max_per_club_division) { %><p class="sub"><%= competition.max_per_club_division === 1 ? t('Your club can enter at most 1 athlete in each division.') : t('Your club can enter at most {n} athletes in each division.', { n: competition.max_per_club_division }) %></p><% } %>
   </div>
   <div class="actions">
-    <% if (hasPoomsae(competition)) { %><a class="btn" href="/club/competitions/<%= competition.id %>/poomsae">Poomsae entries</a><% } %>
-    <% if (competition.bouts_published_at || competition.poomsae_published_at || competition.poomsae_brackets_published_at) { %><a class="btn" href="/competitions/<%= competition.id %>/bouts?club=mine">Our bouts</a><% } %>
-    <a class="btn secondary" href="/competitions/<%= competition.id %>">View division rules</a>
+    <% if (hasPoomsae(competition)) { %><a class="btn" href="/club/competitions/<%= competition.id %>/poomsae"><%= t('Poomsae entries') %></a><% } %>
+    <% if (competition.bouts_published_at || competition.poomsae_published_at || competition.poomsae_brackets_published_at) { %><a class="btn" href="/competitions/<%= competition.id %>/bouts?club=mine"><%= t('Our bouts') %></a><% } %>
+    <a class="btn secondary" href="/competitions/<%= competition.id %>"><%= t('View division rules') %></a>
   </div>
 </div>
 
 <section class="card">
-  <h2>Enter athletes<%= hasPoomsae(competition) ? ' for kyorugi' : '' %></h2>
+  <h2><%= hasPoomsae(competition) ? t('Enter athletes for kyorugi') : t('Enter athletes') %></h2>
   <% if (!open) { %>
-    <p class="empty">Registration for this competition closed. The deadline was <%= deadlineText(competition) %>.</p>
+    <p class="empty"><%= t('Registration for this competition closed. The deadline was {date}.', { date: deadlineText(competition) }) %></p>
   <% } else if (available.length === 0) { %>
-    <p class="empty">All your athletes are entered, or you haven't added any yet. <a href="/club/fighters/new">Add an athlete</a>.</p>
+    <p class="empty"><%= t("All your athletes are entered, or you haven't added any yet.") %> <a href="/club/fighters/new"><%= t('Add an athlete') %></a>.</p>
   <% } else { %>
-    <p class="sub">Tick each athlete and choose their weight class. The system works out their age and belt division, and the host then approves it.</p>
+    <p class="sub"><%= t('Tick each athlete and choose their weight class. The system works out their age and belt division, and the host then approves it.') %></p>
     <form method="post" action="/club/competitions/<%= competition.id %>/enter">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Enter</th><th>Athlete</th><th>Gender</th><th>Age at event</th><th>Belt</th><th>Weight class</th></tr></thead>
+          <thead><tr><th><%= t('Enter') %></th><th><%= t('Athlete') %></th><th><%= t('Gender') %></th><th><%= t('Age at event') %></th><th><%= t('Belt') %></th><th><%= t('Weight class') %></th></tr></thead>
           <tbody>
             <% available.forEach((f) => { %>
               <tr>
-                <td><input type="checkbox" name="fighter_ids" value="<%= f.id %>" aria-label="Enter <%= f.first_name %> <%= f.last_name %>" <%= f.options.ok && f.hasDocument ? '' : 'disabled' %>></td>
+                <td><input type="checkbox" name="fighter_ids" value="<%= f.id %>" aria-label="<%= t('Enter {name}', { name: `${f.first_name} ${f.last_name}` }) %>" <%= f.options.ok && f.hasDocument ? '' : 'disabled' %>></td>
                 <td><strong><%= f.last_name %>, <%= f.first_name %></strong></td>
-                <td><%= GENDERS[f.gender] %></td>
+                <td><%= t(GENDERS[f.gender]) %></td>
                 <td class="num"><%= f.age %></td>
-                <td><%= beltName(f.belt_rank) %></td>
+                <td><%= t(beltName(f.belt_rank)) %></td>
                 <td>
                   <% if (f.options.ok && !f.hasDocument) { %>
-                    <a class="btn small" href="/club/fighters/<%= f.id %>/document?back=<%= encodeURIComponent(`/club/competitions/${competition.id}`) %>">Upload <%= documentLabel(documentTypeFor(f.belt_rank)) %> first</a>
+                    <a class="btn small" href="/club/fighters/<%= f.id %>/document?back=<%= encodeURIComponent(`/club/competitions/${competition.id}`) %>"><%= t('Upload {document} first', { document: t(documentLabel(documentTypeFor(f.belt_rank))) }) %></a>
                   <% } else if (f.options.ok) { %>
-                    <select class="weight-select" name="weight_class_<%= f.id %>" aria-label="Weight class of <%= f.first_name %> <%= f.last_name %>">
-                      <option value="">Select</option>
+                    <select class="weight-select" name="weight_class_<%= f.id %>" aria-label="<%= t('Weight class of {name}', { name: `${f.first_name} ${f.last_name}` }) %>">
+                      <option value=""><%= t('Select') %></option>
                       <% f.options.classes.forEach((c) => { %><option value="<%= c.id %>" <%= f.lastClassId === c.id ? 'selected' : '' %>><%= c.label %></option><% }) %>
                     </select>
                   <% } else { %>
-                    <span class="hint"><%= f.options.error %></span>
+                    <span class="hint"><%= t(f.options.error) %></span>
                   <% } %>
                 </td>
               </tr>
@@ -51,41 +51,41 @@
           </tbody>
         </table>
       </div>
-      <button class="btn" type="submit">Submit for approval</button>
+      <button class="btn" type="submit"><%= t('Submit for approval') %></button>
     </form>
   <% } %>
 </section>
 
 <section class="card">
-  <h2>Your entries</h2>
+  <h2><%= t('Your entries') %></h2>
   <% if (registrations.length === 0) { %>
-    <p class="empty">You haven't entered any athletes yet.</p>
+    <p class="empty"><%= t("You haven't entered any athletes yet.") %></p>
   <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Athlete</th><th>Division</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th><%= t('Athlete') %></th><th><%= t('Division') %></th><th><%= t('Status') %></th><th></th></tr></thead>
         <tbody>
           <% registrations.forEach((r) => { %>
             <tr>
               <td><strong><%= r.last_name %>, <%= r.first_name %></strong></td>
-              <td><%= GENDERS[r.gender] %> · <%= r.age_group %> · <%= r.belt_group %> · <%= r.weight_class %></td>
+              <td><%= t(GENDERS[r.gender]) %> · <%= r.age_group %> · <%= r.belt_group %> · <%= r.weight_class %></td>
               <td>
                 <%# One badge for where the entry stands now, latest news first; the reasons underneath. %>
-                <% const [badgeClass, badgeText] = r.withdrawn_at ? ['closed', 'Withdrawn by the organiser']
-                  : r.weigh_status === 'disqualified' ? ['rejected', 'Disqualified at weigh-in']
-                  : r.weigh_status === 'no_show' ? ['closed', 'No-show at weigh-in']
-                  : r.weigh_status === 'passed' ? ['approved', r.entered_weight_class_id ? 'Moved at weigh-in' : 'Made weight']
+                <% const [badgeClass, badgeText] = r.withdrawn_at ? ['closed', t('Withdrawn by the organiser')]
+                  : r.weigh_status === 'disqualified' ? ['rejected', t('Disqualified at weigh-in')]
+                  : r.weigh_status === 'no_show' ? ['closed', t('No-show at weigh-in')]
+                  : r.weigh_status === 'passed' ? ['approved', r.entered_weight_class_id ? t('Moved at weigh-in') : t('Made weight')]
                   : [r.status, statusLabel(r.status)]; %>
                 <span class="badge <%= badgeClass %>"><%= badgeText %></span>
                 <% if (r.withdrawn_at && r.withdrawal_note) { %><div class="hint"><%= r.withdrawal_note %></div><% } %>
-                <% if (r.merged_from) { %><div class="hint">Moved to this division by the organiser, so they have an opponent.</div><% } %>
+                <% if (r.merged_from) { %><div class="hint"><%= t('Moved to this division by the organiser, so they have an opponent.') %></div><% } %>
                 <% if (r.review_note) { %><div class="hint"><%= r.review_note %></div><% } %>
               </td>
               <td>
                 <% if (r.status === 'pending') { %>
-                  <form method="post" action="/club/competitions/<%= competition.id %>/withdraw/<%= r.id %>" data-confirm="Withdraw <%= r.first_name %> <%= r.last_name %>?">
+                  <form method="post" action="/club/competitions/<%= competition.id %>/withdraw/<%= r.id %>" data-confirm="<%= t('Withdraw {name}?', { name: `${r.first_name} ${r.last_name}` }) %>">
                     <input type="hidden" name="_csrf" value="<%= csrf %>">
-                    <button class="btn danger small" type="submit">Withdraw</button>
+                    <button class="btn danger small" type="submit"><%= t('Withdraw') %></button>
                   </form>
                 <% } %>
               </td>

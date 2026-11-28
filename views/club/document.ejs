@@ -1,35 +1,35 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/club">Athletes</a></p>
+<p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
 <div class="card narrow">
   <h1><%= fighter.first_name %> <%= fighter.last_name %></h1>
-  <p class="sub"><%= beltName(fighter.belt_rank) %> belt · needs a <%= label %></p>
-  <% if (error) { %><div class="notice error" role="alert"><%= error %></div><% } %>
+  <p class="sub"><%= t('{belt} belt · needs a {document}', { belt: t(beltName(fighter.belt_rank)), document: t(label) }) %></p>
+  <% if (error) { %><div class="notice error" role="alert"><%= t(error) %></div><% } %>
 
   <% if (document) { %>
-    <p><span class="badge approved">Uploaded</span></p>
+    <p><span class="badge approved"><%= t('Uploaded') %></span></p>
     <% if (document.content_type.startsWith('image/')) { %>
-      <a href="/club/fighters/<%= fighter.id %>/document/file" target="_blank" rel="noopener"><img class="document-preview" src="/club/fighters/<%= fighter.id %>/document/file" alt="<%= label %> for <%= fighter.first_name %> <%= fighter.last_name %>"></a>
+      <a href="/club/fighters/<%= fighter.id %>/document/file" target="_blank" rel="noopener"><img class="document-preview" src="/club/fighters/<%= fighter.id %>/document/file" alt="<%= t('{document} for {name}', { document: t(label), name: `${fighter.first_name} ${fighter.last_name}` }) %>"></a>
     <% } else { %>
-      <p><a class="btn secondary" href="/club/fighters/<%= fighter.id %>/document/file" target="_blank" rel="noopener">View PDF</a></p>
+      <p><a class="btn secondary" href="/club/fighters/<%= fighter.id %>/document/file" target="_blank" rel="noopener"><%= t('View PDF') %></a></p>
     <% } %>
   <% } else { %>
-    <p><span class="badge rejected">Not uploaded</span></p>
-    <p class="sub">This athlete can't enter a competition until their <%= label %> is uploaded.</p>
+    <p><span class="badge rejected"><%= t('Not uploaded') %></span></p>
+    <p class="sub"><%= t("This athlete can't enter a competition until their {document} is uploaded.", { document: t(label) }) %></p>
   <% } %>
 
   <% if (locked) { %>
-    <div class="notice info">This athlete has an approved registration, so their document is locked. Ask the organiser if it needs changing.</div>
+    <div class="notice info"><%= t('This athlete has an approved registration, so their document is locked. Ask the organiser if it needs changing.') %></div>
   <% } else { %>
     <form method="post" action="/club/fighters/<%= fighter.id %>/document<%= back ? `?back=${encodeURIComponent(back)}` : '' %>" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="field">
-        <label for="document"><%= document ? 'Replace with a new file' : `Choose a photo or scan of the ${label}` %></label>
+        <label for="document"><%= document ? t('Replace with a new file') : t('Choose a photo or scan of the {document}', { document: t(label) }) %></label>
         <input id="document" name="document" type="file" accept="<%= { any: 'image/jpeg,image/png,image/webp,application/pdf', images: 'image/jpeg,image/png,image/webp', pdf: 'application/pdf' }[site.documentTypes] %>" required>
-        <p class="hint"><%= { any: 'JPG, PNG, WebP or PDF', images: 'JPG, PNG or WebP', pdf: 'PDF' }[site.documentTypes] %>, up to 5 MB. Only your club and the organisers can see it.</p>
+        <p class="hint"><%= t('{types}, up to 5 MB. Only your club and the organisers can see it.', { types: t({ any: 'JPG, PNG, WebP or PDF', images: 'JPG, PNG or WebP', pdf: 'PDF' }[site.documentTypes]) }) %></p>
       </div>
       <div class="actions">
-        <button class="btn" type="submit"><%= document ? 'Replace' : 'Upload' %></button>
-        <a class="btn secondary" href="<%= back || '/club' %>">Back</a>
+        <button class="btn" type="submit"><%= document ? t('Replace') : t('Upload') %></button>
+        <a class="btn secondary" href="<%= back || '/club' %>"><%= t('Back') %></a>
       </div>
     </form>
   <% } %>
