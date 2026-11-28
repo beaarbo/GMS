@@ -133,8 +133,9 @@ function createApp({
           imgSrc: ["'self'", 'data:', 'blob:'],
           formAction: ["'self'"],
           objectSrc: ["'none'"],
-          // Google's map embed, for each competition's location (src/maps.js).
-          frameSrc: ['https://www.google.com', 'blob:'],
+          // Google's map embed, for each competition's location (src/maps.js), and the
+          // site's own athlete cards on the Check cards page.
+          frameSrc: ["'self'", 'https://www.google.com', 'blob:'],
           frameAncestors: ["'none'"],
           baseUri: ["'self'"],
           upgradeInsecureRequests: production ? [] : null,

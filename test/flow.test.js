@@ -32,6 +32,8 @@ const { computeMedals } = require('../src/bracket');
 const { divisionOptions, findWeightClass } = require('../src/divisions');
 const { sendDeadlineReminders } = require('../src/notifications');
 
+// Marks every uploaded card as checked, so approvals go through.
+const checkCards = (db) => db.prepare("UPDATE fighter_documents SET checked_at = datetime('now') WHERE checked_at IS NULL").run();
 const PASSWORD = 'test-password-123';
 
 // Dates are relative so the suite keeps working as years pass.
@@ -158,6 +160,7 @@ test('club registers a fighter, who is placed in a division, and admin approves'
   assert.match(page.text, /Female · Junior · Black Belt · -49 kg/);
 
   const admin = await login(app, 'admin@test.test');
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(
     admin,
     `/admin/competitions/${compId}/registrations/review`,
@@ -653,7 +656,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 34);
+  assert.equal(db.pragma('user_version', { simple: true }), 35);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -818,7 +821,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 34);
+  assert.equal(db.pragma('user_version', { simple: true }), 35);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -992,7 +995,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 34);
+  assert.equal(db.pragma('user_version', { simple: true }), 35);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1074,6 +1077,7 @@ test('coach application decisions and registration decisions send email', async 
   assert.match(rejected.text, /Reyes: Wrong belt/);
 
   const before = mailer.sent.length;
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `/admin/competitions/${compId}/registrations/review`, { single: `approved:${reg.id}` }, review);
   assert.equal(mailer.sent.length, before + 1);
   await post(admin, `/admin/competitions/${compId}/registrations/review`, { single: `approved:${reg.id}` }, review);
@@ -1102,6 +1106,7 @@ test('coaches and admins see their notifications, even with the email turned off
   const fighter = db.prepare('SELECT * FROM fighters').get();
   await post(coach, `/club/competitions/${compId}/enter`, { fighter_ids: String(fighter.id), ...weightField(db, fighter, 50) }, `/club/competitions/${compId}`);
   const reg = db.prepare('SELECT id FROM registrations').get();
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `/admin/competitions/${compId}/registrations/review`, { single: `approved:${reg.id}` }, `/admin/competitions/${compId}/registrations`);
 
   page = await coach.get('/notifications');
@@ -1330,7 +1335,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 34);
+  assert.equal(db.pragma('user_version', { simple: true }), 35);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1454,7 +1459,7 @@ test('the admin review page links to each document', async () => {
   await post(club, `${form}/enter`, { fighter_ids: String(id), ...weightField(db, { id }, 50) }, form);
   const admin = await login(app, 'admin@test.test');
   const review = `/admin/competitions/${compId}/registrations`;
-  assert.match((await admin.get(review)).text, /View black belt certificate/);
+  assert.match((await admin.get(review)).text, /Check black belt certificate/, 'an unchecked card links to Check cards');
 
   db.prepare('DELETE FROM fighter_documents').run();
   assert.match((await admin.get(review)).text, /No document/);
@@ -1979,7 +1984,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 34);
+  assert.equal(db.pragma('user_version', { simple: true }), 35);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2380,6 +2385,7 @@ test('poomsae: coaches enter individuals, pairs and teams, the admin approves, a
   assert.match((await admin.get(review.replace(/poomsae$/, 'divisions'))).text, /Individual · Female · Junior \(U18\) · Black Belt/);
   await post(admin, `${review}/review`, { single: `rejected:${pair.id}` }, review);
   assert.equal(entries().find((e) => e.id === pair.id).status, 'pending');
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
   assert.ok(entries().every((e) => e.status === 'approved'));
   assert.ok(mailer.sent.some((m) => m.subject === 'Poomsae entries approved: Poomsae Open' && /Ana Reyes, Ben Reyes \(pair\)/.test(m.text)));
@@ -2474,7 +2480,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 34);
+  assert.equal(db.pragma('user_version', { simple: true }), 35);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -2492,6 +2498,7 @@ test('poomsae score round then bracket: the top entries are seeded in, and offic
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids.map(String) }, page);
   const admin = await login(app, 'admin@test.test');
   const review = `/admin/competitions/${compId}/poomsae`;
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
   db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(compId);
   const [ana, eve, fay] = db.prepare('SELECT id FROM poomsae_entries WHERE competition_id = ? ORDER BY id').all(compId).map((r) => r.id);
@@ -2556,6 +2563,7 @@ test('poomsae single elimination draws straight away, with byes and no scores', 
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids.map(String) }, page);
   const admin = await login(app, 'admin@test.test');
   const review = `/admin/competitions/${compId}/poomsae`;
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
   db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(compId);
   const before = (await admin.get(review.replace(/poomsae$/, 'results'))).text;
@@ -2583,6 +2591,7 @@ test('poomsae divisions choose their own format and day, and brackets get courts
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: [...girls, ...boys].map(String) }, page);
   const admin = await login(app, 'admin@test.test');
   const review = `/admin/competitions/${compId}/poomsae`;
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
   db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(compId);
   const keyOf = (gender) => {
@@ -2631,6 +2640,7 @@ test('ranked poomsae gets a random performance order with times, published to co
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
   const admin = await login(app, 'admin@test.test');
   const review = `/admin/competitions/${compId}/poomsae`;
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
   const pdf = (agent, path) => agent.get(path).buffer(true).parse((res, callback) => {
     const chunks = [];
@@ -2726,6 +2736,7 @@ test('published bout lists are public: kyorugi, and poomsae order and brackets a
   const page = `/club/competitions/${formsId}/poomsae`;
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
   const review = `/admin/competitions/${formsId}/poomsae`;
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
   db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(formsId);
   // Two poomsae courts: the score round takes court 1, so its bracket lands on court 2.
@@ -2956,7 +2967,7 @@ test('a competition can show its venue on a small Google map', async () => {
   const page = await request(app).get(`/competitions/${compId}`);
   assert.match(page.text, /<iframe src="https:\/\/www\.google\.com\/maps\?q=OCBC%20Arena&amp;output=embed"/);
   assert.match(page.text, /href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=OCBC%20Arena"/);
-  assert.match(page.headers['content-security-policy'], /frame-src https:\/\/www\.google\.com/);
+  assert.match(page.headers['content-security-policy'], /frame-src 'self' https:\/\/www\.google\.com/);
   assert.match((await admin.get(`${edit}/edit`)).text, /mini-map/, 'the edit form previews it');
 
   // Clearing the field removes the map.
@@ -3024,6 +3035,7 @@ test('poomsae judges score from their phones by logging in as officials, and the
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
   const admin = await login(app, 'admin@test.test');
   const review = `/admin/competitions/${compId}/poomsae`;
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
   db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(compId);
   await post(admin, `${review}/schedule`, { courts: '1', start: '09:00', minutes: '5', rest: '0', judges: '3' }, review);
@@ -3127,6 +3139,7 @@ test('poomsae bracket bouts are decided by the judges\' sheets, and freestyle is
   assert.deepEqual(freestyle.map((e) => e.age), ['Under 17', 'Under 17'], 'freestyle uses its own WT age groups');
   const admin = await login(app, 'admin@test.test');
   const review = `/admin/competitions/${compId}/poomsae`;
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
   db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(compId);
   await post(admin, `${review}/schedule`, { courts: '1', start: '09:00', minutes: '5', rest: '0', judges: '1' }, review);
@@ -3632,6 +3645,7 @@ test('courts as they free up: a poomsae division loads onto a court as a whole, 
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
   const admin = await login(app, 'admin@test.test');
   const review = `/admin/competitions/${compId}/poomsae`;
+  checkCards(db); // These approvals aren't about cards; the card checks have their own tests.
   await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
   db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(compId);
   // A poomsae-only competition picks courts as they free up on the poomsae schedule.

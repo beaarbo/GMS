@@ -1162,3 +1162,16 @@ fieldset.checks label { display: flex; gap: var(--space-2); align-items: center;
 }
 .weigh-side.row-attention { background: var(--warn-soft); }
 .weigh-side.no-athlete { border-top-color: var(--line); }
+/* Check cards: the card beside what it must match (stacked on a phone). */
+.card-check { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); align-items: start; }
+.card-check-doc { padding: var(--space-3); }
+.card-check-image { display: block; max-width: 100%; max-height: 75vh; margin: 0 auto; object-fit: contain; border-radius: var(--radius); }
+.card-check-frame { display: block; width: 100%; height: 75vh; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.card-check-details h2 { margin: 0; }
+.card-check-facts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: var(--space-3) 0; }
+.card-check-facts dt { color: var(--ink-2); }
+.card-check-facts dd { margin: 0; font-weight: 600; }
+.card-check-approve { width: 100%; min-height: 3rem; margin: var(--space-3) 0; }
+.card-check-reasons { border: 0; padding: 0; margin: 0 0 var(--space-3); display: grid; gap: var(--space-2); }
+.card-check-reasons legend { font-weight: 600; margin-bottom: var(--space-2); }
+@media (max-width: 860px) { .card-check { grid-template-columns: 1fr; } .card-check-frame { height: 60vh; } }

@@ -9,6 +9,10 @@ const {
   loadBoutList,
   getEventDates,
   saveFighterDocument,
+  reopenCardRejections,
+  clearCardCheck,
+  addNotifications,
+  adminIds,
   getFighterDocument,
   getFighterPhoto,
   saveFighterPhoto,
@@ -72,6 +76,12 @@ router.get('/', (req, res) => {
     fighters: db
       .prepare(
         `SELECT f.*, (SELECT d.doc_type FROM fighter_documents d WHERE d.fighter_id = f.id) AS document_type,
+           (SELECT d.checked_at FROM fighter_documents d WHERE d.fighter_id = f.id) AS card_checked_at,
+           (SELECT note FROM (
+              SELECT r.review_note AS note, r.reviewed_at AS at FROM registrations r WHERE r.fighter_id = f.id AND r.status = 'rejected' AND r.card_problem = 1
+              UNION ALL
+              SELECT e.review_note, e.reviewed_at FROM poomsae_entries e JOIN poomsae_members m ON m.entry_id = e.id WHERE m.fighter_id = f.id AND e.status = 'rejected' AND e.card_problem = 1
+            ) WHERE at >= (SELECT d.uploaded_at FROM fighter_documents d WHERE d.fighter_id = f.id) ORDER BY at DESC LIMIT 1) AS card_refused,
            (SELECT p.uploaded_at FROM fighter_photos p WHERE p.fighter_id = f.id) AS photo_at
          FROM fighters f WHERE f.club_id = ? ORDER BY f.last_name, f.first_name`
       )
@@ -290,6 +300,7 @@ router.post('/fighters/upload', (req, res) => {
       if (!type) return refused.push(`${name}: ${file.originalname} isn't accepted, upload ${acceptedDocumentText(req.site.documentTypes)}`);
       saveFighterDocument(db, fighter, { data: file.buffer, contentType: type.contentType, userId: req.user.id });
       req.logActivity('document.uploaded', `Uploaded the ${documentLabel(documentTypeFor(fighter.belt_rank))} for ${name} (${req.user.club_name})`);
+      afterNewCard(req, fighter);
       saved.document += 1;
       return undefined;
     }
@@ -392,8 +403,22 @@ router.post('/fighters/:id(\\d+)/document', (req, res) => {
   const label = documentLabel(documentTypeFor(fighter.belt_rank));
   req.logActivity('document.uploaded', `Uploaded the ${label} for ${fighter.first_name} ${fighter.last_name} (${req.user.club_name})`);
   req.flash('success', `${label[0].toUpperCase()}${label.slice(1)} saved for ${fighter.first_name} ${fighter.last_name}.`);
+  afterNewCard(req, fighter);
   return res.redirect(entryPageBack(req.query.back) || '/club');
 });
+
+// After a new card: entries refused over the old one go back for review, and admins hear about it.
+function afterNewCard(req, fighter) {
+  const { db } = req.app.locals;
+  const name = `${fighter.first_name} ${fighter.last_name}`;
+  const { reopened, locked } = reopenCardRejections(db, fighter.id);
+  reopened.forEach((c) => {
+    req.logActivity('card.reopened', `${name} (${req.user.club_name}) has a new card: ${c.count} entr${c.count === 1 ? 'y' : 'ies'} back for review`, c.id);
+    addNotifications(db, adminIds(db), `${name} (${req.user.club_name}) has a new card for ${c.name}: check it.`, `/admin/competitions/${c.id}/cards?fighter=${fighter.id}`);
+  });
+  if (reopened.length > 0) req.flash('success', `${name}'s entries for ${reopened.map((c) => c.name).join(', ')} are back for review with the new card.`);
+  if (locked.length > 0) req.flash('error', `The bout list for ${locked.join(', ')} is already drawn, so ${name}'s refused entry stays refused. Contact the organiser.`);
+}
 
 router.get('/fighters/:id(\\d+)/edit', (req, res) => {
   const fighter = ownFighter(req, req.params.id);
@@ -432,6 +457,8 @@ router.post('/fighters/:id(\\d+)', (req, res) => {
        date_of_birth = @date_of_birth, belt_rank = @belt_rank WHERE id = @id`
   ).run({ ...values, id: fighter.id });
   req.logActivity('athlete.updated', `Updated ${values.first_name} ${values.last_name} (${req.user.club_name})`);
+  // The card was checked against the old name, birth date and belt.
+  if (['first_name', 'last_name', 'date_of_birth', 'belt_rank'].some((k) => String(values[k]) !== String(fighter[k]))) clearCardCheck(db, fighter.id);
   // A grading card can't prove a black belt, or the other way round.
   if (documentTypeFor(values.belt_rank) !== documentTypeFor(fighter.belt_rank)) {
     db.prepare('DELETE FROM fighter_documents WHERE fighter_id = ?').run(fighter.id);

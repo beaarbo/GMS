@@ -30,6 +30,12 @@ const {
   loadBoutList,
   hasResults,
   setCourtMode,
+  uncheckedCards,
+  markCardChecked,
+  cardQueue,
+  reviewPoomsae,
+  pendingEntriesOf,
+  CARD_REASONS,
   clearAllResults,
   getFighterDocument,
   weighInCounts,
@@ -77,7 +83,7 @@ const {
 const QRCode = require('qrcode');
 const { sendDocument, detectIconType, detectAttachmentType, safeFilename, MAX_ICON_BYTES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES } = require('../documents');
 const { ACTIVITY_CATEGORIES, listActivity, countActivity, formatActivityTime } = require('../activity');
-const { notifyRegistrationDecisions, notifyBoutListPublished, notifyDivisionMerged, notifyAccountChange, sendAdminInvite } = require('../notifications');
+const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyBoutListPublished, notifyDivisionMerged, notifyAccountChange, sendAdminInvite } = require('../notifications');
 const { layoutBracket } = require('../bracket');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const { entriesSheets, sendXlsx } = require('../exports');
@@ -717,6 +723,7 @@ router.get('/competitions/:id(\\d+)/registrations', (req, res) => {
     competition,
     poomsaeEntries: hasPoomsae(competition) ? listPoomsaeEntries(db, competition.id) : null,
     cardClubs: cardClubs(db, competition.id),
+    cardsWaiting: cardQueue(db, competition.id).waiting.length,
     filters,
     query: new URLSearchParams(filters).toString(),
     registrations: db
@@ -758,18 +765,36 @@ router.post('/competitions/:id(\\d+)/registrations/review', (req, res) => {
   } else if (req.body.bulk === 'approved') {
     decision = 'approved';
     ids = toArray(req.body.ids);
+  } else if (req.body.bulk === 'approved-checked') {
+    // Every pending entry whose athlete's card has been checked.
+    decision = 'approved';
+    ids = db.prepare(
+      `SELECT r.id FROM registrations r JOIN fighter_documents d ON d.fighter_id = r.fighter_id
+       WHERE r.competition_id = ? AND r.status = 'pending' AND d.checked_at IS NOT NULL`
+    ).all(competitionId).map((r) => String(r.id));
   } else {
     req.flash('error', 'Choose an action.');
     return res.redirect(back);
   }
   if (ids.length === 0) {
-    req.flash('error', 'Tick at least one registration first.');
+    req.flash('error', req.body.bulk === 'approved-checked' ? 'No pending entry has a checked card.' : 'Tick at least one registration first.');
     return res.redirect(back);
+  }
+  // With cards required, only athletes whose card has been checked can be approved.
+  if (decision === 'approved' && req.site.requireDocument) {
+    const fighterOf = new Map(db.prepare(`SELECT id, fighter_id FROM registrations WHERE competition_id = ? AND id IN (${ids.map(() => '?').join(',')})`).all(competitionId, ...ids.map(Number)).map((r) => [String(r.id), r.fighter_id]));
+    const unchecked = uncheckedCards(db, [...fighterOf.values()]);
+    const blocked = ids.filter((id) => unchecked.has(fighterOf.get(String(id))));
+    if (blocked.length > 0) {
+      req.flash('error', `${blocked.length} athlete${blocked.length === 1 ? '\'s card hasn\'t' : 's\' cards haven\'t'} been checked yet, so ${blocked.length === 1 ? 'that entry wasn\'t' : 'those entries weren\'t'} approved. Use Check cards.`);
+      ids = ids.filter((id) => !blocked.includes(id));
+    }
   }
 
   // Skips rows already in this state, so nobody is emailed about a non-change.
+  // A decision made here isn't about the card, so any card flag goes.
   const update = db.prepare(
-    `UPDATE registrations SET status = @decision, review_note = @note, reviewed_at = datetime('now')
+    `UPDATE registrations SET status = @decision, review_note = @note, reviewed_at = datetime('now'), card_problem = 0
      WHERE id = @id AND competition_id = @competitionId AND status != @decision`
   );
   const changedIds = [];
@@ -807,6 +832,110 @@ router.post('/competitions/:id(\\d+)/registrations/review', (req, res) => {
     req.flash('success', `${changed} registration${changed === 1 ? '' : 's'} ${verb}.`);
   }
   return res.redirect(back);
+});
+
+// Check cards: one athlete at a time, their grading card or black belt certificate
+// beside the details to match, for every athlete with a pending entry (kyorugi or
+// poomsae) whose uploaded card isn't checked yet. ?fighter= opens one; ?after= is the
+// one just done or skipped, so the next comes after it in club and name order.
+router.get('/competitions/:id(\\d+)/cards', (req, res) => {
+  const { db } = req.app.locals;
+  const competition = req.competition;
+  const queue = cardQueue(db, competition.id);
+  const order = queue.all.map((f) => f.id);
+  const wanted = Number(req.query.fighter) || null;
+  const after = order.indexOf(Number(req.query.after));
+  const current = (wanted && queue.all.find((f) => f.id === wanted && f.doc_type))
+    || queue.waiting.find((f) => after < 0 || order.indexOf(f.id) > after)
+    || queue.waiting[0] || null;
+  let athlete = null;
+  if (current) {
+    const fighter = db.prepare('SELECT f.*, c.name AS club_name FROM fighters f JOIN clubs c ON c.id = f.club_id WHERE f.id = ?').get(current.id);
+    const document = db.prepare('SELECT d.doc_type, d.content_type, d.uploaded_at, d.checked_at, u.full_name AS checked_by FROM fighter_documents d LEFT JOIN users u ON u.id = d.checked_by WHERE d.fighter_id = ?').get(current.id);
+    const photo = db.prepare('SELECT uploaded_at FROM fighter_photos WHERE fighter_id = ?').get(current.id);
+    athlete = { fighter, document, photoAt: photo ? photo.uploaded_at : null, ...pendingEntriesOf(db, competition.id, current.id) };
+  }
+  res.render('admin/cards', {
+    title: 'Check cards',
+    competition,
+    athlete,
+    left: queue.waiting.length,
+    place: current ? queue.waiting.findIndex((f) => f.id === current.id) + 1 : 0,
+    missing: queue.missing,
+    nextAfter: current ? current.id : null,
+    drawn: hasBoutList(db, competition.id),
+    reasons: CARD_REASONS,
+  });
+});
+
+// Approve: the card is checked, and the athlete's pending entries are approved (a
+// poomsae pair or team once every athlete in it is checked). Reject: their pending
+// entries are refused over the card, so a new upload puts them back for review.
+router.post('/competitions/:id(\\d+)/cards/:fighterId(\\d+)', (req, res) => {
+  const { db, notify } = req.app.locals;
+  const competition = req.competition;
+  const fighterId = Number(req.params.fighterId);
+  const next = `/admin/competitions/${competition.id}/cards?after=${fighterId}`;
+  const fighter = db.prepare('SELECT f.id, f.first_name, f.last_name, c.name AS club_name FROM fighters f JOIN clubs c ON c.id = f.club_id WHERE f.id = ?').get(fighterId);
+  const { registration, poomsae } = pendingEntriesOf(db, competition.id, fighterId);
+  if (!fighter || (!registration && poomsae.length === 0)) {
+    req.flash('error', 'That athlete has nothing waiting for review here.');
+    return res.redirect(next);
+  }
+  const name = `${fighter.first_name} ${fighter.last_name}`;
+  const drawn = hasBoutList(db, competition.id);
+  const approve = req.body.action === 'approve';
+  let note = '';
+  if (approve) {
+    if (!markCardChecked(db, fighterId, req.user.id)) {
+      req.flash('error', `${name} has no card to check yet.`);
+      return res.redirect(next);
+    }
+    req.logActivity('card.checked', `Checked the card of ${name} (${fighter.club_name})`, competition.id);
+  } else if (req.body.action === 'reject') {
+    const reason = CARD_REASONS[req.body.reason];
+    if (!reason) {
+      req.flash('error', 'Choose what\'s wrong with the card.');
+      return res.redirect(`/admin/competitions/${competition.id}/cards?fighter=${fighterId}`);
+    }
+    const extra = clean(req.body.note, 200);
+    note = extra ? `${reason}: ${extra}` : `${reason}.`;
+  } else {
+    return res.redirect(next);
+  }
+
+  const decision = approve ? 'approved' : 'rejected';
+  const done = [];
+  if (registration && !drawn) {
+    db.prepare("UPDATE registrations SET status = ?, review_note = ?, reviewed_at = datetime('now'), card_problem = ? WHERE id = ?")
+      .run(decision, note, approve ? 0 : 1, registration.id);
+    notifyRegistrationDecisions(notify, competition, [registration.id], decision);
+    done.push('kyorugi');
+  } else if (registration) {
+    req.flash('error', 'The bout list is drawn, so the kyorugi entry can\'t change. Delete the bout list first.');
+  }
+  const unchecked = uncheckedCards(db, poomsae.flatMap((e) => e.athletes.map((a) => a.id)));
+  const changed = [];
+  poomsae.forEach((entry) => {
+    // A pair or team waits until every athlete's card is checked.
+    if (approve && entry.athletes.some((a) => unchecked.has(a.id))) return;
+    const result = reviewPoomsae(db, competition.id, entry.id, decision, note);
+    if (!result.ok) req.flash('error', `Poomsae ${entry.names}: ${result.error}`);
+    else if (result.changed) {
+      if (!approve) db.prepare('UPDATE poomsae_entries SET card_problem = 1 WHERE id = ?').run(entry.id);
+      changed.push({ ...entry, review_note: note });
+    }
+  });
+  notifyPoomsaeDecisions(notify, competition, changed, decision);
+  if (changed.length > 0) done.push(`${changed.length} poomsae`);
+  if (done.length > 0) {
+    req.logActivity(`card.${approve ? 'approved' : 'rejected'}`, `${approve ? 'Approved' : 'Rejected over the card'}: ${name} (${fighter.club_name}), ${done.join(' and ')} for ${competition.name}${approve ? '' : `. Reason: ${note}`}`, competition.id);
+  }
+  const waiting = approve && poomsae.some((e) => e.athletes.some((a) => unchecked.has(a.id)));
+  req.flash('success', approve
+    ? `${name}'s card is checked${done.length ? `, and ${done.join(' and ')} approved` : ''}.${waiting ? ' A poomsae pair or team waits for the rest of its cards.' : ''}`
+    : `${name}'s entries were rejected: ${note}`);
+  return res.redirect(next);
 });
 
 function approvedOrPending(db, competitionId) {

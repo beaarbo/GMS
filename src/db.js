@@ -1025,6 +1025,26 @@ function migrateCourtMode(db) {
   })();
 }
 
+// Card checks (v35): an athlete's grading card or black belt certificate is checked
+// once (checked_at, checked_by) and stays checked until it's replaced or the athlete's
+// name, birth date or belt change. Entries refused over the card are flagged so a new
+// upload puts them back for review. Cards behind entries approved before this are
+// taken as checked, as an admin approved them.
+function migrateCardChecks(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'fighter_documents', 'checked_at', 'TEXT');
+    addColumnIfMissing(db, 'fighter_documents', 'checked_by', 'INTEGER');
+    addColumnIfMissing(db, 'registrations', 'card_problem', 'INTEGER NOT NULL DEFAULT 0');
+    addColumnIfMissing(db, 'poomsae_entries', 'card_problem', 'INTEGER NOT NULL DEFAULT 0');
+    db.prepare(
+      `UPDATE fighter_documents SET checked_at = datetime('now') WHERE checked_at IS NULL AND (
+         fighter_id IN (SELECT fighter_id FROM registrations WHERE status = 'approved')
+         OR fighter_id IN (SELECT m.fighter_id FROM poomsae_members m JOIN poomsae_entries e ON e.id = m.entry_id WHERE e.status = 'approved'))`
+    ).run();
+    db.pragma('user_version = 35');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1060,6 +1080,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 32) migrateOfficialStations(db);
   if (db.pragma('user_version', { simple: true }) < 33) migrateWtPoomsae(db);
   if (db.pragma('user_version', { simple: true }) < 34) migrateCourtMode(db);
+  if (db.pragma('user_version', { simple: true }) < 35) migrateCardChecks(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

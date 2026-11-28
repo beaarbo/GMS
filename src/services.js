@@ -412,13 +412,102 @@ function enterFighter(db, competition, fighter, weightClassId) {
   return { ok: true, placement };
 }
 
+// A new card is unchecked, whatever the old one was.
 function saveFighterDocument(db, fighter, { data, contentType, userId = null }) {
   db.prepare(
     `INSERT INTO fighter_documents (fighter_id, doc_type, content_type, data, uploaded_by)
      VALUES (@fighterId, @docType, @contentType, @data, @userId)
      ON CONFLICT(fighter_id) DO UPDATE SET doc_type = excluded.doc_type, content_type = excluded.content_type,
-       data = excluded.data, uploaded_by = excluded.uploaded_by, uploaded_at = datetime('now')`
+       data = excluded.data, uploaded_by = excluded.uploaded_by, uploaded_at = datetime('now'),
+       checked_at = NULL, checked_by = NULL`
   ).run({ fighterId: fighter.id, docType: documentTypeFor(fighter.belt_rank), contentType, data, userId });
+}
+
+// Card checks: the reasons an admin refuses a card, in the order the Check cards page offers them.
+const CARD_REASONS = {
+  unreadable: 'The card can\'t be read',
+  name: 'The name doesn\'t match the card',
+  birth: 'The date of birth doesn\'t match the card',
+  belt: 'The belt doesn\'t match the card',
+  wrong: 'This isn\'t a grading card or black belt certificate',
+};
+
+// The athletes (of fighterIds) whose card hasn't been checked, or who have none.
+function uncheckedCards(db, fighterIds) {
+  const ids = [...new Set(fighterIds.map(Number))];
+  if (ids.length === 0) return new Set();
+  const checked = new Set(db.prepare(`SELECT fighter_id FROM fighter_documents WHERE checked_at IS NOT NULL AND fighter_id IN (${ids.map(() => '?').join(',')})`).all(...ids).map((r) => r.fighter_id));
+  return new Set(ids.filter((id) => !checked.has(id)));
+}
+
+function markCardChecked(db, fighterId, userId) {
+  return db.prepare("UPDATE fighter_documents SET checked_at = datetime('now'), checked_by = ? WHERE fighter_id = ?").run(userId, fighterId).changes > 0;
+}
+
+function clearCardCheck(db, fighterId) {
+  db.prepare('UPDATE fighter_documents SET checked_at = NULL, checked_by = NULL WHERE fighter_id = ?').run(fighterId);
+}
+
+// A coach replaced a refused card: that athlete's entries refused over the card, in
+// competitions still to come, go back to waiting for review. Kyorugi stays as it is
+// once its bout list is drawn, as approvals are locked then. Returns the competitions
+// reopened ({ id, name, count }), and locked: names of competitions whose drawn bout
+// list keeps a card rejection as it is.
+function reopenCardRejections(db, fighterId) {
+  const upcoming = `c.status != 'draft' AND (SELECT MAX(event_date) FROM competition_dates d WHERE d.competition_id = c.id) >= date('now', 'localtime')`;
+  const kyorugi = db.prepare(
+    `SELECT r.id, c.id AS competition_id, c.name FROM registrations r JOIN competitions c ON c.id = r.competition_id
+     WHERE r.fighter_id = ? AND r.status = 'rejected' AND r.card_problem = 1 AND ${upcoming}
+       AND NOT EXISTS (SELECT 1 FROM bouts b WHERE b.competition_id = c.id)`
+  ).all(fighterId);
+  const poomsae = db.prepare(
+    `SELECT e.id, c.id AS competition_id, c.name FROM poomsae_entries e JOIN competitions c ON c.id = e.competition_id
+     WHERE e.status = 'rejected' AND e.card_problem = 1 AND ${upcoming}
+       AND e.id IN (SELECT entry_id FROM poomsae_members WHERE fighter_id = ?)`
+  ).all(fighterId);
+  const reopened = new Map();
+  db.transaction(() => {
+    kyorugi.forEach((r) => db.prepare("UPDATE registrations SET status = 'pending', review_note = '', reviewed_at = NULL, card_problem = 0 WHERE id = ?").run(r.id));
+    poomsae.forEach((e) => db.prepare("UPDATE poomsae_entries SET status = 'pending', review_note = '', reviewed_at = NULL, card_problem = 0 WHERE id = ?").run(e.id));
+  })();
+  [...kyorugi, ...poomsae].forEach((r) => {
+    const entry = reopened.get(r.competition_id) || { id: r.competition_id, name: r.name, count: 0 };
+    entry.count += 1;
+    reopened.set(r.competition_id, entry);
+  });
+  const locked = db.prepare(
+    `SELECT DISTINCT c.name FROM registrations r JOIN competitions c ON c.id = r.competition_id
+     WHERE r.fighter_id = ? AND r.status = 'rejected' AND r.card_problem = 1 AND ${upcoming}
+       AND EXISTS (SELECT 1 FROM bouts b WHERE b.competition_id = c.id)`
+  ).all(fighterId).map((c) => c.name);
+  return { reopened: [...reopened.values()], locked };
+}
+
+// Everything one athlete is waiting on in a competition, for the Check cards page:
+// their pending kyorugi entry and pending poomsae entries.
+function pendingEntriesOf(db, competitionId, fighterId) {
+  return {
+    registration: db.prepare(`${REGISTRATION_SELECT} WHERE r.competition_id = ? AND r.fighter_id = ? AND r.status = 'pending'`).get(competitionId, fighterId) || null,
+    poomsae: listPoomsaeEntries(db, competitionId).filter((e) => e.status === 'pending' && e.athletes.some((a) => a.id === fighterId)),
+  };
+}
+
+// The Check cards queue: athletes with a pending entry (either event) whose card is
+// uploaded but not checked, by club then name. Athletes with no card wait apart (missing).
+function cardQueue(db, competitionId) {
+  const rows = db.prepare(
+    `SELECT f.id, f.first_name, f.last_name, c.name AS club_name, d.doc_type, d.checked_at
+     FROM fighters f JOIN clubs c ON c.id = f.club_id LEFT JOIN fighter_documents d ON d.fighter_id = f.id
+     WHERE f.id IN (SELECT fighter_id FROM registrations WHERE competition_id = ? AND status = 'pending')
+        OR f.id IN (SELECT m.fighter_id FROM poomsae_members m JOIN poomsae_entries e ON e.id = m.entry_id WHERE e.competition_id = ? AND e.status = 'pending')
+     ORDER BY c.name, f.last_name, f.first_name`
+  ).all(competitionId, competitionId);
+  return {
+    all: rows,
+    waiting: rows.filter((r) => r.doc_type && !r.checked_at),
+    missing: rows.filter((r) => !r.doc_type),
+    checked: rows.filter((r) => r.checked_at),
+  };
 }
 
 function saveCompetitionLogo(db, competitionId, { data, contentType }) {
@@ -612,6 +701,7 @@ function listPoomsaeEntries(db, competitionId, { clubId = null } = {}) {
   const members = db.prepare(
     `SELECT m.entry_id, m.age_at_event, f.id, f.first_name, f.last_name, f.gender, f.belt_rank,
             (SELECT d.doc_type FROM fighter_documents d WHERE d.fighter_id = f.id) AS document_type,
+            (SELECT d.checked_at FROM fighter_documents d WHERE d.fighter_id = f.id) AS card_checked_at,
             (SELECT p.uploaded_at FROM fighter_photos p WHERE p.fighter_id = f.id) AS photo_at
      FROM poomsae_members m JOIN fighters f ON f.id = m.fighter_id
      WHERE m.entry_id = ? ORDER BY f.last_name, f.first_name`
@@ -705,7 +795,7 @@ function reviewPoomsae(db, competitionId, entryId, decision, note = '') {
   if (entry.perform_order !== null) return { ok: false, error: 'This entry is in a performance list. Clear the list first.' };
   if (decision === 'rejected' && !note) return { ok: false, error: 'Add a reason when rejecting, so the club knows what to fix.' };
   if (entry.status === decision) return { ok: true, changed: false };
-  db.prepare("UPDATE poomsae_entries SET status = ?, review_note = ?, reviewed_at = datetime('now') WHERE id = ?")
+  db.prepare("UPDATE poomsae_entries SET status = ?, review_note = ?, reviewed_at = datetime('now'), card_problem = 0 WHERE id = ?")
     .run(decision, decision === 'rejected' ? note : '', entry.id);
   return { ok: true, changed: true };
 }
@@ -1737,6 +1827,8 @@ const REGISTRATION_SELECT = `
          b.name AS belt_group, b.min_rank, w.label AS weight_class, w.max_kg,
          ew.label AS entered_weight_class,
          (SELECT d.doc_type FROM fighter_documents d WHERE d.fighter_id = r.fighter_id) AS document_type,
+         (SELECT d.checked_at FROM fighter_documents d WHERE d.fighter_id = r.fighter_id) AS card_checked_at,
+         (SELECT u.full_name FROM fighter_documents d JOIN users u ON u.id = d.checked_by WHERE d.fighter_id = r.fighter_id) AS card_checked_by,
          (SELECT p.uploaded_at FROM fighter_photos p WHERE p.fighter_id = r.fighter_id) AS photo_at
   FROM registrations r
   JOIN fighters f ON f.id = r.fighter_id
@@ -3263,6 +3355,13 @@ module.exports = {
   setCourtMode,
   freePoomsaeDays,
   weighInBouts,
+  CARD_REASONS,
+  uncheckedCards,
+  markCardChecked,
+  clearCardCheck,
+  reopenCardRejections,
+  pendingEntriesOf,
+  cardQueue,
   recordResult,
   clearResult,
   applyWalkovers,

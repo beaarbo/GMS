@@ -1,0 +1,87 @@
+<%- include('../partials/top') %>
+<%- include('../partials/comp_nav', { page: 'registrations' }) %>
+<div class="page-head">
+  <div>
+    <h1>Check cards</h1>
+    <p class="sub"><%= competition.name %> · <%= left %> card<%= left === 1 ? '' : 's' %> to check</p>
+  </div>
+</div>
+
+<% if (!athlete) { %>
+  <%- include('../partials/empty', { message: left === 0 && missing.length === 0 ? 'Every card is checked. Nothing is waiting.' : 'No card is waiting to be checked.' }) %>
+<% } else { const f = athlete.fighter; const doc = athlete.document; const reg = athlete.registration; %>
+  <% const cardUrl = `/admin/fighters/${f.id}/document`; const name = `${f.first_name} ${f.last_name}`; %>
+  <% const age = reg ? reg.age_at_event : (athlete.poomsae[0] ? (athlete.poomsae[0].athletes.find((a) => a.id === f.id) || {}).age_at_event : null); %>
+  <div class="card-check">
+    <section class="card card-check-doc" aria-label="<%= documentLabel(doc.doc_type) %> of <%= name %>">
+      <% if (doc.content_type === 'application/pdf') { %>
+        <iframe class="card-check-frame" src="<%= cardUrl %>" title="<%= documentLabel(doc.doc_type) %> of <%= name %>"></iframe>
+      <% } else { %>
+        <img class="card-check-image" src="<%= cardUrl %>" alt="<%= documentLabel(doc.doc_type) %> of <%= name %>">
+      <% } %>
+      <p class="hint"><a href="<%= cardUrl %>" target="_blank" rel="noopener">Open the <%= documentLabel(doc.doc_type).toLowerCase() %> on its own</a> · uploaded <%= formatDate(doc.uploaded_at.slice(0, 10)) %></p>
+    </section>
+
+    <section class="card card-check-details">
+      <p class="hint"><%= place %> of <%= left %></p>
+      <div class="athlete-name">
+        <%- include('../partials/athlete_photo', { url: athlete.photoAt ? `/admin/competitions/${competition.id}/athletes/${f.id}/photo?v=${encodeURIComponent(athlete.photoAt)}` : null, name, size: 'lg' }) %>
+        <div><h2><%= f.last_name %>, <%= f.first_name %></h2><p class="sub"><%= f.club_name %></p></div>
+      </div>
+      <%# What the card must match. %>
+      <dl class="card-check-facts">
+        <dt>Name</dt><dd><%= f.first_name %> <%= f.last_name %></dd>
+        <dt>Date of birth</dt><dd><%= formatDate(f.date_of_birth) %><%= age !== null && age !== undefined ? ` (${age} at the event)` : '' %></dd>
+        <dt>Belt</dt><dd><%= beltName(f.belt_rank) %></dd>
+        <dt>Needs</dt><dd><%= documentLabel(documentTypeFor(f.belt_rank)) %></dd>
+      </dl>
+      <h3>Waiting for review</h3>
+      <ul class="plain-list">
+        <% if (reg) { %><li>Kyorugi · <%= GENDERS[reg.gender] %> · <%= reg.age_group %> · <%= reg.belt_group %> · <%= reg.weight_class %><% if (drawn) { %> <span class="hint">(bout list drawn: can't change)</span><% } %></li><% } %>
+        <% athlete.poomsae.forEach((e) => { %><li>Poomsae · <%= POOMSAE_EVENTS[e.event].label %><% if (e.athletes.length > 1) { %> with <%= e.athletes.filter((a) => a.id !== f.id).map((a) => `${a.first_name} ${a.last_name}${a.card_checked_at ? '' : ' (card not checked)'}`).join(', ') %><% } %></li><% }) %>
+      </ul>
+
+      <form method="post" action="/admin/competitions/<%= competition.id %>/cards/<%= f.id %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn approve card-check-approve" name="action" value="approve" type="submit">Card matches: approve</button>
+      </form>
+
+      <details class="card fold">
+        <summary><h3>Something's wrong with the card</h3></summary>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/cards/<%= f.id %>">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <fieldset class="card-check-reasons">
+            <legend>What's wrong</legend>
+            <% Object.entries(reasons).forEach(([code, text], i) => { %>
+              <label><input type="radio" name="reason" value="<%= code %>" required> <%= text %></label>
+            <% }) %>
+          </fieldset>
+          <div class="field">
+            <label for="card-note">Note for the coach <span class="hint">(optional)</span></label>
+            <input id="card-note" name="note" maxlength="200" autocomplete="off">
+          </div>
+          <button class="btn danger" name="action" value="reject" type="submit">Reject <%= athlete.poomsae.length + (reg ? 1 : 0) === 1 ? 'the entry' : 'the entries' %></button>
+        </form>
+      </details>
+
+      <p><a href="/admin/competitions/<%= competition.id %>/cards?after=<%= nextAfter %>">Skip for now</a></p>
+    </section>
+  </div>
+<% } %>
+
+<% if (missing.length > 0) { %>
+  <details class="card fold">
+    <summary><h2>No card uploaded yet <span class="hint"><%= missing.length %></span></h2></summary>
+    <p class="sub">Their coaches still need to upload one; they can't be approved until it's checked.</p>
+    <ul class="plain-list">
+      <% missing.forEach((m) => { %><li><strong><%= m.last_name %>, <%= m.first_name %></strong> · <%= m.club_name %></li><% }) %>
+    </ul>
+  </details>
+<% } %>
+
+<%- include('../partials/how_page', { points: [
+  'An entry can only be approved once its athlete\'s card has been checked here. A checked card stays checked at later competitions, until the coach uploads a new one or changes the athlete\'s name, date of birth or belt.',
+  'Approving checks the card and approves the athlete\'s kyorugi entry and poomsae entries. A pair or team is approved once every athlete in it has a checked card.',
+  'Rejecting refuses the athlete\'s entries with the reason you choose. When the coach uploads a new card, they come back here for review.',
+] }) %>
+<%- include('../partials/bottom') %>

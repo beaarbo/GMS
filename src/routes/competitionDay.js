@@ -62,6 +62,7 @@ const {
   recordPoomsaeScore,
   hasPoomsaeScores,
   setCourtMode,
+  uncheckedCards,
   loadJudgeMarks,
 } = require('../services');
 const {
@@ -1132,7 +1133,16 @@ router.post('/competitions/:id(\\d+)/poomsae/review', requireRole('admin'), (req
   const single = clean(req.body.single, 40).match(/^(approved|rejected|pending):(\d+)$/);
   const decision = single ? single[1] : req.body.bulk === 'approve-pending' ? 'approved' : null;
   if (!decision) return res.redirect(sharedPageReturn(req));
-  const targets = single ? all.filter((e) => e.id === Number(single[2])) : all.filter((e) => e.status === 'pending');
+  let targets = single ? all.filter((e) => e.id === Number(single[2])) : all.filter((e) => e.status === 'pending');
+  // With cards required, an entry is approved only once every athlete in it has a checked card.
+  if (decision === 'approved' && req.site.requireDocument) {
+    const unchecked = uncheckedCards(db, targets.flatMap((e) => e.athletes.map((a) => a.id)));
+    const blocked = targets.filter((e) => e.status !== 'approved' && e.athletes.some((a) => unchecked.has(a.id)));
+    if (blocked.length > 0) {
+      req.flash('error', `${blocked.length} poomsae entr${blocked.length === 1 ? 'y has an athlete' : 'ies have athletes'} whose card hasn't been checked yet, so ${blocked.length === 1 ? 'it wasn\'t' : 'they weren\'t'} approved. Use Check cards.`);
+      targets = targets.filter((e) => !blocked.includes(e));
+    }
+  }
 
   const changed = [];
   targets.forEach((entry) => {

@@ -37,6 +37,9 @@ function sendDocument(res, document) {
   res.setHeader('Content-Type', document.content_type);
   res.setHeader('Content-Disposition', `inline; filename="athlete-${document.fighter_id}-${document.doc_type}.${extension}"`);
   res.setHeader('Cache-Control', 'private, no-store');
+  // Only the site's own pages may show a card in a frame (the Check cards page); nothing in it runs.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'");
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.send(document.data);
 }
 

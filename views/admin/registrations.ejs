@@ -6,6 +6,7 @@
     <p class="sub"><%= competition.name %><%= hasKyorugi(competition) && hasPoomsae(competition) ? ' · kyorugi and poomsae' : '' %></p>
   </div>
   <div class="actions">
+    <a class="btn" href="/admin/competitions/<%= competition.id %>/cards">Check cards<%= cardsWaiting ? ` (${cardsWaiting})` : '' %></a>
     <details class="menu">
       <summary class="btn secondary">Downloads</summary>
       <div class="menu-list">
@@ -80,6 +81,7 @@
       <input type="hidden" name="qs" value="<%= query %>">
       <div class="bulk-bar">
         <button class="btn approve small" type="submit" name="bulk" value="approved">Approve ticked</button>
+        <% if (site.requireDocument) { %><button class="btn secondary small" type="submit" name="bulk" value="approved-checked">Approve every pending entry with a checked card</button><% } %>
       </div>
       <div class="table-wrap">
         <table>
@@ -97,8 +99,12 @@
                 <td><%= r.club_name %></td>
                 <td><%= GENDERS[r.gender] %> · <%= r.age_group %> · <%= r.belt_group %> · <%= r.weight_class %></td>
                 <td class="hint">Age <%= r.age_at_event %> (born <%= formatDate(r.date_of_birth) %>)<br><%= beltName(r.belt_rank) %> belt<br>
-                  <% if (r.document_type) { %>
+                  <% if (r.document_type && r.card_checked_at) { %>
                     <a href="/admin/fighters/<%= r.fighter_id %>/document" target="_blank" rel="noopener">View <%= documentLabel(r.document_type) %></a>
+                    <br><span class="badge approved">Card checked</span> <span class="hint"><%= r.card_checked_by ? `by ${r.card_checked_by}, ` : '' %><%= formatDate(r.card_checked_at.slice(0, 10)) %></span>
+                  <% } else if (r.document_type) { %>
+                    <a href="/admin/competitions/<%= competition.id %>/cards?fighter=<%= r.fighter_id %>">Check <%= documentLabel(r.document_type).toLowerCase() %></a>
+                    <br><span class="badge pending">Card not checked</span>
                   <% } else { %>
                     <span class="badge rejected">No document</span>
                   <% } %>

@@ -39,7 +39,10 @@
               <td class="wide-only"><%= beltName(f.belt_rank) %></td>
               <td>
                 <% if (f.document_type) { %>
-                  <a href="/club/fighters/<%= f.id %>/document"><span class="badge approved">Uploaded</span></a>
+                  <%# The card's check: checked, refused (with why: upload a new one), or waiting for the organiser. %>
+                  <% if (f.card_checked_at) { %><a href="/club/fighters/<%= f.id %>/document"><span class="badge approved">Checked</span></a>
+                  <% } else if (f.card_refused) { %><a href="/club/fighters/<%= f.id %>/document"><span class="badge rejected">Refused</span></a><div class="hint"><%= f.card_refused %> Upload a new one.</div>
+                  <% } else { %><a href="/club/fighters/<%= f.id %>/document"><span class="badge pending">Not checked yet</span></a><% } %>
                 <% } else { %>
                   <a class="btn small" href="/club/fighters/<%= f.id %>/document">Upload <%= documentLabel(documentTypeFor(f.belt_rank)) %></a>
                 <% } %>
