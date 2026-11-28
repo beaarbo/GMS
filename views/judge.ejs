@@ -34,32 +34,55 @@
       <p class="sheet-step"><%= sideText(task) %><%= forms > 1 ? `Poomsae ${task.form} of ${forms}` : 'Freestyle' %><% if (now.poomsae && now.poomsae[task.form - 1]) { %> · <strong><%= now.poomsae[task.form - 1] %></strong><% } %></p>
       <h2 class="<%= task.side ? `${task.side}-text-dark` : '' %>"><%= task.name %></h2>
       <p class="sub"><%= task.club %> · <%= now.title %></p>
-      <form method="post" action="<%= path %>" class="score-sheet" data-score-sheet data-start="<%= sheet.first.start || 0 %>" data-first-label="<%= sheet.first.label %>" data-second-label="<%= sheet.second.label %>">
+      <%# Two-handed, like a scoring tablet: the left thumb takes −0.3 (major) and the right −0.1 (minor),
+          each with a green button under it that takes one back; the live tiles sit between them. %>
+      <% const partValues = parts.map((part, i) => (mine ? mine.parts[i] : partStart(part))); %>
+      <% const sum = (list) => Math.round(list.reduce((s, v) => s + v, 0) * 10) / 10; %>
+      <% const firstNow = sheet.first.start ? Math.max(0, Math.round((sheet.first.start - (mine ? mine.minor * 0.1 + mine.major * 0.3 : 0)) * 10) / 10) : sum(partValues.slice(0, firstCount)); %>
+      <% const secondNow = sum(partValues.slice(firstCount)); %>
+      <form method="post" action="<%= path %>" class="score-sheet" data-score-sheet data-start="<%= sheet.first.start || 0 %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="entry" value="<%= task.entryId %>">
         <input type="hidden" name="bout" value="<%= task.boutId %>">
         <input type="hidden" name="form" value="<%= task.form %>">
-        <% if (sheet.first.start) { %>
-          <fieldset class="sheet-half">
-            <legend><%= sheet.first.label %> <span class="sheet-value" data-sheet-first><%= sheet.first.start.toFixed(1) %></span></legend>
-            <div class="sheet-counts">
-              <label class="sheet-count">Minor mistakes (−0.1) <input type="number" name="minor" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.minor : 0 %>" data-count="0.1"></label>
-              <label class="sheet-count">Major mistakes (−0.3) <input type="number" name="major" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.major : 0 %>" data-count="0.3"></label>
+        <div class="sheet-board<%= sheet.first.start ? ' with-pads' : '' %>">
+          <% if (sheet.first.start) { %>
+            <div class="sheet-pad" data-sheet-pad hidden>
+              <button class="sheet-tap minus" type="button" data-tap="major" data-step="1" aria-label="Major mistake, minus 0.3">−0.3</button>
+              <button class="sheet-tap plus" type="button" data-tap="major" data-step="-1" aria-label="Take back a major mistake, plus 0.3">+0.3</button>
             </div>
-          </fieldset>
-        <% } %>
-        <% [['first', sheet.first, 0], ['second', sheet.second, firstCount]].filter(([, half]) => half.parts).forEach(([halfKey, half, offset]) => { %>
-          <fieldset class="sheet-half">
-            <legend><%= half.label %> <span class="sheet-value" data-sheet-<%= halfKey %>></span></legend>
-            <% half.parts.forEach((part, i) => { const n = offset + i + 1; const [label, min, max] = part; %>
-              <label class="sheet-part"><span><%= label %> <span class="hint"><%= min.toFixed(1) %>–<%= max.toFixed(1) %></span></span>
-                <input type="number" name="part_<%= n %>" min="<%= min %>" max="<%= max %>" step="0.1" inputmode="decimal" required value="<%= (mine ? mine.parts[n - 1] : partStart(part)).toFixed(1) %>" data-part="<%= halfKey %>">
-              </label>
+          <% } %>
+          <div class="sheet-centre">
+            <div class="sheet-tiles" aria-live="polite">
+              <div class="sheet-tile first"><span><%= sheet.first.label %></span><strong data-sheet-first><%= firstNow.toFixed(1) %></strong></div>
+              <div class="sheet-tile"><span><%= sheet.second.label %></span><strong data-sheet-second><%= secondNow.toFixed(1) %></strong></div>
+              <div class="sheet-tile total"><span>Total</span><strong data-sheet-sum><%= (firstNow + secondNow).toFixed(1) %></strong></div>
+            </div>
+            <% if (sheet.first.start) { %>
+              <div class="sheet-counts">
+                <label class="sheet-count">Major mistakes (−0.3) <input type="number" name="major" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.major : 0 %>" data-count="0.3"></label>
+                <label class="sheet-count">Minor mistakes (−0.1) <input type="number" name="minor" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.minor : 0 %>" data-count="0.1"></label>
+              </div>
+            <% } %>
+            <% [['first', sheet.first, 0], ['second', sheet.second, firstCount]].filter(([, half]) => half.parts).forEach(([halfKey, half, offset]) => { %>
+              <fieldset class="sheet-half">
+                <legend><%= half.label %></legend>
+                <% half.parts.forEach((part, i) => { const n = offset + i + 1; const [label, min, max] = part; %>
+                  <label class="sheet-part"><span><%= label %> <span class="hint"><%= min.toFixed(1) %>–<%= max.toFixed(1) %></span></span>
+                    <input type="number" name="part_<%= n %>" min="<%= min %>" max="<%= max %>" step="0.1" inputmode="decimal" required value="<%= partValues[n - 1].toFixed(1) %>" data-part="<%= halfKey %>">
+                  </label>
+                <% }) %>
+              </fieldset>
             <% }) %>
-          </fieldset>
-        <% }) %>
-        <p class="sheet-total" data-sheet-total aria-live="polite"></p>
-        <button class="btn sheet-send" type="submit"><%= mine ? 'Send again' : 'Send' %></button>
+            <button class="btn sheet-send" type="submit"><%= mine ? 'Send again' : 'Send' %></button>
+          </div>
+          <% if (sheet.first.start) { %>
+            <div class="sheet-pad" data-sheet-pad hidden>
+              <button class="sheet-tap minus" type="button" data-tap="minor" data-step="1" aria-label="Minor mistake, minus 0.1">−0.1</button>
+              <button class="sheet-tap plus" type="button" data-tap="minor" data-step="-1" aria-label="Take back a minor mistake, plus 0.1">+0.1</button>
+            </div>
+          <% } %>
+        </div>
       </form>
     <% } else if (now && open.length === 0 && performances.length > 0) { %>
       <h2>Scores are in</h2>

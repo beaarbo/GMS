@@ -3038,7 +3038,7 @@ test('poomsae judges score from their phones by logging in as officials, and the
   // A judge sees the performer on now and the sheet for the first poomsae.
   const phonePage = (await phones[0].get(seat(1))).text;
   assert.match(phonePage, new RegExp(`<h2[^>]*>${firstName} Judo</h2>`));
-  assert.match(phonePage, /Poomsae 1 of 2[\s\S]*name="minor"[\s\S]*name="major"[\s\S]*name="part_3"/);
+  assert.match(phonePage, /Poomsae 1 of 2[\s\S]*data-tap="major" data-step="1"[\s\S]*name="major"[\s\S]*name="minor"[\s\S]*name="part_3"[\s\S]*data-tap="minor" data-step="1"/, 'major on the left, minor on the right, the parts between');
   assert.match(phonePage, new RegExp(`data-live-events="/screens/${compId}/poomsae/1/1/events"`));
   // Judge 1: accuracy 4.0 − 0.2 − 0.3 = 3.5, presentation 4.8.
   await send(1, sheet(1, 2, 1, ['1.6', '1.5', '1.7']));

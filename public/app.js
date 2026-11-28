@@ -101,9 +101,12 @@ function setTheme(next) {
       const page = new DOMParser().parseFromString(await response.text(), 'text/html');
       // Someone is typing a score or choosing how a bout was won: try again shortly,
       // rather than wipe what they've entered.
-      const changed = (field) => (field.tagName === 'SELECT'
-        ? [...field.options].some((option) => option.selected !== option.defaultSelected)
-        : field.value !== field.defaultValue);
+      // A select with no option marked selected starts on its first option, so that isn't a change.
+      const changed = (field) => {
+        if (field.tagName !== 'SELECT') return field.value !== field.defaultValue;
+        const initial = [...field.options].findIndex((option) => option.defaultSelected);
+        return field.selectedIndex !== Math.max(0, initial);
+      };
       const busy = [...document.querySelectorAll('[data-live-part] input, [data-live-part] select, [data-live-part] textarea')]
         .some((field) => field.type !== 'hidden' && (field === document.activeElement || changed(field)));
       if (busy) {
@@ -861,14 +864,14 @@ document.querySelectorAll('[data-generate-password]').forEach((button) => {
   });
 });
 
-// Poomsae score sheets on a judge's phone: big −0.1 / −0.3 buttons (with Undo) for
-// accuracy mistakes, and − / + for each part, with the halves added up as they go.
-// Without JavaScript the number boxes underneath work on their own.
+// Poomsae score sheets on a judge's tablet or phone: −0.3 (left thumb) and −0.1
+// (right thumb) count mistakes, the green +0.3 / +0.1 under each take one back,
+// − / + step each part by 0.1, and the Accuracy, Presentation and Total tiles follow.
+// Without JavaScript the number boxes work on their own.
 document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
   const start = Number(sheet.dataset.start) || 0;
   const counts = [...sheet.querySelectorAll('[data-count]')];
   const parts = [...sheet.querySelectorAll('[data-part]')];
-  const taps = [];
   const fixed = (n) => (Math.round(n * 10) / 10).toFixed(1);
   const sum = (half) => parts.filter((p) => p.dataset.part === half).reduce((s, p) => s + (Number(p.value) || 0), 0);
   const show = (selector, value) => {
@@ -882,40 +885,35 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
     const second = sum('second');
     show('[data-sheet-first]', first);
     show('[data-sheet-second]', second);
-    const total = sheet.querySelector('[data-sheet-total]');
-    if (total) total.textContent = `${sheet.dataset.firstLabel} ${fixed(first)} · ${sheet.dataset.secondLabel} ${fixed(second)} · Total ${fixed(first + second)}`;
+    show('[data-sheet-sum]', first + second);
   }
-  const button = (label, className, onClick) => {
+  sheet.querySelectorAll('[data-sheet-pad]').forEach((pad) => { pad.hidden = false; });
+  sheet.querySelectorAll('[data-tap]').forEach((button) => {
+    const input = sheet.querySelector(`[name="${button.dataset.tap}"]`);
+    button.addEventListener('click', () => {
+      input.value = Math.max(0, (Number(input.value) || 0) + Number(button.dataset.step));
+      button.classList.remove('tapped');
+      void button.offsetWidth; // restart the flash on quick repeated taps
+      button.classList.add('tapped');
+      update();
+    });
+  });
+  const stepButton = (label, input, delta) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = className;
+    b.className = 'sheet-step-btn';
     b.textContent = label;
+    b.setAttribute('aria-label', `${delta > 0 ? 'Raise' : 'Lower'} ${input.closest('label').firstElementChild.textContent.trim()}`);
     b.addEventListener('click', () => {
-      onClick();
+      const next = Math.round(((Number(input.value) || 0) + delta) * 10) / 10;
+      input.value = fixed(Math.min(Number(input.max), Math.max(Number(input.min), next)));
       update();
     });
     return b;
   };
-  if (counts.length > 0) {
-    const pad = document.createElement('div');
-    pad.className = 'sheet-pad';
-    counts.forEach((input) => pad.append(button(`−${input.dataset.count}`, `sheet-tap${input.dataset.count === '0.3' ? ' major' : ''}`, () => {
-      input.value = (Number(input.value) || 0) + 1;
-      taps.push(input);
-    })));
-    pad.append(button('Undo', 'sheet-tap undo', () => {
-      const input = taps.pop() || counts.find((c) => Number(c.value) > 0);
-      if (input && Number(input.value) > 0) input.value = Number(input.value) - 1;
-    }));
-    counts[0].closest('.sheet-counts').before(pad);
-  }
   parts.forEach((input) => {
-    const step = (delta) => () => {
-      const next = Math.round(((Number(input.value) || 0) + delta) * 10) / 10;
-      input.value = fixed(Math.min(Number(input.max), Math.max(Number(input.min), next)));
-    };
-    input.before(button('−', 'sheet-step-btn', step(-0.1)));
-    input.after(button('+', 'sheet-step-btn', step(0.1)));
+    input.before(stepButton('−', input, -0.1));
+    input.after(stepButton('+', input, 0.1));
   });
   sheet.addEventListener('input', update);
   update();

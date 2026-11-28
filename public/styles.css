@@ -1068,19 +1068,12 @@ fieldset.checks label { display: flex; gap: var(--space-2); align-items: center;
 .score-sheet { display: grid; gap: var(--space-3); }
 .sheet-half { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3); margin: 0; min-width: 0; }
 .sheet-half legend { font-weight: 700; padding: 0 var(--space-1); }
-.sheet-value { font-variant-numeric: tabular-nums; color: var(--ink); }
-.sheet-pad { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-bottom: var(--space-3); }
-.sheet-tap { min-height: 72px; font-size: 1.6rem; font-weight: 700; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); cursor: pointer; }
-.sheet-tap.major { background: var(--hong-fill); color: #fff; border-color: transparent; }
-.sheet-tap.undo { grid-column: 1 / -1; min-height: 48px; font-size: 1rem; }
 .sheet-counts { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .sheet-count { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); }
 .sheet-count input { width: 5rem; }
 .sheet-part { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); }
 .sheet-part input { width: 4.5rem; text-align: center; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .sheet-step-btn { width: 48px; height: 48px; font-size: 1.5rem; font-weight: 700; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); cursor: pointer; }
-.sheet-total { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sheet-total:empty { display: none; }
 .sheet-send { min-height: 56px; font-size: 1.1rem; }
 .sheet-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
 .sheet-list li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
@@ -1120,3 +1113,29 @@ fieldset.checks label { display: flex; gap: var(--space-2); align-items: center;
 .judge-rows .dropped { text-decoration: line-through; color: var(--muted); font-weight: 400; }
 .judge-rows .judge-waiting td { color: var(--muted); font-weight: 400; }
 .judge-rows .board-average th, .judge-rows .board-average td { border-top: 1px solid var(--line-strong); }
+
+/* The judge's sheet, two-handed like a scoring tablet: −0.3 and +0.3 down the left
+   edge, −0.1 and +0.1 down the right, the live tiles and parts between them. On a
+   phone the two pads sit side by side above the tiles. */
+.sheet-board { display: grid; gap: var(--space-3); }
+.sheet-board.with-pads { grid-template-columns: minmax(96px, 20%) minmax(0, 1fr) minmax(96px, 20%); align-items: start; }
+.sheet-centre { display: grid; gap: var(--space-3); min-width: 0; }
+.sheet-pad { position: sticky; top: var(--space-3); display: grid; grid-template-rows: 3fr 1fr; gap: var(--space-2); min-height: 320px; }
+.sheet-tap { border: 0; border-radius: var(--radius); color: #fff; font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; user-select: none; }
+.sheet-tap.minus { background: var(--hong-fill); }
+.sheet-tap.plus { background: var(--ok-fill); font-size: 1.5rem; }
+.sheet-tap.tapped { animation: sheet-tap 0.25s ease-out; }
+@keyframes sheet-tap { from { filter: brightness(1.6); transform: scale(0.97); } to { filter: none; transform: none; } }
+.sheet-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.sheet-tile { display: flex; flex-direction: column; align-items: center; padding: var(--space-2); border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--line); }
+.sheet-tile span { font-size: var(--text-sm); color: var(--muted); }
+.sheet-tile strong { font-size: 2.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.sheet-tile.first { background: var(--chung-fill); border-color: transparent; }
+.sheet-tile.first span, .sheet-tile.first strong { color: #fff; }
+.sheet-tile.total strong { color: var(--muted); }
+@media (max-width: 640px) {
+  .sheet-board.with-pads { grid-template-columns: 1fr 1fr; }
+  .sheet-board.with-pads .sheet-centre { grid-column: 1 / -1; grid-row: 2; }
+  .sheet-pad { position: static; min-height: 180px; }
+  .sheet-tile strong { font-size: 2rem; }
+}
