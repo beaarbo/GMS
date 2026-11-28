@@ -12,6 +12,9 @@
 <% } else { const f = athlete.fighter; const doc = athlete.document; const reg = athlete.registration; %>
   <% const cardUrl = `/admin/fighters/${f.id}/document`; const name = `${f.first_name} ${f.last_name}`; %>
   <% const age = reg ? reg.age_at_event : (athlete.poomsae[0] ? (athlete.poomsae[0].athletes.find((a) => a.id === f.id) || {}).age_at_event : null); %>
+  <% if (athlete.sameAs.length > 0) { %>
+    <div class="notice error" role="status">Same file as <%= athlete.sameAs.slice(0, 3).map((o) => `${o.name}'s card (${o.club})`).join(', ') %><%= athlete.sameAs.length > 3 ? ` and ${athlete.sameAs.length - 3} more` : '' %>. One card can't belong to two athletes, unless this athlete moved club.</div>
+  <% } %>
   <div class="card-check">
     <section class="card card-check-doc" aria-label="<%= documentLabel(doc.doc_type) %> of <%= name %>">
       <% if (doc.content_type === 'application/pdf') { %>

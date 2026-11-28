@@ -108,6 +108,9 @@
                   <% } else { %>
                     <span class="badge rejected">No document</span>
                   <% } %>
+                  <% if (sameCards[r.fighter_id]) { %>
+                    <br><span class="warn-text">Same file as <%= sameCards[r.fighter_id].slice(0, 3).map((o) => `${o.name} (${o.club})`).join(', ') %><%= sameCards[r.fighter_id].length > 3 ? ` and ${sameCards[r.fighter_id].length - 3} more` : '' %></span>
+                  <% } %>
                 </td>
                 <td><span class="badge <%= r.status %>"><%= statusLabel(r.status) %></span></td>
                 <td><input class="note-input" name="note_<%= r.id %>" value="<%= r.review_note %>" maxlength="300" aria-label="Rejection reason for <%= r.first_name %> <%= r.last_name %>"></td>

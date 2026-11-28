@@ -101,10 +101,8 @@ async function signUpClub(app, name, email) {
   return agent;
 }
 
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  'base64'
-);
+// A card picture big enough to read (card pictures under 600 px are refused).
+const CARD_PNG = require('../src/demo').png(600, () => [200, 200, 200, 255]);
 
 async function uploadDocument(agent, fighterId, file, name = 'card.png') {
   const path = `/club/fighters/${fighterId}/document`;
@@ -122,7 +120,7 @@ async function addFighter(agent, fields, { withDocument = true } = {}) {
   );
   assert.equal(res.status, 302);
   const fighterId = res.headers.location.match(/fighters\/(\d+)\/document/)[1];
-  if (withDocument) assert.equal((await uploadDocument(agent, fighterId, TINY_PNG)).status, 302);
+  if (withDocument) assert.equal((await uploadDocument(agent, fighterId, CARD_PNG)).status, 302);
   return Number(fighterId);
 }
 
@@ -136,7 +134,7 @@ function openCompetition(db, overrides = {}) {
     status: 'open',
     ...overrides,
   });
-  saveCompetitionLogo(db, id, { data: TINY_PNG, contentType: 'image/png' });
+  saveCompetitionLogo(db, id, { data: CARD_PNG, contentType: 'image/png' });
   return id;
 }
 
@@ -656,7 +654,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 35);
+  assert.equal(db.pragma('user_version', { simple: true }), 36);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -821,7 +819,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 35);
+  assert.equal(db.pragma('user_version', { simple: true }), 36);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -897,7 +895,7 @@ test('a competition can run over two separate weekends', async () => {
   assert.equal(competition.event_date, `${y}-02-06`);
   assert.deepEqual(getEventDates(db, competition.id), [`${y}-02-06`, `${y}-02-07`, `${y}-02-13`, `${y}-02-14`]);
 
-  saveCompetitionLogo(db, competition.id, { data: TINY_PNG, contentType: 'image/png' });
+  saveCompetitionLogo(db, competition.id, { data: CARD_PNG, contentType: 'image/png' });
   await post(admin, `/admin/competitions/${competition.id}/status`, { status: 'open' }, '/admin');
   assert.match((await request(app).get('/')).text, new RegExp(`6-7 &amp; 13-14 Feb ${y}`));
   assert.match((await request(app).get(`/competitions/${competition.id}`)).text, new RegExp(`6-7 &amp; 13-14 Feb ${y}`));
@@ -995,7 +993,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 35);
+  assert.equal(db.pragma('user_version', { simple: true }), 36);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1335,7 +1333,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 35);
+  assert.equal(db.pragma('user_version', { simple: true }), 36);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1356,11 +1354,11 @@ test('athletes need the right document before they can enter', async () => {
   assert.equal(count(), 0, 'no document, no entry');
   assert.match((await club.get(form)).text, /Upload their black belt certificate first/);
 
-  await uploadDocument(club, black, TINY_PNG);
+  await uploadDocument(club, black, CARD_PNG);
   assert.equal(db.prepare('SELECT doc_type FROM fighter_documents WHERE fighter_id = ?').get(black).doc_type, 'black_belt_certificate');
   await post(club, `${form}/enter`, { fighter_ids: String(black), ...weightField(db, fighter, 50) }, form);
   assert.equal(count(), 1);
-  await uploadDocument(club, blue, TINY_PNG);
+  await uploadDocument(club, blue, CARD_PNG);
   assert.equal(db.prepare('SELECT doc_type FROM fighter_documents WHERE fighter_id = ?').get(blue).doc_type, 'grading_card');
 });
 
@@ -1374,7 +1372,7 @@ test('uploads are checked by their contents and size', async () => {
   assert.equal(script.status, 400);
   assert.match(script.text, /file type is not accepted/);
 
-  const big = Buffer.concat([TINY_PNG, Buffer.alloc(5 * 1024 * 1024 + 1)]);
+  const big = Buffer.concat([CARD_PNG, Buffer.alloc(5 * 1024 * 1024 + 1)]);
   const large = await uploadDocument(club, id, big);
   assert.equal(large.status, 400, 'an oversized file gets a message, not a CSRF error');
   assert.match(large.text, /over the 5 MB limit/);
@@ -1392,7 +1390,7 @@ test('uploads are checked by their contents and size', async () => {
   assert.match(served.headers['cache-control'], /no-store/);
   assert.equal(served.headers['x-content-type-options'], 'nosniff');
 
-  const noToken = await club.post(path).attach('document', TINY_PNG, 'card.png');
+  const noToken = await club.post(path).attach('document', CARD_PNG, 'card.png');
   assert.equal(noToken.status, 403, 'uploads still need a CSRF token');
 });
 
@@ -1410,7 +1408,7 @@ test('documents are private to the club and admins', async () => {
   assert.equal((await tigers.get(`/admin/fighters/${id}/document`)).status, 403);
   assert.equal((await request(app).get(`/admin/fighters/${id}/document`)).status, 302);
 
-  const other = await uploadDocument(dragons, id, TINY_PNG).catch(() => null);
+  const other = await uploadDocument(dragons, id, CARD_PNG).catch(() => null);
   assert.ok(!other || other.status === 404 || other.status === 403);
   assert.equal(db.prepare('SELECT uploaded_by FROM fighter_documents').get().uploaded_by, db.prepare("SELECT id FROM users WHERE email = 'tigers@test.test'").get().id);
 
@@ -1434,20 +1432,20 @@ test('an approved athlete keeps their document, and a belt change needs a new on
   assert.equal(toBlack.headers.location, `/club/fighters/${id}/document`);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fighter_documents').get().n, 0);
 
-  await uploadDocument(club, id, TINY_PNG);
+  await uploadDocument(club, id, CARD_PNG);
   await post(club, `${form}/enter`, { fighter_ids: String(id), ...weightField(db, { id }, 50) }, form);
   db.prepare("UPDATE registrations SET status = 'approved'").run();
   const before = db.prepare('SELECT uploaded_at, length(data) AS size FROM fighter_documents').get();
-  const locked = await uploadDocument(club, id, Buffer.concat([TINY_PNG, Buffer.alloc(100)]));
+  const locked = await uploadDocument(club, id, Buffer.concat([CARD_PNG, Buffer.alloc(100)]));
   assert.equal(locked.status, 400);
   assert.deepEqual(db.prepare('SELECT uploaded_at, length(data) AS size FROM fighter_documents').get(), before);
 
   // Athletes approved before documents existed can still add theirs, once.
   db.prepare('DELETE FROM fighter_documents').run();
   assert.match((await club.get(`/club/fighters/${id}/document`)).text, /enctype="multipart\/form-data"/);
-  assert.equal((await uploadDocument(club, id, TINY_PNG)).status, 302);
+  assert.equal((await uploadDocument(club, id, CARD_PNG)).status, 302);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fighter_documents').get().n, 1);
-  assert.equal((await uploadDocument(club, id, TINY_PNG)).status, 400);
+  assert.equal((await uploadDocument(club, id, CARD_PNG)).status, 400);
 });
 
 test('the admin review page links to each document', async () => {
@@ -1984,7 +1982,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 35);
+  assert.equal(db.pragma('user_version', { simple: true }), 36);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2480,7 +2478,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 35);
+  assert.equal(db.pragma('user_version', { simple: true }), 36);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -3344,12 +3342,12 @@ test('coaches upload many athletes\' documents and photos at once, each saved to
   const _csrf = await csrfFrom(club, page);
   const before = db.prepare('SELECT COUNT(*) AS n FROM activity_log').get().n;
   const saved = await club.post(page).field('_csrf', _csrf)
-    .attach(`document_${alpha}`, TINY_PNG, 'Alpha Bea - card.png')
-    .attach(`photo_${alpha}`, TINY_PNG, 'alpha bea photo.png')
+    .attach(`document_${alpha}`, CARD_PNG, 'Alpha Bea - card.png')
+    .attach(`photo_${alpha}`, CARD_PNG, 'alpha bea photo.png')
     .attach(`document_${bravo}`, Buffer.from('%PDF-1.7 a scanned certificate'), 'bravo.pdf')
     .attach(`photo_${bravo}`, Buffer.from('not a picture'), 'bravo.png')
-    .attach(`document_${locked}`, TINY_PNG, 'locked.png')
-    .attach(`document_${other}`, TINY_PNG, 'other.png');
+    .attach(`document_${locked}`, CARD_PNG, 'locked.png')
+    .attach(`document_${other}`, CARD_PNG, 'other.png');
   assert.equal(saved.headers.location, page);
   const hasDocument = (id) => Boolean(db.prepare('SELECT 1 FROM fighter_documents WHERE fighter_id = ?').get(id));
   const hasPhoto = (id) => Boolean(db.prepare('SELECT 1 FROM fighter_photos WHERE fighter_id = ?').get(id));
@@ -3366,7 +3364,7 @@ test('coaches upload many athletes\' documents and photos at once, each saved to
   // More than 20 files at once is refused, and nothing is saved.
   const manyToken = await csrfFrom(club, page);
   let many = club.post(page).field('_csrf', manyToken);
-  for (let i = 0; i < 21; i += 1) many = many.attach(`photo_${bravo}`, TINY_PNG, `p${i}.png`);
+  for (let i = 0; i < 21; i += 1) many = many.attach(`photo_${bravo}`, CARD_PNG, `p${i}.png`);
   assert.equal((await many).headers.location, page);
   assert.match((await club.get(page)).text, /Save at most 20 files at a time\./);
   assert.ok(!hasPhoto(bravo));

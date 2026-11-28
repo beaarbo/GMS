@@ -10,6 +10,9 @@ const {
   getEventDates,
   saveFighterDocument,
   reopenCardRejections,
+  uncheckedCards,
+  hasBoutList,
+  getPoomsaeEntry,
   clearCardCheck,
   addNotifications,
   adminIds,
@@ -31,7 +34,8 @@ const {
   REGISTRATION_SELECT,
 } = require('../services');
 const { POOMSAE_EVENTS, hasKyorugi, hasPoomsae, placeEntry, entryResult } = require('../poomsae');
-const { documentLabel, documentTypeFor, acceptedDocument, acceptedDocumentText, detectIconType, detectPhotoType, sendDocument, sendPhoto, MAX_ICON_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES } = require('../documents');
+const { notifyRegistrationDecisions, notifyPoomsaeDecisions } = require('../notifications');
+const { documentLabel, documentTypeFor, acceptedDocument, acceptedDocumentText, cardPictureProblem, detectIconType, detectPhotoType, sendDocument, sendPhoto, MAX_ICON_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES } = require('../documents');
 const { sheet, sendXlsx } = require('../exports');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const { clean, toArray, requireRole, notFound, wrap } = require('./helpers');
@@ -298,6 +302,8 @@ router.post('/fighters/upload', (req, res) => {
       if (documentLocked(db, fighter.id)) return refused.push(`${name}: the document is locked by an approved entry`);
       const type = acceptedDocument(file.buffer, req.site.documentTypes);
       if (!type) return refused.push(`${name}: ${file.originalname} isn't accepted, upload ${acceptedDocumentText(req.site.documentTypes)}`);
+      const small = cardPictureProblem(file.buffer);
+      if (small) return refused.push(`${name}: ${small}`);
       saveFighterDocument(db, fighter, { data: file.buffer, contentType: type.contentType, userId: req.user.id });
       req.logActivity('document.uploaded', `Uploaded the ${documentLabel(documentTypeFor(fighter.belt_rank))} for ${name} (${req.user.club_name})`);
       afterNewCard(req, fighter);
@@ -398,6 +404,8 @@ router.post('/fighters/:id(\\d+)/document', (req, res) => {
   if (!req.file) return documentPage(req, res, fighter, 400, 'Choose a file to upload.');
   const type = acceptedDocument(req.file.buffer, req.site.documentTypes);
   if (!type) return documentPage(req, res, fighter, 400, `That file type is not accepted. Upload ${acceptedDocumentText(req.site.documentTypes)}.`);
+  const small = cardPictureProblem(req.file.buffer);
+  if (small) return documentPage(req, res, fighter, 400, small);
 
   saveFighterDocument(db, fighter, { data: req.file.buffer, contentType: type.contentType, userId: req.user.id });
   const label = documentLabel(documentTypeFor(fighter.belt_rank));
@@ -406,6 +414,14 @@ router.post('/fighters/:id(\\d+)/document', (req, res) => {
   afterNewCard(req, fighter);
   return res.redirect(entryPageBack(req.query.back) || '/club');
 });
+
+// Whether a new entry of these athletes is approved straight away: the Settings switch is on,
+// cards are required, every athlete's card is checked, and the draw hasn't happened.
+function approvesOnEntry(req, competition, fighterIds) {
+  const { db } = req.app.locals;
+  return req.site.requireDocument && req.site.autoApproveChecked
+    && uncheckedCards(db, fighterIds).size === 0 && !hasBoutList(db, competition.id);
+}
 
 // After a new card: entries refused over the old one go back for review, and admins hear about it.
 function afterNewCard(req, fighter) {
@@ -538,6 +554,7 @@ router.post('/competitions/:id(\\d+)/enter', (req, res) => {
   }
 
   let entered = 0;
+  const approved = [];
   fighterIds.forEach((id) => {
     const fighter = ownFighter(req, id);
     if (!fighter) return;
@@ -549,11 +566,20 @@ router.post('/competitions/:id(\\d+)/enter', (req, res) => {
         `Entered ${fighter.first_name} ${fighter.last_name} (${req.user.club_name}) in ${result.placement.weightClass.label}: ${competition.name}`,
         competition.id
       );
+      if (approvesOnEntry(req, competition, [fighter.id])) {
+        const reg = db.prepare("SELECT id FROM registrations WHERE competition_id = ? AND fighter_id = ? AND status = 'pending'").get(competition.id, fighter.id);
+        db.prepare("UPDATE registrations SET status = 'approved', review_note = '', reviewed_at = datetime('now'), card_problem = 0 WHERE id = ?").run(reg.id);
+        req.logActivity('registration.auto_approved', `Approved ${fighter.first_name} ${fighter.last_name} (${req.user.club_name}) on entry, as their card is checked: ${competition.name}`, competition.id);
+        approved.push(reg.id);
+      }
     } else {
       req.flash('error', `${fighter.first_name} ${fighter.last_name}: ${result.error}`);
     }
   });
-  if (entered > 0) req.flash('success', `${entered} athlete${entered === 1 ? '' : 's'} submitted for approval.`);
+  notifyRegistrationDecisions(req.app.locals.notify, competition, approved, 'approved');
+  const waiting = entered - approved.length;
+  if (approved.length > 0) req.flash('success', `${approved.length} athlete${approved.length === 1 ? '' : 's'} approved straight away: card already checked.`);
+  if (waiting > 0) req.flash('success', `${waiting} athlete${waiting === 1 ? '' : 's'} submitted for approval.`);
   return res.redirect(back);
 });
 
@@ -661,6 +687,7 @@ router.post('/competitions/:id(\\d+)/poomsae/enter', (req, res) => {
     return res.redirect(poomsaePath(competition));
   }
   let entered = 0;
+  const approved = [];
   groups.forEach((ids) => {
     const fighters = ids.map((id) => ownFighter(req, id));
     if (fighters.some((f) => !f)) return;
@@ -669,11 +696,21 @@ router.post('/competitions/:id(\\d+)/poomsae/enter', (req, res) => {
     if (result.ok) {
       entered += 1;
       req.logActivity('poomsae.entered', `Entered ${names} (${req.user.club_name}) in poomsae ${event}: ${competition.name}`, competition.id);
+      // A pair or team only when every athlete in it has a checked card.
+      if (approvesOnEntry(req, competition, fighters.map((f) => f.id))) {
+        db.prepare("UPDATE poomsae_entries SET status = 'approved', review_note = '', reviewed_at = datetime('now'), card_problem = 0 WHERE id = ?").run(result.id);
+        req.logActivity('poomsae.auto_approved', `Approved the poomsae ${event} entry of ${names} (${req.user.club_name}) on entry, as their cards are checked: ${competition.name}`, competition.id);
+        approved.push(getPoomsaeEntry(db, competition.id, result.id));
+      }
     } else {
       req.flash('error', `${names || POOMSAE_EVENTS[event].label}: ${result.error}`);
     }
   });
-  if (entered > 0) req.flash('success', `${entered} ${POOMSAE_EVENTS[event].label.toLowerCase()} entr${entered === 1 ? 'y' : 'ies'} submitted for approval.`);
+  notifyPoomsaeDecisions(req.app.locals.notify, competition, approved, 'approved');
+  const label = POOMSAE_EVENTS[event].label.toLowerCase();
+  const waiting = entered - approved.length;
+  if (approved.length > 0) req.flash('success', `${approved.length} ${label} entr${approved.length === 1 ? 'y' : 'ies'} approved straight away: cards already checked.`);
+  if (waiting > 0) req.flash('success', `${waiting} ${label} entr${waiting === 1 ? 'y' : 'ies'} submitted for approval.`);
   return res.redirect(poomsaePath(competition));
 });
 

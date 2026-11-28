@@ -33,6 +33,7 @@ const {
   uncheckedCards,
   markCardChecked,
   cardQueue,
+  sameCards,
   reviewPoomsae,
   pendingEntriesOf,
   CARD_REASONS,
@@ -718,17 +719,20 @@ router.get('/competitions/:id(\\d+)/registrations', (req, res) => {
     params[key] = value;
   });
 
+  const registrations = db
+    .prepare(`${REGISTRATION_SELECT} WHERE ${where.join(' AND ')} ORDER BY r.status = 'pending' DESC, ${DIVISION_ORDER}`)
+    .all(params);
   res.render('admin/registrations', {
     title: 'Registrations',
+    // Cards that are the very same file as another athlete's, flagged beside the athlete.
+    sameCards: sameCards(db, registrations.map((r) => r.fighter_id)),
     competition,
     poomsaeEntries: hasPoomsae(competition) ? listPoomsaeEntries(db, competition.id) : null,
     cardClubs: cardClubs(db, competition.id),
     cardsWaiting: cardQueue(db, competition.id).waiting.length,
     filters,
     query: new URLSearchParams(filters).toString(),
-    registrations: db
-      .prepare(`${REGISTRATION_SELECT} WHERE ${where.join(' AND ')} ORDER BY r.status = 'pending' DESC, ${DIVISION_ORDER}`)
-      .all(params),
+    registrations,
     setup: loadDivisionSetup(db, competition.id),
     clubs: db
       .prepare(
@@ -853,7 +857,7 @@ router.get('/competitions/:id(\\d+)/cards', (req, res) => {
     const fighter = db.prepare('SELECT f.*, c.name AS club_name FROM fighters f JOIN clubs c ON c.id = f.club_id WHERE f.id = ?').get(current.id);
     const document = db.prepare('SELECT d.doc_type, d.content_type, d.uploaded_at, d.checked_at, u.full_name AS checked_by FROM fighter_documents d LEFT JOIN users u ON u.id = d.checked_by WHERE d.fighter_id = ?').get(current.id);
     const photo = db.prepare('SELECT uploaded_at FROM fighter_photos WHERE fighter_id = ?').get(current.id);
-    athlete = { fighter, document, photoAt: photo ? photo.uploaded_at : null, ...pendingEntriesOf(db, competition.id, current.id) };
+    athlete = { fighter, document, photoAt: photo ? photo.uploaded_at : null, sameAs: sameCards(db, [current.id])[current.id] || [], ...pendingEntriesOf(db, competition.id, current.id) };
   }
   res.render('admin/cards', {
     title: 'Check cards',

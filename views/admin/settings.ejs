@@ -72,6 +72,8 @@
     <label class="check"><input type="checkbox" name="coach_signup" value="1" <%= values.coach_signup === '1' ? 'checked' : '' %>> Coaches can sign up themselves</label>
     <p class="hint">When off, the sign-up page is closed and you add coaches on <a href="/admin/accounts">Accounts</a>.</p>
     <label class="check"><input type="checkbox" name="require_document" value="1" <%= values.require_document === '1' ? 'checked' : '' %>> Athletes need a belt document (grading card or black belt certificate) before they're entered</label>
+    <label class="check"><input type="checkbox" name="auto_approve_checked" value="1" <%= values.auto_approve_checked === '1' ? 'checked' : '' %>> Approve entries straight away when every athlete's card is already checked</label>
+    <p class="hint">Cards are checked on each competition's Check cards page and stay checked until the coach uploads a new one or changes the athlete's name, birth date or belt.</p>
     <div class="form-row">
       <div class="field">
         <label for="document_types">Accepted document files</label>

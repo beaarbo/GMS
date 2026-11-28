@@ -415,12 +415,27 @@ function enterFighter(db, competition, fighter, weightClassId) {
 // A new card is unchecked, whatever the old one was.
 function saveFighterDocument(db, fighter, { data, contentType, userId = null }) {
   db.prepare(
-    `INSERT INTO fighter_documents (fighter_id, doc_type, content_type, data, uploaded_by)
-     VALUES (@fighterId, @docType, @contentType, @data, @userId)
+    `INSERT INTO fighter_documents (fighter_id, doc_type, content_type, data, uploaded_by, sha256)
+     VALUES (@fighterId, @docType, @contentType, @data, @userId, @sha256)
      ON CONFLICT(fighter_id) DO UPDATE SET doc_type = excluded.doc_type, content_type = excluded.content_type,
        data = excluded.data, uploaded_by = excluded.uploaded_by, uploaded_at = datetime('now'),
-       checked_at = NULL, checked_by = NULL`
-  ).run({ fighterId: fighter.id, docType: documentTypeFor(fighter.belt_rank), contentType, data, userId });
+       checked_at = NULL, checked_by = NULL, sha256 = excluded.sha256`
+  ).run({ fighterId: fighter.id, docType: documentTypeFor(fighter.belt_rank), contentType, data, userId, sha256: crypto.createHash('sha256').update(data).digest('hex') });
+}
+
+// Other athletes whose card is the very same file, by fighter id: { fighterId: [{ name, club }] }.
+// Not proof of anything (an athlete who moved club has two records), so it's only flagged.
+function sameCards(db, fighterIds) {
+  const ids = [...new Set(fighterIds.map(Number))];
+  if (ids.length === 0) return {};
+  const result = {};
+  db.prepare(
+    `SELECT d.fighter_id AS id, f.first_name, f.last_name, c.name AS club
+     FROM fighter_documents d JOIN fighter_documents o ON o.sha256 = d.sha256 AND o.fighter_id != d.fighter_id
+     JOIN fighters f ON f.id = o.fighter_id JOIN clubs c ON c.id = f.club_id
+     WHERE d.fighter_id IN (${ids.map(() => '?').join(',')}) ORDER BY f.last_name, f.first_name`
+  ).all(...ids).forEach((r) => { (result[r.id] = result[r.id] || []).push({ name: `${r.first_name} ${r.last_name}`, club: r.club }); });
+  return result;
 }
 
 // Card checks: the reasons an admin refuses a card, in the order the Check cards page offers them.
@@ -3362,6 +3377,7 @@ module.exports = {
   reopenCardRejections,
   pendingEntriesOf,
   cardQueue,
+  sameCards,
   recordResult,
   clearResult,
   applyWalkovers,

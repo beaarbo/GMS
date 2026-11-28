@@ -1045,6 +1045,19 @@ function migrateCardChecks(db) {
   })();
 }
 
+// Card fingerprints (v36): each card's SHA-256, so the same file on two athletes is
+// flagged on Check cards. Cards already stored get theirs here.
+function migrateCardHashes(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'fighter_documents', 'sha256', 'TEXT');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_fighter_documents_sha256 ON fighter_documents(sha256)');
+    const update = db.prepare('UPDATE fighter_documents SET sha256 = ? WHERE fighter_id = ?');
+    db.prepare('SELECT fighter_id, data FROM fighter_documents WHERE sha256 IS NULL').all()
+      .forEach((d) => update.run(require('crypto').createHash('sha256').update(d.data).digest('hex'), d.fighter_id));
+    db.pragma('user_version = 36');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1081,6 +1094,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 33) migrateWtPoomsae(db);
   if (db.pragma('user_version', { simple: true }) < 34) migrateCourtMode(db);
   if (db.pragma('user_version', { simple: true }) < 35) migrateCardChecks(db);
+  if (db.pragma('user_version', { simple: true }) < 36) migrateCardHashes(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

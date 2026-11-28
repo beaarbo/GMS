@@ -11,7 +11,8 @@ const { saveSettings } = require('../src/settings');
 
 const PASSWORD = 'test-password-123';
 const YEAR = new Date().getFullYear() + 1;
-const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+// A card picture big enough to read (card pictures under 600 px are refused).
+const CARD_PNG = require('../src/demo').png(600, () => [200, 200, 200, 255]);
 
 async function login(app, email) {
   const agent = request.agent(app);
@@ -26,7 +27,7 @@ const post = async (agent, page, action, fields) => {
 };
 const upload = async (agent, path) => {
   const _csrf = await csrfOf(agent, path);
-  return agent.post(path).field('_csrf', _csrf).attach('document', TINY_PNG, 'card.png');
+  return agent.post(path).field('_csrf', _csrf).attach('document', CARD_PNG, 'card.png');
 };
 
 // One open competition (both events) with a club whose athletes all have a card uploaded.
@@ -40,7 +41,7 @@ async function setup() {
     const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(
       db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
     );
-    saveFighterDocument(db, fighter, { data: TINY_PNG, contentType: 'image/png' });
+    saveFighterDocument(db, fighter, { data: CARD_PNG, contentType: 'image/png' });
     return fighter;
   };
   await createCoachAccount(db, { full_name: 'Coach', phone: '', email: 'coach@test.test', password: PASSWORD });
@@ -91,9 +92,9 @@ test('an entry is approved only once its card is checked, on Check cards, which 
   assert.equal(regOf(bea).status, 'pending', 'Bea\'s card still waits');
 
   // A new card, or a change to what the card shows, needs checking again.
-  saveFighterDocument(db, bea, { data: TINY_PNG, contentType: 'image/png' });
+  saveFighterDocument(db, bea, { data: CARD_PNG, contentType: 'image/png' });
   db.prepare("UPDATE fighter_documents SET checked_at = datetime('now') WHERE fighter_id = ?").run(bea.id);
-  saveFighterDocument(db, bea, { data: TINY_PNG, contentType: 'image/png' });
+  saveFighterDocument(db, bea, { data: CARD_PNG, contentType: 'image/png' });
   assert.equal(db.prepare('SELECT checked_at FROM fighter_documents WHERE fighter_id = ?').get(bea.id).checked_at, null);
 
   // With cards not required, the list approves as before.
@@ -182,4 +183,83 @@ test('changing an athlete\'s name, birth date or belt clears their checked card'
   assert.ok(checked(), 'nothing the card shows changed');
   await post(coach, form, `/club/fighters/${ana.id}`, { ...fields, last_name: 'Tan' });
   assert.equal(checked(), null);
+});
+
+test('a card picture\'s size is read from its header, and small pictures are refused at upload', async () => {
+  const { imageSize, cardPictureProblem } = require('../src/documents');
+  const { png } = require('../src/demo');
+  assert.deepEqual(imageSize(png(30, () => [0, 0, 0, 255])), { width: 30, height: 30 });
+  // A JPEG's size sits in its frame header, after any other markers.
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x03, 0x20, 0x04, 0xb0, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01]);
+  assert.deepEqual(imageSize(jpeg), { width: 1200, height: 800 });
+  // An extended WebP keeps width-1 and height-1 in three bytes each.
+  const webp = Buffer.alloc(30);
+  webp.write('RIFF', 0, 'latin1'); webp.write('WEBP', 8, 'latin1'); webp.write('VP8X', 12, 'latin1');
+  webp.writeUIntLE(999, 24, 3); webp.writeUIntLE(499, 27, 3);
+  assert.deepEqual(imageSize(webp), { width: 1000, height: 500 });
+  assert.match(cardPictureProblem(webp), /too small to read \(1000×500\)/);
+  assert.equal(cardPictureProblem(jpeg), null);
+  assert.equal(cardPictureProblem(Buffer.from('%PDF-1.4 small')), null, 'PDFs aren\'t checked');
+
+  const { db, app, add } = await setup();
+  const ana = add('Ana');
+  const coach = await login(app, 'coach@test.test');
+  const small = png(100, () => [10, 10, 10, 255]);
+  const path = `/club/fighters/${ana.id}/document`;
+  const pageToken = await csrfOf(coach, path);
+  const page = await coach.post(path).field('_csrf', pageToken).attach('document', small, 'thumb.png');
+  assert.equal(page.status, 400);
+  assert.match(page.text, /too small to read \(100×100\)/);
+  const upload = '/club/fighters/upload';
+  const batchToken = await csrfOf(coach, upload);
+  const batch = await coach.post(upload).field('_csrf', batchToken).attach(`document_${ana.id}`, small, 'thumb.png');
+  assert.match((await coach.get(batch.headers.location)).text, /Ana Lee: This picture is too small to read/);
+  assert.equal(db.prepare('SELECT sha256 FROM fighter_documents WHERE fighter_id = ?').get(ana.id).sha256.length, 64, 'the earlier card stays, with its fingerprint');
+});
+
+test('the same card file on two athletes is flagged, not refused', async () => {
+  const { db, id, competition, add, weightFor, admin } = await setup();
+  const ana = add('Ana');
+  const bea = add('Bea');
+  [ana, bea].forEach((f) => assert.ok(enterFighter(db, competition, f, weightFor(f)).ok));
+  // setup() gives everyone the same picture.
+  assert.match((await admin.get(`/admin/competitions/${id}/cards`)).text, /Same file as Bea Lee&#39;s card \(Tigers\)/);
+  assert.match((await admin.get(`/admin/competitions/${id}/registrations`)).text, /Same file as Ana Lee \(Tigers\)/);
+  saveFighterDocument(db, bea, { data: require('../src/demo').png(600, () => [9, 9, 9, 255]), contentType: 'image/png' });
+  assert.doesNotMatch((await admin.get(`/admin/competitions/${id}/cards`)).text, /Same file as/);
+});
+
+test('an athlete whose card is checked is approved on entry, while the Settings switch is on', async () => {
+  const { db, app, id, clubId, add, weightFor } = await setup();
+  const ana = add('Ana');
+  const bea = add('Bea');
+  const cat = add('Cat');
+  db.prepare('UPDATE fighter_documents SET checked_at = datetime(\'now\') WHERE fighter_id IN (?, ?)').run(ana.id, bea.id);
+  const coach = await login(app, 'coach@test.test');
+  const enterPage = `/club/competitions/${id}`;
+  const status = (f) => db.prepare('SELECT status FROM registrations WHERE fighter_id = ?').get(f.id).status;
+  const enter = (f) => post(coach, enterPage, `${enterPage}/enter`, { fighter_ids: String(f.id), [`weight_class_${f.id}`]: String(weightFor(f)) });
+
+  const res = await enter(ana);
+  assert.equal(status(ana), 'approved', 'checked card');
+  assert.match((await coach.get(res.headers.location)).text, /1 athlete approved straight away: card already checked/);
+  await enter(cat);
+  assert.equal(status(cat), 'pending', 'card not checked');
+
+  // A pair waits unless both cards are checked.
+  const poomsae = `${enterPage}/poomsae`;
+  const pair = (a, b) => post(coach, poomsae, `${poomsae}/enter`, { event: 'pair', member: [String(a.id), String(b.id)] });
+  await pair(bea, cat);
+  assert.equal(db.prepare('SELECT status FROM poomsae_entries').get().status, 'pending');
+  db.prepare('DELETE FROM poomsae_members').run();
+  db.prepare('DELETE FROM poomsae_entries').run();
+  db.prepare('UPDATE fighter_documents SET checked_at = datetime(\'now\') WHERE fighter_id = ?').run(cat.id);
+  await pair(bea, cat);
+  assert.equal(db.prepare('SELECT status FROM poomsae_entries').get().status, 'approved');
+
+  // Switched off, entries wait for review as before.
+  saveSettings(db, { auto_approve_checked: '0' });
+  await enter(bea);
+  assert.equal(status(bea), 'pending');
+  assert.ok(clubId);
 });
