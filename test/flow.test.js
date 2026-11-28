@@ -3629,6 +3629,12 @@ test('courts as they free up: a poomsae division loads onto a court as a whole, 
   await post(admin, `${review}/order`, { division: 'all' }, review);
   const division = () => db.prepare('SELECT * FROM poomsae_divisions WHERE competition_id = ?').get(compId);
   assert.equal(division().list_court, null, 'no court until a mat loads it');
+  // Every court still has its live screen, before anything is loaded.
+  const screens = (await admin.get(`/screens/${compId}`)).text;
+  assert.match(screens, new RegExp(`/screens/${compId}/court/1/1"`));
+  assert.match(screens, new RegExp(`/screens/${compId}/court/1/2"`));
+  assert.equal((await admin.get(`/screens/${compId}/court/1/2`)).status, 200);
+  assert.equal((await admin.get(`/screens/${compId}/main/1`)).status, 200);
 
   // A free poomsae court offers what's waiting, with its division sheet.
   const mat = (court) => `${review}/mat/1/${court}`;

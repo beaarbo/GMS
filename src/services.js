@@ -969,6 +969,14 @@ function hasPoomsaeResults(db, competitionId) {
 // and how many are done: [{ day, label, courts: [{ kind, day, court, total, done }] }].
 // kyorugi / poomsae say which events to count; published counts only published
 // poomsae stages (for coaches and visitors on the screens page).
+// Courts as they free up: the days with a poomsae performance list or bracket
+// (published ones only, with published), which every poomsae court may take.
+function freePoomsaeDays(db, competition, { published = false } = {}) {
+  if (competition.court_mode !== 'free' || !hasPoomsae(competition)) return new Set();
+  const shown = { list: competition.poomsae_published_at, bracket: competition.poomsae_brackets_published_at };
+  return new Set(poomsaeUnits(db, competition).filter((u) => u.day && (!published || shown[u.stage])).map((u) => u.day));
+}
+
 function courtList(db, competition, { kyorugi = true, poomsae = true, published = false } = {}) {
   const dates = getEventDates(db, competition.id);
   const courts = new Map();
@@ -992,7 +1000,16 @@ function courtList(db, competition, { kyorugi = true, poomsae = true, published 
       });
     }
   }
-  if (poomsae && hasPoomsae(competition)) poomsaeCourtItems(db, competition, { published }).forEach((item) => count('poomsae', item));
+  if (poomsae && hasPoomsae(competition)) {
+    poomsaeCourtItems(db, competition, { published }).forEach((item) => count('poomsae', item));
+    // Courts as they free up: divisions have no court until loaded, so every court of their days.
+    freePoomsaeDays(db, competition, { published }).forEach((day) => {
+      for (let court = 1; court <= poomsaeCourtCount(competition); court += 1) {
+        const key = `${day}:poomsae:${court}`;
+        if (!courts.has(key)) courts.set(key, { kind: 'poomsae', day, court, total: 0, done: 0 });
+      }
+    });
+  }
   return [...new Set([...courts.values()].map((c) => c.day))].sort((a, b) => a - b).map((day) => ({
     day,
     label: dates[day - 1] ? `Day ${day} (${formatDay(dates[day - 1])})` : `Day ${day}`,
@@ -3222,6 +3239,7 @@ module.exports = {
   listBouts,
   hasResults,
   setCourtMode,
+  freePoomsaeDays,
   recordResult,
   clearResult,
   applyWalkovers,

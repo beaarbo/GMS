@@ -5,7 +5,7 @@
 // names when the organiser chose them, and photos are for staff only. The scores
 // screen (judges' sheets per poomsae court) is for admins and officials only.
 const express = require('express');
-const { listBouts, getEventDates, poomsaeCourtItems, poomsaeCourtQueue, listBoutCalls, calledBouts, calledDivision, callTime, callText, courtList, itemPerformances, performanceState } = require('../services');
+const { listBouts, getEventDates, poomsaeCourtItems, poomsaeCourtQueue, listBoutCalls, calledBouts, calledDivision, callTime, callText, courtList, itemPerformances, performanceState, freePoomsaeDays, poomsaeCourtCount } = require('../services');
 const { formatDay } = require('../divisions');
 const { hasPoomsae, sheetTotals } = require('../poomsae');
 const { forVisitor } = require('../settings');
@@ -128,6 +128,9 @@ function dayCourts(req, day) {
   const free = competition.court_mode === 'free' && kyorugiVisible(req.user, competition);
   const numbers = new Set([...kyorugi, ...poomsae].map((i) => i.court));
   if (free && listBouts(db, competition.id).some((b) => b.day === day)) for (let c = 1; c <= competition.bout_courts; c += 1) numbers.add(c);
+  if (poomsaeVisible(req.user, competition) && freePoomsaeDays(db, competition, { published: !isStaff(req.user) }).has(day)) {
+    for (let c = 1; c <= poomsaeCourtCount(competition); c += 1) numbers.add(c);
+  }
   return [...numbers].sort((a, b) => a - b).map((court) => {
     const parts = [kyorugi.filter((b) => b.court === court), poomsae.filter((i) => i.court === court)];
     return { court, label: `Court ${court}`, items: competition.court_order === 'poomsae' ? [...parts[1], ...parts[0]] : [...parts[0], ...parts[1]] };
