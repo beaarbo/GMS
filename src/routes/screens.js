@@ -123,10 +123,22 @@ function dayCourts(req, day) {
   const poomsae = poomsaeVisible(req.user, competition)
     ? poomsaeCourtItems(db, competition, { published: !isStaff(req.user) }).filter((i) => i.day === day && i.court)
     : [];
-  return [...new Set([...kyorugi, ...poomsae].map((i) => i.court))].sort((a, b) => a - b).map((court) => {
+  // Courts as they free up: every court shows, loaded or not, and the bouts still
+  // waiting for a court (in running order) are dayQueue.
+  const free = competition.court_mode === 'free' && kyorugiVisible(req.user, competition);
+  const numbers = new Set([...kyorugi, ...poomsae].map((i) => i.court));
+  if (free && listBouts(db, competition.id).some((b) => b.day === day)) for (let c = 1; c <= competition.bout_courts; c += 1) numbers.add(c);
+  return [...numbers].sort((a, b) => a - b).map((court) => {
     const parts = [kyorugi.filter((b) => b.court === court), poomsae.filter((i) => i.court === court)];
     return { court, label: `Court ${court}`, items: competition.court_order === 'poomsae' ? [...parts[1], ...parts[0]] : [...parts[0], ...parts[1]] };
   });
+}
+
+// Courts as they free up: the day's kyorugi bouts not on a court yet, in running order.
+function dayQueue(req, day) {
+  const { db } = req.app.locals;
+  if (req.competition.court_mode !== 'free' || !kyorugiVisible(req.user, req.competition)) return [];
+  return listBouts(db, req.competition.id).filter((b) => b.day === day && !b.court && !b.winner && !b.noContest).sort((a, b) => a.number - b.number);
 }
 
 // The bout screen: every court of one day side by side, each with what's on
@@ -138,6 +150,7 @@ router.get('/:id(\\d+)/main/:day(\\d+)', screenCompetition('any'), (req, res) =>
   const day = Number(req.params.day);
   const courts = dayCourts(req, day).map((c) => ({ ...c, ...courtState(c.items) }));
   if (courts.length === 0) return notFound(res);
+  const queue = dayQueue(req, day);
   const [current] = listBoutCalls(db, competition.id, day, 1);
   res.render('screens/main', forVisitor(req, {
     title: 'Bout screen',
@@ -145,6 +158,8 @@ router.get('/:id(\\d+)/main/:day(\\d+)', screenCompetition('any'), (req, res) =>
     day,
     dayLabel: dayLabelOf(getEventDates(db, competition.id), day),
     courts,
+    queue: queue.slice(0, 6),
+    free: req.competition.court_mode === 'free',
     call: callForScreen(req, current),
     refreshSeconds: REFRESH_SECONDS,
     updatedAt: updatedAt(),
@@ -183,6 +198,11 @@ router.get('/:id(\\d+)/court/:day(\\d+)/:court(\\d+)', screenCompetition('any'),
   const found = dayCourts(req, day).find((c) => c.court === court);
   if (!found) return notFound(res);
   const state = courtState(found.items);
+  // Courts as they free up: what's next is whichever bout this court loads, so show the queue.
+  if (req.competition.court_mode === 'free') {
+    const queue = dayQueue(req, day);
+    if (queue.length > 0) state.upcoming = queue.slice(0, 3);
+  }
   res.render('screens/court', forVisitor(req, {
     title: `Court ${court}`,
     competition: req.competition,

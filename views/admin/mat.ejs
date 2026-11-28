@@ -28,7 +28,7 @@
   <% flash.forEach((item) => { %>
     <div class="notice <%= item.type %>" role="status"><%= item.text %></div>
   <% }) %>
-  <p class="mat-progress"><%= done %> of <%= total %> bouts done</p>
+  <p class="mat-progress"><%= free ? `${done} done on this court · ${waitingCount} ready for any court` : `${done} of ${total} bouts done` %></p>
 
   <section class="card mat-now">
     <% if (now) { %>
@@ -52,6 +52,25 @@
           <span><%= now.red.club %></span>
         </button>
       </form>
+      <% if (free) { %>
+        <details class="fold-inline">
+          <summary>Wrong bout?</summary>
+          <form method="post" action="/admin/competitions/<%= competition.id %>/mat/<%= day %>/<%= court %>/unload" data-confirm="Put Bout <%= now.number %> back to wait for any court?">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="bout" value="<%= now.id %>">
+            <button class="btn secondary small" type="submit">Put Bout <%= now.number %> back</button>
+          </form>
+        </details>
+      <% } %>
+    <% } else if (free) { %>
+      <h2>Court <%= court %> is free</h2>
+      <p class="sub">Scan the next bout's TA sheet, or take the next ready bout.</p>
+      <div class="mat-load">
+        <button class="mat-winner blue" type="button" data-scan-card="<%= competition.id %>" data-scan-bout="/admin/competitions/<%= competition.id %>/mat/<%= day %>/<%= court %>/load" hidden><span class="mat-corner">Camera</span><strong>Scan TA sheet</strong></button>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/mat/<%= day %>/<%= court %>/load">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="mat-winner red" type="submit"<%= next.length === 0 ? ' disabled' : '' %>><span class="mat-corner">Next ready</span><strong><%= next.length > 0 ? `Load Bout ${next[0].number}` : 'No bout ready yet' %></strong></button>
+        </form>
+      </div>
     <% } else if (blockedBy) { %>
       <h2>Waiting</h2>
       <p class="empty">Bout <%= blockedBy.number %> is waiting for an earlier result, probably on another court. This page updates when it's ready.</p>
@@ -63,8 +82,8 @@
 
   <div class="overview-grid">
     <section class="card">
-      <h2>Up next</h2>
-      <% if (next.length === 0) { %><p class="empty">Nothing else on this court.</p><% } %>
+      <h2><%= free ? 'Ready for any court' : 'Up next' %></h2>
+      <% if (next.length === 0) { %><p class="empty"><%= free ? 'No bout is ready yet.' : 'Nothing else on this court.' %></p><% } %>
       <ol class="overview-list">
         <% next.forEach((b) => { %>
           <li><strong>Bout <%= b.number %></strong> · <%= b.time %><br><span class="blue-text-dark"><%= b.blue ? b.blue.name : b.bluePlaceholder %></span> vs <span class="red-text-dark"><%= b.red ? b.red.name : b.redPlaceholder %></span><div class="hint"><%= b.title %></div></li>

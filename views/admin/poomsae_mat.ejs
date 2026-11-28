@@ -82,6 +82,25 @@
           </div>
         </form>
       </details>
+    <% } else if (free) { %>
+      <h2>Court <%= court %> is free</h2>
+      <p class="sub">Scan the next division's sheet (or an athlete card), or take the next division waiting. The whole division runs here.</p>
+      <div class="mat-load">
+        <button class="mat-winner blue" type="button" data-scan-card="<%= competition.id %>" data-scan-bout="/admin/competitions/<%= competition.id %>/poomsae/mat/<%= day %>/<%= court %>/load" data-scan-kind="unit" hidden><span class="mat-corner">Camera</span><strong>Scan division sheet</strong></button>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/mat/<%= day %>/<%= court %>/load">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="mat-winner red" type="submit"<%= waitingUnits.length === 0 ? ' disabled' : '' %>><span class="mat-corner">Next waiting</span><strong><%= waitingUnits.length > 0 ? waitingUnits[0].title : 'Nothing waiting' %></strong></button>
+        </form>
+      </div>
+      <% if (waitingUnits.length > 0) { %>
+        <h3>Waiting for a court</h3>
+        <ul class="sheet-list">
+          <% waitingUnits.slice(0, 6).forEach((u) => { %>
+            <li><span><strong><%= u.title %></strong> · <%= u.stage === 'list' ? 'performance list' : 'bracket' %><%= u.time ? ` · about ${u.time}` : '' %></span>
+              <a href="/admin/competitions/<%= competition.id %>/poomsae/sheet/<%= encodeURIComponent(u.id) %>" target="_blank">Division sheet</a></li>
+          <% }) %>
+        </ul>
+      <% } %>
     <% } else if (blockedBy) { %>
       <h2>Waiting</h2>
       <p class="empty">Bout <%= blockedBy.number %> is waiting for an earlier result, probably on another court. This page updates when it's ready.</p>

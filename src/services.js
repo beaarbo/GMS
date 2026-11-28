@@ -979,7 +979,19 @@ function courtList(db, competition, { kyorugi = true, poomsae = true, published 
     if (item.kind === 'perform' ? item.done : item.winner || item.noContest) entry.done += 1;
     courts.set(key, entry);
   };
-  if (kyorugi && hasKyorugi(competition)) listBouts(db, competition.id).forEach((b) => count('kyorugi', b));
+  if (kyorugi && hasKyorugi(competition)) {
+    const bouts = listBouts(db, competition.id);
+    bouts.filter((b) => b.court).forEach((b) => count('kyorugi', b));
+    // Courts as they free up: every court of a day with bouts, loaded or not yet.
+    if (competition.court_mode === 'free') {
+      new Set(bouts.map((b) => b.day)).forEach((day) => {
+        for (let court = 1; court <= competition.bout_courts; court += 1) {
+          const key = `${day}:kyorugi:${court}`;
+          if (!courts.has(key)) courts.set(key, { kind: 'kyorugi', day, court, total: 0, done: 0 });
+        }
+      });
+    }
+  }
   if (poomsae && hasPoomsae(competition)) poomsaeCourtItems(db, competition, { published }).forEach((item) => count('poomsae', item));
   return [...new Set([...courts.values()].map((c) => c.day))].sort((a, b) => a - b).map((day) => ({
     day,
@@ -1115,6 +1127,8 @@ function poomsaeDivisions(entries, competition, brackets = new Map(), settings =
       order,
       listDay: setting ? setting.list_day : null,
       listCourt: setting ? setting.list_court : null,
+      listLoaded: Boolean(setting && setting.list_loaded_at),
+      bracketLoaded: Boolean(setting && setting.bracket_loaded_at),
       // The two poomsae drawn for each stage (null until drawn), and the age group they're drawn from.
       listPoomsae: setting && setting.list_draw ? JSON.parse(setting.list_draw) : null,
       bracketPoomsae: setting && setting.bracket_draw ? JSON.parse(setting.bracket_draw) : null,
@@ -1230,7 +1244,8 @@ function timePoomsae(db, competitionId) {
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(competitionId);
   const settings = loadPoomsaeSettings(db, competitionId);
   const setting = (key) => settings.get(key) || {};
-  const rows = db.prepare('SELECT id, division_key, round, position, is_bye FROM poomsae_bouts WHERE competition_id = ? ORDER BY id').all(competitionId);
+  const rows = db.prepare('SELECT id, division_key, round, position, is_bye, court FROM poomsae_bouts WHERE competition_id = ? ORDER BY id').all(competitionId);
+  const free = competition.court_mode === 'free';
   const units = new Map();
   rows.forEach((row) => {
     if (!units.has(row.division_key)) {
@@ -1257,7 +1272,7 @@ function timePoomsae(db, competitionId) {
     start: hours * 60 + mins,
     minutes: competition.poomsae_minutes,
     rest: competition.poomsae_rest_minutes,
-    startAt: sharesCourts(competition) && competition.court_order === 'kyorugi' ? ((ends) => (day, court) => ends.get(`${day}:${court}`))(kyorugiCourtEnds(db, competition)) : undefined,
+    startAt: !free && sharesCourts(competition) && competition.court_order === 'kyorugi' ? ((ends) => (day, court) => ends.get(`${day}:${court}`))(kyorugiCourtEnds(db, competition)) : undefined,
   });
   const update = db.prepare('UPDATE poomsae_bouts SET day = ?, court = ?, bout_number = ?, start_time = ? WHERE id = ?');
   const time = db.prepare('UPDATE poomsae_entries SET perform_time = ? WHERE id = ?');
@@ -1266,11 +1281,15 @@ function timePoomsae(db, competitionId) {
     rows.forEach((row) => {
       const place = places.get(row.division_key);
       const slot = slots.get(row.id);
-      update.run(place.day, place.court, slot ? slot.number : null, slot ? formatTime(slot.start) : null, row.id);
+      // Courts as they free up: no court until a mat loads the bracket (loadPoomsaeUnit).
+      const court = free ? (setting(row.division_key).bracket_loaded_at ? row.court : null) : place.court;
+      update.run(place.day, court, slot ? slot.number : null, slot ? formatTime(slot.start) : null, row.id);
     });
     performers.forEach((entry) => time.run(formatTime(slots.get(`e${entry.id}`).start), entry.id));
     units.forEach((unit) => {
-      if (unit.list) listPlace.run(places.get(unit.key).day, places.get(unit.key).court, competitionId, unit.division);
+      if (!unit.list) return;
+      const loaded = setting(unit.division).list_loaded_at;
+      listPlace.run(places.get(unit.key).day, free ? (loaded ? setting(unit.division).list_court : null) : places.get(unit.key).court, competitionId, unit.division);
     });
   })();
 }
@@ -1407,7 +1426,7 @@ function competitionProgramme(db, competition, { published = false, event = null
         const times = d.bouts.map((b) => b.time).filter(Boolean).sort();
         parts.push({
           ...d, kind: 'kyorugi', event: 'Kyorugi', anchor: `kyorugi-${d.key}`, courtOrder: 0,
-          courtLabel: d.court ? `Court ${d.court}` : 'No court', start: times[0] || '',
+          courtLabel: competition.court_mode === 'free' ? 'Any court (times are estimates)' : d.court ? `Court ${d.court}` : 'No court', start: times[0] || '',
           layout: layoutBracket(d.bouts, { slotHeight: 30, top: 4 }),
         });
       });
@@ -1856,24 +1875,166 @@ function timeKyorugi(db, competitionId) {
     courts.set(key, [...(courts.get(key) || []), bouts]);
   });
   const times = new Map();
-  // Poomsae first on shared courts: each court's kyorugi starts when its poomsae ends, numbers carrying on.
-  const taken = sharesCourts(competition) && competition.court_order === 'poomsae' ? poomsaeCourtEnds(db, competition) : new Map();
-  courts.forEach((courtDivisions, key) => {
-    const before = taken.get(key);
-    const start = before ? Math.max(options.start, before.end) : options.start;
-    scheduleCourt(courtDivisions, { ...options, start }).forEach((slot, id) => times.set(id, before ? { ...slot, number: slot.number + before.count } : slot));
-  });
+  const free = competition.court_mode === 'free';
+  if (free) {
+    // Courts as they free up: one running order per day, numbered from 1, with an
+    // estimated time as if every court works through it side by side. No court until
+    // a mat loads the bout (loadBout).
+    const days = new Map();
+    list.forEach((bouts, i) => days.set(places[i].day, [...(days.get(places[i].day) || []), bouts]));
+    days.forEach((dayDivisions) => {
+      scheduleCourt(dayDivisions, options).forEach((slot, id) => times.set(id, {
+        number: slot.number,
+        start: options.start + Math.floor((slot.number - 1) / Math.max(1, competition.bout_courts)) * competition.bout_minutes,
+      }));
+    });
+  } else {
+    // Poomsae first on shared courts: each court's kyorugi starts when its poomsae ends, numbers carrying on.
+    const taken = sharesCourts(competition) && competition.court_order === 'poomsae' ? poomsaeCourtEnds(db, competition) : new Map();
+    courts.forEach((courtDivisions, key) => {
+      const before = taken.get(key);
+      const start = before ? Math.max(options.start, before.end) : options.start;
+      scheduleCourt(courtDivisions, { ...options, start }).forEach((slot, id) => times.set(id, before ? { ...slot, number: slot.number + before.count } : slot));
+    });
+  }
 
-  const update = db.prepare('UPDATE bouts SET day = ?, court = ?, bout_number = ?, start_time = ? WHERE id = ?');
+  // A bout a mat has loaded keeps its court.
+  const update = db.prepare('UPDATE bouts SET day = ?, court = CASE WHEN loaded_at IS NULL THEN ? ELSE court END, bout_number = ?, start_time = ? WHERE id = ?');
   db.transaction(() => {
     list.forEach((bouts, i) => {
       const { day, court } = places[i];
       bouts.forEach((bout) => {
         const slot = times.get(bout.id);
-        update.run(day, court, slot ? slot.number : null, slot ? formatTime(slot.start) : null, bout.id);
+        update.run(day, free ? null : court, slot ? slot.number : null, slot ? formatTime(slot.start) : null, bout.id);
       });
     });
   })();
+}
+
+// Courts as they free up: a mat loads a kyorugi bout onto its court, the bout from a
+// scanned TA sheet (boutId) or, without one, the first ready bout of the day in running
+// order. Ready is the TA sheet rule (taSheetBouts): both athletes known, made weight and
+// inspected, not yet fought. A court runs one bout at a time, and a bout one court.
+// Returns { ok, error?, bout }.
+function loadBout(db, competition, { day, court, boutId = null }) {
+  if (competition.court_mode !== 'free') return { ok: false, error: 'This competition gives each bout its court in the draw.' };
+  if (competition.status !== 'closed') return { ok: false, error: 'Close registration first.' };
+  if (!Number.isInteger(court) || court < 1 || court > competition.bout_courts) return { ok: false, error: 'There is no such court.' };
+  return db.transaction(() => {
+    const busy = courtBusyWith(db, competition, day, court);
+    if (busy) return { ok: false, error: `Court ${court} is still running ${busy}. Record its result or put it back first.` };
+    if (boutId !== null) {
+      const bout = db.prepare('SELECT * FROM bouts WHERE id = ? AND competition_id = ?').get(boutId, competition.id);
+      if (!bout) return { ok: false, error: 'That TA sheet isn\'t for a bout in this competition.' };
+      if (bout.winner_registration_id || bout.no_contest) return { ok: false, error: `Bout ${bout.bout_number} already has a result.` };
+      if (bout.loaded_at) return { ok: false, error: `Bout ${bout.bout_number} is already on Court ${bout.court}.` };
+      if (bout.day !== day) return { ok: false, error: `Bout ${bout.bout_number} is on day ${bout.day}, not today's mat.` };
+    }
+    const ready = taSheetBouts(db, competition).filter((b) => b.day === day && !b.loaded && (boutId === null || b.id === boutId))
+      .sort((a, b) => a.bout_number - b.bout_number);
+    if (ready.length === 0) {
+      return { ok: false, error: boutId === null ? 'No bout is ready yet: both athletes must have made weight and passed inspection.' : 'That bout isn\'t ready: both athletes must be known, have made weight and passed inspection.' };
+    }
+    db.prepare("UPDATE bouts SET court = ?, loaded_at = datetime('now') WHERE id = ?").run(court, ready[0].id);
+    return { ok: true, bout: ready[0] };
+  })();
+}
+
+// Courts as they free up, poomsae: each division's performance list and bracket is a
+// unit ('list:KEY' or 'bracket:KEY') loaded onto a court as a whole. In estimated time
+// order: { id, stage, key, title, day, court, loaded, started, done, time, poomsae,
+// order (performers) or bouts }.
+function poomsaeUnits(db, competition) {
+  const entries = listPoomsaeEntries(db, competition.id);
+  const divisions = poomsaeDivisions(entries, competition, loadPoomsaeBrackets(db, competition.id, entries), loadPoomsaeSettings(db, competition.id));
+  const units = [];
+  divisions.forEach((d) => {
+    if (d.order.length > 0) {
+      units.push({
+        id: `list:${d.key}`, stage: 'list', key: d.key, title: d.title, day: d.listDay, court: d.listLoaded ? d.listCourt : null, loaded: d.listLoaded,
+        started: d.order.some((e) => e.score !== null), done: d.order.every((e) => e.score !== null || e.disqualified),
+        time: d.order[0].perform_time || '', poomsae: d.listPoomsae, order: d.order,
+      });
+    }
+    if (d.bouts) {
+      const real = d.bouts.filter((b) => !b.isBye);
+      units.push({
+        id: `bracket:${d.key}`, stage: 'bracket', key: d.key, title: d.title, day: d.day, court: d.bracketLoaded ? d.court : null, loaded: d.bracketLoaded,
+        started: real.some((b) => b.winner), done: real.every((b) => b.winner),
+        time: (real.find((b) => b.time) || {}).time || '', poomsae: d.bracketPoomsae, bouts: real,
+      });
+    }
+  });
+  return units.sort((a, b) => (a.day || 0) - (b.day || 0) || a.time.localeCompare(b.time));
+}
+
+// Whether a court is running something on a day: a loaded kyorugi bout without a
+// result, or a loaded poomsae unit not finished. Returns its name, or null.
+function courtBusyWith(db, competition, day, court) {
+  const bout = db.prepare(
+    'SELECT bout_number FROM bouts WHERE competition_id = ? AND day = ? AND court = ? AND loaded_at IS NOT NULL AND winner_registration_id IS NULL AND no_contest = 0'
+  ).get(competition.id, day, court);
+  if (bout) return `Bout ${bout.bout_number}`;
+  if (!hasPoomsae(competition)) return null;
+  const unit = poomsaeUnits(db, competition).find((u) => u.loaded && u.day === day && u.court === court && !u.done);
+  return unit ? `${unit.title} (${unit.stage === 'list' ? 'performance list' : 'bracket'})` : null;
+}
+
+// Loads a poomsae unit onto a court: the one named (a scanned division sheet), the
+// one an athlete is in (a scanned athlete card, fighterId), or the next waiting.
+// Returns { ok, error?, unit }.
+function loadPoomsaeUnit(db, competition, { day, court, unitId = null, fighterId = null }) {
+  if (competition.court_mode !== 'free') return { ok: false, error: 'This competition gives each division its court in the draw.' };
+  if (competition.status !== 'closed') return { ok: false, error: 'Close registration first.' };
+  if (!Number.isInteger(court) || court < 1 || court > poomsaeCourtCount(competition)) return { ok: false, error: 'There is no such court.' };
+  return db.transaction(() => {
+    const busy = courtBusyWith(db, competition, day, court);
+    if (busy) return { ok: false, error: `Court ${court} is still running ${busy}. Finish it or put it back first.` };
+    const units = poomsaeUnits(db, competition).filter((u) => u.day === day || u.day === null);
+    let unit;
+    if (unitId) {
+      unit = units.find((u) => u.id === unitId);
+      if (!unit) return { ok: false, error: 'That division sheet isn\'t for a division running today.' };
+    } else if (fighterId) {
+      const keys = new Set(db.prepare('SELECT e.event, e.gender, e.age_group_id, e.belt_group_id FROM poomsae_members m JOIN poomsae_entries e ON e.id = m.entry_id WHERE m.fighter_id = ? AND e.competition_id = ?')
+        .all(fighterId, competition.id).map(poomsaeKey));
+      unit = units.find((u) => keys.has(u.key) && !u.done && !u.loaded);
+      if (!unit) return { ok: false, error: 'That athlete has no poomsae division waiting for a court today.' };
+    } else {
+      unit = units.find((u) => !u.done && !u.loaded);
+      if (!unit) return { ok: false, error: 'No poomsae division is waiting for a court.' };
+    }
+    if (unit.done) return { ok: false, error: `${unit.title} is finished.` };
+    if (unit.loaded) return { ok: false, error: `${unit.title} is already on Court ${unit.court}.` };
+    db.prepare(
+      `INSERT INTO poomsae_divisions (competition_id, division_key, ${unit.stage}_loaded_at) VALUES (?, ?, datetime('now'))
+       ON CONFLICT (competition_id, division_key) DO UPDATE SET ${unit.stage}_loaded_at = excluded.${unit.stage}_loaded_at`
+    ).run(competition.id, unit.key);
+    if (unit.stage === 'list') db.prepare('UPDATE poomsae_divisions SET list_court = ? WHERE competition_id = ? AND division_key = ?').run(court, competition.id, unit.key);
+    else db.prepare('UPDATE poomsae_bouts SET court = ? WHERE competition_id = ? AND division_key = ?').run(court, competition.id, unit.key);
+    return { ok: true, unit: { ...unit, court } };
+  })();
+}
+
+// Puts a loaded poomsae unit back to wait for any court, while nothing in it is scored.
+function unloadPoomsaeUnit(db, competition, unitId) {
+  const unit = poomsaeUnits(db, competition).find((u) => u.id === unitId);
+  if (!unit || !unit.loaded) return { ok: false, error: 'That division isn\'t on a court.' };
+  if (unit.started) return { ok: false, error: `${unit.title} has scores or results already.` };
+  db.transaction(() => {
+    db.prepare(`UPDATE poomsae_divisions SET ${unit.stage}_loaded_at = NULL${unit.stage === 'list' ? ', list_court = NULL' : ''} WHERE competition_id = ? AND division_key = ?`).run(competition.id, unit.key);
+    if (unit.stage === 'bracket') db.prepare('UPDATE poomsae_bouts SET court = NULL WHERE competition_id = ? AND division_key = ?').run(competition.id, unit.key);
+  })();
+  return { ok: true, unit };
+}
+
+// Puts a loaded bout back to wait for any court, while it has no result.
+function unloadBout(db, competition, boutId) {
+  const bout = db.prepare('SELECT * FROM bouts WHERE id = ? AND competition_id = ?').get(boutId, competition.id);
+  if (!bout || !bout.loaded_at) return { ok: false, error: 'That bout isn\'t on a court.' };
+  if (bout.winner_registration_id || bout.no_contest) return { ok: false, error: `Bout ${bout.bout_number} already has a result.` };
+  db.prepare('UPDATE bouts SET court = NULL, loaded_at = NULL WHERE id = ?').run(bout.id);
+  return { ok: true, bout };
 }
 
 // Athletes who didn't turn up or were disqualified at weigh-in aren't drawn.
@@ -1898,7 +2059,7 @@ function taSheetBouts(db, competition, { boutIds = null } = {}) {
   const ready = (alias) => `${alias}.weigh_status = 'passed' AND ${alias}.inspected_at IS NOT NULL AND ${alias}.withdrawn_at IS NULL`;
   return db
     .prepare(
-      `SELECT b.id, b.day, b.court, b.bout_number, b.start_time, b.ta_printed_at, b.gender,
+      `SELECT b.id, b.day, b.court, b.bout_number, b.start_time, b.ta_printed_at, b.gender, b.loaded_at IS NOT NULL AS loaded,
          a.name AS age_group, w.label AS weight_class,
          fb.first_name AS blue_first, fb.last_name AS blue_last, cb.name AS blue_club, cb.country AS blue_country,
          fr.first_name AS red_first, fr.last_name AS red_last, cr.name AS red_club, cr.country AS red_country,
@@ -2320,8 +2481,8 @@ function listBouts(db, competitionId) {
   return loadBoutList(db, competitionId)
     .flatMap((division) => division.bouts
       .filter((b) => !b.isBye)
-      .map((b) => ({ ...b, title: division.title, day: division.day, court: division.court })))
-    .sort((a, b) => a.day - b.day || a.court - b.court || a.number - b.number);
+      .map((b) => ({ ...b, title: division.title, day: division.day })))
+    .sort((a, b) => a.day - b.day || (a.court || 0) - (b.court || 0) || a.number - b.number);
 }
 
 // Shapes the stored draw for the web page and the PDF, one entry per division.
@@ -2389,6 +2550,9 @@ function loadBoutList(db, competitionId) {
       winType: row.win_type,
       score: row.score,
       noContest: row.no_contest === 1,
+      // Its own court: with courts as they free up, set when a mat loads it.
+      court: row.court,
+      loaded: Boolean(row.loaded_at),
     });
   });
 
@@ -3006,6 +3170,12 @@ module.exports = {
   poomsaeCourtQueue,
   competitionResults,
   competitionProgramme,
+  loadBout,
+  unloadBout,
+  poomsaeUnits,
+  loadPoomsaeUnit,
+  unloadPoomsaeUnit,
+  poomsaeCourtCount,
   submitSheet,
   clearJudgeSheets,
   recordPerformanceCall,

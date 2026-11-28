@@ -177,4 +177,4 @@ function writeAthleteCards(stream, { competition, athletes, publicUrl, photoFor 
   doc.end();
 }
 
-module.exports = { cardAthletes, cardClubs, cardUrl, writeAthleteCards };
+module.exports = { cardAthletes, cardClubs, cardUrl, writeAthleteCards, drawQr };

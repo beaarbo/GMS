@@ -42,6 +42,12 @@ const {
   clearPoomsaeOrder,
   poomsaeBoutList,
   poomsaeCourtQueue,
+  loadBout,
+  unloadBout,
+  poomsaeUnits,
+  loadPoomsaeUnit,
+  unloadPoomsaeUnit,
+  poomsaeCourtCount,
   submitSheet,
   clearJudgeSheets,
   recordPerformanceCall,
@@ -65,6 +71,7 @@ const { writeBoutListPdf } = require('../boutlistPdf');
 const { computeMedals, WIN_TYPES, readBoutScore } = require('../bracket');
 const { clean, toArray, requireRole, notFound, wrap } = require('./helpers');
 const { writeTaSheets } = require('../taSheet');
+const { writeDivisionSheet } = require('../divisionSheet');
 const { eventStream } = require('../live');
 const { weighInSheets, resultsSheets, sendXlsx, weighLabel } = require('../exports');
 const { REGISTRATION_SELECT, getFighterPhoto } = require('../services');
@@ -247,15 +254,15 @@ router.post('/competitions/:id(\\d+)/ta-sheets', wrap(async (req, res) => {
     req.flash('error', req.body.pending === '1' ? 'Every ready TA sheet has been printed already.' : 'That bout\'s TA sheet isn\'t ready: both athletes need to have made weight and passed inspection.');
     return res.redirect(`/admin/competitions/${req.competition.id}/weigh-in#ta-sheets`);
   }
-  const pdf = await writeTaSheets(req.competition, bouts);
+  const pdf = await writeTaSheets(req.competition, bouts, { publicUrl: req.app.locals.notify.publicUrl });
   const download = req.body.download === '1';
-  const which = `TA sheet${bouts.length === 1 ? '' : 's'} for bout${bouts.length === 1 ? '' : 's'} ${bouts.map((b) => `${b.bout_number} (Court ${b.court})`).join(', ')}: ${req.competition.name}`;
+  const which = `TA sheet${bouts.length === 1 ? '' : 's'} for bout${bouts.length === 1 ? '' : 's'} ${bouts.map((b) => `${b.bout_number}${b.court ? ` (Court ${b.court})` : ''}`).join(', ')}: ${req.competition.name}`;
   if (download) req.logActivity('ta_sheet.downloaded', `Downloaded the ${which}`, req.competition.id);
   else {
     markTaSheetsPrinted(db, req.competition.id, bouts.map((b) => b.id));
     req.logActivity('ta_sheet.printed', `Printed the ${which}`, req.competition.id);
   }
-  const name = bouts.length === 1 ? `ta-sheet-day-${bouts[0].day}-court-${bouts[0].court}-bout-${bouts[0].bout_number}.pdf` : `ta-sheets-competition-${req.competition.id}.pdf`;
+  const name = bouts.length === 1 ? `ta-sheet-day-${bouts[0].day}${bouts[0].court ? `-court-${bouts[0].court}` : ''}-bout-${bouts[0].bout_number}.pdf` : `ta-sheets-competition-${req.competition.id}.pdf`;
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename="${name}"`);
   res.setHeader('Cache-Control', 'private, no-store');
@@ -565,26 +572,77 @@ router.get('/competitions/:id(\\d+)/mat/:day(\\d+)/:court(\\d+)', (req, res) => 
   const { db } = req.app.locals;
   const day = Number(req.params.day);
   const court = Number(req.params.court);
-  const bouts = listBouts(db, req.competition.id).filter((b) => b.day === day && b.court === court);
-  if (bouts.length === 0) return notFound(res);
+  // With courts as they free up, a court has only the bouts its mat loaded, and what's
+  // next is the day's ready bouts waiting for any court.
+  const free = req.competition.court_mode === 'free';
+  const dayBouts = listBouts(db, req.competition.id).filter((b) => b.day === day);
+  const bouts = dayBouts.filter((b) => b.court === court);
+  if (free ? court < 1 || court > req.competition.bout_courts || day < 1 || day > getEventDates(db, req.competition.id).length : bouts.length === 0) return notFound(res);
+  const ta = taSheetBouts(db, req.competition);
   const waiting = bouts.filter((b) => !b.winner && !b.noContest);
   const now = waiting.find((b) => b.blue && b.red) || null;
+  const readyIds = new Set(ta.filter((b) => b.day === day && !b.loaded).map((b) => b.id));
+  const queue = free ? dayBouts.filter((b) => readyIds.has(b.id)).sort((a, b) => a.number - b.number) : [];
   // An earlier bout still waiting for its athletes is why nothing is on yet.
-  const blockedBy = !now && waiting.length > 0 ? waiting[0] : null;
+  const blockedBy = !free && !now && waiting.length > 0 ? waiting[0] : null;
   const date = getEventDates(db, req.competition.id)[day - 1];
   return res.render('admin/mat', {
     title: `Court ${court} results`,
     competition: req.competition,
-    taReady: new Map(taSheetBouts(req.app.locals.db, req.competition).map((b) => [b.id, b])),
+    taReady: new Map(ta.map((b) => [b.id, b])),
+    free,
     day,
     court,
     dayLabel: date ? `Day ${day} · ${formatDay(date)}` : `Day ${day}`,
     now,
     blockedBy,
-    next: waiting.filter((b) => b !== now).slice(0, 3),
+    next: free ? queue.slice(0, 3) : waiting.filter((b) => b !== now).slice(0, 3),
+    waitingCount: queue.length,
     last: bouts.filter((b) => b.winner).slice(-1)[0] || null,
     done: bouts.length - waiting.length,
-    total: bouts.length,
+    total: free ? dayBouts.length : bouts.length,
+  });
+});
+
+// Courts as they free up: the mat loads a bout onto its court, the one from a scanned
+// TA sheet (bout) or the next ready one, and can put a loaded bout back to wait.
+const loadMatPath = (req) => `/admin/competitions/${req.competition.id}/mat/${req.params.day}/${req.params.court}`;
+router.post('/competitions/:id(\\d+)/mat/:day(\\d+)/:court(\\d+)/load', (req, res) => {
+  const { db } = req.app.locals;
+  const court = Number(req.params.court);
+  const boutId = /^\d+$/.test(String(req.body.bout || '')) ? Number(req.body.bout) : null;
+  const result = loadBout(db, req.competition, { day: Number(req.params.day), court, boutId });
+  if (!result.ok) req.flash('error', result.error);
+  else {
+    req.logActivity('bout.loaded', `Loaded Bout ${result.bout.bout_number} (${result.bout.blue} vs ${result.bout.red}) onto Court ${court}${boutId ? ' from its TA sheet' : ''}`, req.competition.id);
+    req.flash('success', `Bout ${result.bout.bout_number} is on Court ${court}.`);
+  }
+  return res.redirect(loadMatPath(req));
+});
+
+router.post('/competitions/:id(\\d+)/mat/:day(\\d+)/:court(\\d+)/unload', (req, res) => {
+  const { db } = req.app.locals;
+  const result = unloadBout(db, req.competition, Number(req.body.bout));
+  if (!result.ok) req.flash('error', result.error);
+  else {
+    req.logActivity('bout.unloaded', `Put Bout ${result.bout.bout_number} back to wait for a court (it was on Court ${result.bout.court})`, req.competition.id);
+    req.flash('success', `Bout ${result.bout.bout_number} is waiting for a court again.`);
+  }
+  return res.redirect(loadMatPath(req));
+});
+
+// A TA sheet's QR code opens this on a phone: the bout, and a button per court to load
+// it there (courts as they free up), or the way to its court's mat (fixed courts).
+router.get('/competitions/:id(\\d+)/mat/bout/:boutId(\\d+)', (req, res) => {
+  const { db } = req.app.locals;
+  const bout = listBouts(db, req.competition.id).find((b) => b.id === Number(req.params.boutId));
+  if (!bout) return notFound(res);
+  return res.render('admin/mat_bout', {
+    title: `Bout ${bout.number}`,
+    competition: req.competition,
+    bout,
+    free: req.competition.court_mode === 'free',
+    ready: taSheetBouts(db, req.competition).some((b) => b.id === bout.id),
   });
 });
 
@@ -599,11 +657,14 @@ router.get('/competitions/:id(\\d+)/poomsae/mat/:day(\\d+)/:court(\\d+)', (req, 
   const day = Number(req.params.day);
   const court = Number(req.params.court);
   const queue = poomsaeCourtQueue(db, req.competition, day, court);
-  if (queue.items.length === 0) return notFound(res);
+  const free = req.competition.court_mode === 'free';
+  if (free ? court < 1 || court > poomsaeCourtCount(req.competition) || day < 1 || day > getEventDates(db, req.competition.id).length : queue.items.length === 0) return notFound(res);
   const date = getEventDates(db, req.competition.id)[day - 1];
   const last = queue.recent[0] || null;
   const withState = (item) => (item ? itemPerformances(item).map((p) => ({ ...p, state: performanceState(db, req.competition, p.entryId, p.boutId) })) : []);
   return res.render('admin/poomsae_mat', {
+    free,
+    waitingUnits: free ? poomsaeUnits(db, req.competition).filter((u) => !u.loaded && !u.done && (u.day === day || u.day === null)) : [],
     nowPerformances: withState(queue.now),
     lastPerformances: withState(last),
     POOMSAE_PENALTIES,
@@ -619,6 +680,62 @@ router.get('/competitions/:id(\\d+)/poomsae/mat/:day(\\d+)/:court(\\d+)', (req, 
     total: queue.items.length,
     marks: loadJudgeMarks(db, req.competition.id),
   });
+});
+
+// Courts as they free up: the poomsae mat loads a whole division (its performance
+// list or bracket) from a scanned division sheet (unit), an athlete card (fighter),
+// or the next one waiting, and can put one back while nothing in it is scored.
+const poomsaeMatPath = (req) => `/admin/competitions/${req.competition.id}/poomsae/mat/${req.params.day}/${req.params.court}`;
+const unitName = (unit) => `${unit.title} (${unit.stage === 'list' ? 'performance list' : 'bracket'})`;
+router.post('/competitions/:id(\\d+)/poomsae/mat/:day(\\d+)/:court(\\d+)/load', (req, res) => {
+  const { db } = req.app.locals;
+  const court = Number(req.params.court);
+  const fighterId = /^\d+$/.test(String(req.body.fighter || '')) ? Number(req.body.fighter) : null;
+  const result = loadPoomsaeUnit(db, req.competition, { day: Number(req.params.day), court, unitId: req.body.unit ? String(req.body.unit) : null, fighterId });
+  if (!result.ok) req.flash('error', result.error);
+  else {
+    req.logActivity('poomsae.loaded', `Loaded ${unitName(result.unit)} onto Court ${court}${req.body.unit ? ' from its division sheet' : fighterId ? ' from an athlete card' : ''}`, req.competition.id);
+    req.flash('success', `${unitName(result.unit)} is on Court ${court}.`);
+  }
+  return res.redirect(poomsaeMatPath(req));
+});
+
+router.post('/competitions/:id(\\d+)/poomsae/mat/:day(\\d+)/:court(\\d+)/unload', (req, res) => {
+  const { db } = req.app.locals;
+  const result = unloadPoomsaeUnit(db, req.competition, String(req.body.unit || ''));
+  if (!result.ok) req.flash('error', result.error);
+  else {
+    req.logActivity('poomsae.unloaded', `Put ${unitName(result.unit)} back to wait for a court`, req.competition.id);
+    req.flash('success', `${unitName(result.unit)} is waiting for a court again.`);
+  }
+  return res.redirect(poomsaeMatPath(req));
+});
+
+// A division sheet's QR code opens this on a phone: the division and a button per court.
+router.get('/competitions/:id(\\d+)/poomsae/mat/unit/:unit', (req, res) => {
+  const { db } = req.app.locals;
+  const unit = poomsaeUnits(db, req.competition).find((u) => u.id === req.params.unit);
+  if (!unit) return notFound(res);
+  return res.render('admin/poomsae_unit', {
+    title: unit.title,
+    competition: req.competition,
+    unit,
+    unitName: unitName(unit),
+    free: req.competition.court_mode === 'free',
+    courts: poomsaeCourtCount(req.competition),
+  });
+});
+
+// The division sheet to print for a court: the division, its poomsae, performers or bouts, and the QR.
+router.get('/competitions/:id(\\d+)/poomsae/sheet/:unit', (req, res) => {
+  const { db, notify } = req.app.locals;
+  const unit = poomsaeUnits(db, req.competition).find((u) => u.id === req.params.unit);
+  if (!unit) return notFound(res);
+  const url = `${notify.publicUrl}/admin/competitions/${req.competition.id}/poomsae/mat/unit/${encodeURIComponent(unit.id)}`;
+  req.logActivity('poomsae.sheet_printed', `Printed the division sheet for ${unitName(unit)}`, req.competition.id);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="division-sheet-${unit.id.replace(/[^a-z0-9]+/gi, '-')}.pdf"`);
+  return writeDivisionSheet(res, { competition: req.competition, unit, url, dateLabel: formatEventDates(getEventDates(db, req.competition.id)) });
 });
 
 // A poomsae judge's page, for a phone: an official (or admin) logs in, opens

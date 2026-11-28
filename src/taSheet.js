@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+const QRCode = require('qrcode');
 
 const TEMPLATE = path.join(__dirname, '..', 'assets', 'ta-sheet.pdf');
 const INK = rgb(0.05, 0.05, 0.1);
@@ -57,8 +58,21 @@ function put(page, font, text, spot) {
   page.drawText(value, { x, y: spot.y, size, font, color: INK });
 }
 
-// One page per bout (see taSheetBouts in services.js for the fields). Returns the PDF's bytes.
-async function writeTaSheets(competition, bouts) {
+// The bout's QR code in the corner where the WT logo was: scanning it on a mat page
+// loads the bout onto that court, and a phone camera opens the bout's page.
+function drawQr(page, text, { x, y, height }) {
+  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' });
+  const cell = height / (modules.size + 2);
+  for (let row = 0; row < modules.size; row += 1) {
+    for (let col = 0; col < modules.size; col += 1) {
+      if (modules.get(row, col)) page.drawRectangle({ x: x + (col + 1) * cell, y: y + height - (row + 2) * cell, width: cell, height: cell, color: INK });
+    }
+  }
+}
+
+// One page per bout (see taSheetBouts in services.js for the fields). publicUrl makes
+// each sheet's QR code. Returns the PDF's bytes.
+async function writeTaSheets(competition, bouts, { publicUrl = '' } = {}) {
   const template = await PDFDocument.load(fs.readFileSync(TEMPLATE));
   const pdf = await PDFDocument.create();
   pdf.setTitle(`TA sheets: ${printable(competition.name)}`);
@@ -74,7 +88,9 @@ async function writeTaSheets(competition, bouts) {
     put(page, bold, competition.name, SPOTS.event);
     put(page, regular, dateText(bout.date), SPOTS.date);
     put(page, regular, String(bout.day), SPOTS.day);
-    put(page, regular, String(bout.court), SPOTS.court);
+    // With courts as they free up the court is written in by hand once the bout is loaded.
+    if (bout.court) put(page, regular, String(bout.court), SPOTS.court);
+    drawQr(page, `${publicUrl}/admin/competitions/${competition.id}/mat/bout/${bout.id}`, LOGO_COVER);
     put(page, bold, String(bout.bout_number), SPOTS.match);
     put(page, bold, String(bout.weight_class).replace(/\s*kg$/i, ''), SPOTS.weight);
     put(page, regular, bout.division, SPOTS.division);

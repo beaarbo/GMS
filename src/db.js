@@ -1011,6 +1011,20 @@ function migrateWtPoomsae(db) {
   })();
 }
 
+// v34: courts as they free up. competitions.court_mode is 'fixed' (the draw gives
+// each bout a court) or 'free' (bouts wait in one running order per day and a mat
+// loads the next; bouts.loaded_at is when one was loaded onto its court).
+function migrateCourtMode(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'competitions', 'court_mode', "TEXT NOT NULL DEFAULT 'fixed'");
+    addColumnIfMissing(db, 'bouts', 'loaded_at', 'TEXT');
+    // A poomsae division's performance list or bracket loaded onto a court as a whole.
+    addColumnIfMissing(db, 'poomsae_divisions', 'list_loaded_at', 'TEXT');
+    addColumnIfMissing(db, 'poomsae_divisions', 'bracket_loaded_at', 'TEXT');
+    db.pragma('user_version = 34');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1045,6 +1059,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 31) migrateTaSheets(db);
   if (db.pragma('user_version', { simple: true }) < 32) migrateOfficialStations(db);
   if (db.pragma('user_version', { simple: true }) < 33) migrateWtPoomsae(db);
+  if (db.pragma('user_version', { simple: true }) < 34) migrateCourtMode(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

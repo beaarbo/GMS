@@ -82,6 +82,13 @@
           <input id="courts" name="courts" type="number" min="1" max="20" value="<%= competition.bout_courts %>" required>
         </div>
         <div class="field">
+          <label for="court-mode">How bouts get a court</label>
+          <select id="court-mode" name="court_mode">
+            <option value="fixed"<%= competition.court_mode === 'free' ? '' : ' selected' %>>Fixed in the draw</option>
+            <option value="free"<%= competition.court_mode === 'free' ? ' selected' : '' %>>As courts free up</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="start">Start time each day</label>
           <input id="start" name="start" type="time" value="<%= competition.bout_start %>" required>
         </div>
@@ -94,7 +101,7 @@
           <input id="rest" name="rest" type="number" min="0" max="240" value="<%= competition.bout_rest_minutes %>" required>
         </div>
       </div>
-      <p class="hint">Minutes per bout covers the whole slot on the court. Rest is counted from the end of an athlete's bout to the start of their next one. While a winner rests, the court runs bouts from other divisions, so bout numbers can move between divisions. Use 0 for no minimum.</p>
+      <p class="hint">As courts free up: bouts wait in one running order per day, numbered from 1 with an estimated time, and each court's mat loads the next by scanning its TA sheet or tapping Load next ready bout. Minutes per bout covers the whole slot on the court. Rest is counted from the end of an athlete's bout to the start of their next one. While a winner rests, the court runs bouts from other divisions, so bout numbers can move between divisions. Use 0 for no minimum.</p>
       <p class="hint">Bouts are spread across the competition's <%= dayCount %> event day<%= dayCount === 1 ? '' : 's' %><% if (dayCount > 1 && divisions.length > 0) { %>, except divisions pinned to a day below<% } %>. To change the days, <a href="/admin/competitions/<%= competition.id %>/edit">edit the competition</a>.</p>
       <div class="actions">
         <% if (divisions.length === 0) { %>

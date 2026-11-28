@@ -425,6 +425,11 @@ document.addEventListener('change', (event) => {
   const button = document.querySelector('[data-scan-card]');
   if (!button || !window.HTMLDialogElement || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
   const competitionId = button.dataset.scanCard;
+  // On a mat page (courts as they free up) it reads TA sheets instead, and loads the
+  // bout onto this court by posting to data-scan-bout.
+  const boutTarget = button.dataset.scanBout || '';
+  const unitScan = button.dataset.scanKind === 'unit';
+  const what = unitScan ? 'division sheet' : boutTarget ? 'TA sheet' : 'card';
   const CAMERA_KEY = 'gms-scan-camera';
   button.hidden = false;
 
@@ -476,8 +481,16 @@ document.addEventListener('change', (event) => {
   const readCard = (text) => {
     let url;
     try { url = new URL(text); } catch (error) { return null; }
-    const match = url.pathname.match(/^\/admin\/competitions\/(\d+)\/athletes\/(\d+)\/?$/);
-    return match ? { competitionId: match[1], fighterId: match[2] } : null;
+    if (unitScan) {
+      const sheet = url.pathname.match(/^\/admin\/competitions\/(\d+)\/poomsae\/mat\/unit\/([^/]+)\/?$/);
+      if (sheet) return { competitionId: sheet[1], field: 'unit', fighterId: decodeURIComponent(sheet[2]) };
+      const athlete = url.pathname.match(/^\/admin\/competitions\/(\d+)\/athletes\/(\d+)\/?$/);
+      return athlete ? { competitionId: athlete[1], field: 'fighter', fighterId: athlete[2] } : null;
+    }
+    const match = boutTarget
+      ? url.pathname.match(/^\/admin\/competitions\/(\d+)\/mat\/bout\/(\d+)\/?$/)
+      : url.pathname.match(/^\/admin\/competitions\/(\d+)\/athletes\/(\d+)\/?$/);
+    return match ? { competitionId: match[1], field: 'bout', fighterId: match[2] } : null;
   };
 
   const element = (tag, className, text) => {
@@ -489,7 +502,7 @@ document.addEventListener('change', (event) => {
 
   button.addEventListener('click', async () => {
     const dialog = element('dialog', 'modal scan-dialog');
-    const heading = element('h2', '', 'Scan an athlete card');
+    const heading = element('h2', '', unitScan ? 'Scan a division sheet' : boutTarget ? 'Scan a TA sheet' : 'Scan an athlete card');
     const video = element('video', 'scan-video');
     video.muted = true;
     video.playsInline = true;
@@ -574,7 +587,7 @@ document.addEventListener('change', (event) => {
           try {
             await start(picker.value);
             remember(picker.value);
-            status.textContent = 'Hold the card’s QR code in front of the camera.';
+            status.textContent = `Hold the ${what}’s QR code in front of the camera.`;
           } catch (error) {
             status.textContent = 'That camera could not be started. Try another one.';
           }
@@ -589,7 +602,7 @@ document.addEventListener('change', (event) => {
       status.textContent = 'The scanner could not load. Check the connection, or search by name instead.';
       return;
     }
-    status.textContent = 'Hold the card’s QR code in front of the camera.';
+    status.textContent = `Hold the ${what}’s QR code in front of the camera.`;
 
     let lastWrong = '';
     const tick = async () => {
@@ -600,15 +613,31 @@ document.addEventListener('change', (event) => {
       }
       const card = text && readCard(text);
       if (card && card.competitionId === competitionId) {
-        status.textContent = 'Found. Opening their weigh-in…';
         running = false;
         stopStream();
+        if (boutTarget) {
+          status.textContent = unitScan ? 'Found. Loading the division onto this court…' : 'Found. Loading the bout onto this court…';
+          const form = document.createElement('form');
+          form.method = 'post';
+          form.action = boutTarget;
+          [['_csrf', document.querySelector('input[name="_csrf"]').value], [card.field, card.fighterId]].forEach(([name, value]) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            form.append(input);
+          });
+          document.body.append(form);
+          form.submit();
+          return;
+        }
+        status.textContent = 'Found. Opening their weigh-in…';
         window.location.assign(`/admin/competitions/${competitionId}/weigh-in/athlete/${card.fighterId}`);
         return;
       }
       if (text && text !== lastWrong) {
         lastWrong = text;
-        status.textContent = card ? 'This card is for a different competition.' : 'That QR code isn’t an athlete card.';
+        status.textContent = card ? `This ${what} is for a different competition.` : `That QR code isn’t ${unitScan ? 'a division sheet or athlete card' : boutTarget ? 'a TA sheet' : 'an athlete card'}.`;
       }
       setTimeout(tick, 120);
     };

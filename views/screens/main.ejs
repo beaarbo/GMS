@@ -33,7 +33,7 @@
           <span class="screen-sub"><%= c.done %> of <%= c.total %> done</span>
         </div>
         <% if (!c.now) { %>
-          <p class="screen-empty"><%= c.next ? 'Waiting for earlier results.' : 'All finished.' %></p>
+          <p class="screen-empty"><%= free && queue.length > 0 ? 'Free: taking the next bout.' : c.next ? 'Waiting for earlier results.' : 'All finished.' %></p>
         <% } else if (c.now.kind === 'perform') { %>
           <p class="main-now"><span class="screen-number"><%= c.now.place %></span><span class="screen-sub"><%= c.now.time %> · performing</span></p>
           <p class="main-category"><%= category(c.now) %></p>
@@ -54,6 +54,15 @@
     <% }) %>
   </div>
 
+  <% if (free && queue.length > 0) { %>
+    <%# Courts as they free up: the next bouts, for whichever court is free first. %>
+    <section class="main-queue">
+      <p class="screen-label">Next, any court</p>
+      <ol class="main-call-list">
+        <% queue.forEach((b) => { %><li><span class="screen-number"><%= b.number %></span><span>about <%= b.time %><br><span class="blue-text"><%= side(b, 'blue').name %></span> vs <span class="red-text"><%= side(b, 'red').name %></span></span></li><% }) %>
+      </ol>
+    </section>
+  <% } %>
   <%# The latest bout call, for the warm-up area. %>
   <section class="main-call">
     <% if (!call) { %>

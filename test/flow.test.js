@@ -653,7 +653,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 33);
+  assert.equal(db.pragma('user_version', { simple: true }), 34);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -818,7 +818,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 33);
+  assert.equal(db.pragma('user_version', { simple: true }), 34);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -992,7 +992,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 33);
+  assert.equal(db.pragma('user_version', { simple: true }), 34);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1330,7 +1330,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 33);
+  assert.equal(db.pragma('user_version', { simple: true }), 34);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1979,7 +1979,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 33);
+  assert.equal(db.pragma('user_version', { simple: true }), 34);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2474,7 +2474,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 33);
+  assert.equal(db.pragma('user_version', { simple: true }), 34);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -3559,4 +3559,89 @@ test('no page has two buttons to the same place', async () => {
       assert.deepEqual(repeatedButtons(res.text), [], `${path} repeats a button`);
     }
   }
+});
+
+test('courts as they free up: bouts wait in one running order and each mat loads the next by TA sheet or Next', async () => {
+  const { app, db } = await setup();
+  const { compId, admin } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['T', 'Bravo'], ['D', 'Charlie'], ['D', 'Delta']]);
+  const base = `/admin/competitions/${compId}`;
+  await post(admin, `${base}/bouts/generate`, { courts: '2', court_mode: 'free', start: '09:00', minutes: '10', rest: '0' }, `${base}/bouts`);
+  const bouts = () => db.prepare('SELECT * FROM bouts WHERE competition_id = ? AND is_bye = 0 ORDER BY bout_number').all(compId);
+  assert.deepEqual(bouts().map((b) => [b.bout_number, b.court, b.start_time]), [[1, null, '09:00'], [2, null, '09:00'], [3, null, '09:10']], 'one order, no courts, estimated times');
+  db.prepare("UPDATE registrations SET weigh_status = 'passed', inspected_at = datetime('now')").run();
+
+  // A free court offers the next ready bout; loading it puts it on that court.
+  const mat = (court) => `${base}/mat/1/${court}`;
+  assert.match((await admin.get(mat(1))).text, /Court 1 is free[\s\S]*Load Bout 1/);
+  await post(admin, `${mat(1)}/load`, {}, mat(1));
+  assert.equal(bouts()[0].court, 1);
+  assert.match((await admin.get(mat(1))).text, /Bout 1 [\s\S]*Blue wins/);
+  // A court runs one bout at a time, and a bout one court.
+  const busy = await post(admin, `${mat(1)}/load`, {}, mat(1));
+  assert.equal(busy.status, 302);
+  assert.equal(bouts()[1].court, null, 'court 1 is busy');
+  await post(admin, `${mat(2)}/load`, { bout: String(bouts()[0].id) }, mat(2));
+  assert.equal(bouts()[0].court, 1, 'already on court 1');
+  // A scanned TA sheet loads its own bout; a wrong one can be put back.
+  await post(admin, `${mat(2)}/load`, { bout: String(bouts()[1].id) }, mat(2));
+  assert.equal(bouts()[1].court, 2);
+  await post(admin, `${mat(2)}/unload`, { bout: String(bouts()[1].id) }, mat(2));
+  assert.equal(bouts()[1].court, null);
+  assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'bout.loaded'").get());
+
+  // The TA sheet's QR opens the bout with a button per court; the sheets still print.
+  const page = (await admin.get(`${base}/mat/bout/${bouts()[1].id}`)).text;
+  assert.match(page, new RegExp(`action="${base}/mat/1/1/load"[\\s\\S]*action="${base}/mat/1/2/load"`));
+  const sheets = await post(admin, `${base}/ta-sheets`, { pending: '1', download: '1' }, `${base}/weigh-in`);
+  assert.equal(sheets.headers['content-type'], 'application/pdf');
+
+  // Screens show every court and what's waiting for any court.
+  await post(admin, `${base}/bouts/publish`, {}, `${base}/bouts`);
+  const screen = (await admin.get(`/screens/${compId}/main/1`)).text;
+  assert.match(screen, /Court 1[\s\S]*Court 2[\s\S]*Next, any court[\s\S]*>2<\/span>/);
+  assert.equal((await admin.get(`/screens/${compId}/court/1/2`)).status, 200);
+
+  // The mode can't change once a bout has been loaded.
+  await post(admin, `${base}/bouts/schedule`, { courts: '2', court_mode: 'fixed', start: '09:00', minutes: '10', rest: '0' }, `${base}/bouts`);
+  assert.equal(db.prepare('SELECT court_mode FROM competitions WHERE id = ?').get(compId).court_mode, 'free');
+});
+
+test('courts as they free up: a poomsae division loads onto a court as a whole, from its sheet, an athlete card or Next', async () => {
+  const { app, db } = await setup();
+  const compId = openCompetition(db, { name: 'Free Forms', events: 'poomsae' });
+  const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
+  const ids = [];
+  for (const first of ['Ana', 'Eve', 'Fay']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Free', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' })));
+  const page = `/club/competitions/${compId}/poomsae`;
+  await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
+  const admin = await login(app, 'admin@test.test');
+  const review = `/admin/competitions/${compId}/poomsae`;
+  await post(admin, `${review}/review`, { bulk: 'approve-pending' }, review);
+  db.prepare("UPDATE competitions SET status = 'closed', court_mode = 'free' WHERE id = ?").run(compId);
+  await post(admin, `${review}/schedule`, { courts: '2', start: '09:00', minutes: '5', rest: '0', judges: '1' }, review);
+  await post(admin, `${review}/order`, { division: 'all' }, review);
+  const division = () => db.prepare('SELECT * FROM poomsae_divisions WHERE competition_id = ?').get(compId);
+  assert.equal(division().list_court, null, 'no court until a mat loads it');
+
+  // A free poomsae court offers what's waiting, with its division sheet.
+  const mat = (court) => `${review}/mat/1/${court}`;
+  const free = (await admin.get(mat(1))).text;
+  const unit = free.match(/poomsae\/sheet\/([^"]+)"/)[1];
+  assert.match(free, /Court 1 is free[\s\S]*Scan division sheet[\s\S]*Division sheet/);
+  const sheet = await admin.get(`${review}/sheet/${unit}`).buffer(true).parse((res, done) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => done(null, Buffer.concat(chunks))); });
+  assert.equal(sheet.headers['content-type'], 'application/pdf');
+  assert.match((await admin.get(`${review}/mat/unit/${unit}`)).text, new RegExp(`action="${review}/mat/1/2/load"`), 'its QR page offers each court');
+
+  // Loading from the sheet puts the whole list on the court; another court can't take it too.
+  await post(admin, `${mat(1)}/load`, { unit: decodeURIComponent(unit) }, mat(1));
+  assert.equal(division().list_court, 1);
+  assert.match((await admin.get(mat(1))).text, /Free[\s\S]*1 of 3/);
+  await post(admin, `${mat(2)}/load`, { unit: decodeURIComponent(unit) }, mat(2));
+  assert.equal(division().list_court, 1);
+  // Put back while nothing is scored, then load by an athlete's card on court 2.
+  await post(admin, `${mat(1)}/unload`, { unit: decodeURIComponent(unit) }, mat(1));
+  assert.equal(division().list_court, null);
+  await post(admin, `${mat(2)}/load`, { fighter: ids[0] }, mat(2));
+  assert.equal(division().list_court, 2);
+  assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'poomsae.loaded' AND summary LIKE '%athlete card%'").get());
 });

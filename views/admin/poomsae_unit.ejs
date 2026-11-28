@@ -1,0 +1,34 @@
+<%- include('../partials/top') %>
+<%- include('../partials/comp_nav', { page: 'results' }) %>
+<div class="page-head">
+  <div>
+    <h1><%= unit.title %></h1>
+    <p class="sub">Poomsae <%= unit.stage === 'list' ? 'performance list' : 'bracket' %> · Day <%= unit.day || '-' %><%= unit.time ? ` · about ${unit.time}` : '' %><%= unit.poomsae ? ` · ${unit.poomsae.join(' · ')}` : '' %></p>
+  </div>
+</div>
+<section class="card medium">
+  <% if (unit.done) { %>
+    <p><span class="badge approved">Finished</span></p>
+  <% } else if (unit.loaded) { %>
+    <p>On <strong>Court <%= unit.court %></strong>.</p>
+    <a class="btn" href="/admin/competitions/<%= competition.id %>/poomsae/mat/<%= unit.day %>/<%= unit.court %>">Open the Court <%= unit.court %> poomsae mat</a>
+  <% } else if (!free) { %>
+    <p class="empty">This division has no court yet.</p>
+  <% } else { %>
+    <p class="sub">Load the whole division onto the court that's free:</p>
+    <div class="actions">
+      <% for (let court = 1; court <= courts; court += 1) { %>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/mat/<%= unit.day %>/<%= court %>/load">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="unit" value="<%= unit.id %>">
+          <button class="btn" type="submit">Court <%= court %></button>
+        </form>
+      <% } %>
+    </div>
+  <% } %>
+  <ol class="overview-list">
+    <% if (unit.order) { unit.order.forEach((e) => { %><li><strong><%= e.names %></strong> · <%= e.perform_time || '' %><br><span class="hint"><%= e.club_label || e.club_name %></span></li><% }) } %>
+    <% if (unit.bouts) { unit.bouts.forEach((b) => { %><li><strong>Bout <%= b.number %></strong> · <%= b.blue ? b.blue.name : b.bluePlaceholder %> vs <%= b.red ? b.red.name : b.redPlaceholder %></li><% }) } %>
+  </ol>
+</section>
+<%- include('../partials/bottom') %>
