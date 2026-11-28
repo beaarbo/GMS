@@ -14,7 +14,7 @@ const {
   parseWeightLimits,
   formatDay,
 } = require('./divisions');
-const { buildBracket, roundsFromSlots, seededSlots, slotsAreValid, assignCourts, scheduleCourt, formatTime, layoutBracket, computeMedals, medalTable, clubAthleteSummary } = require('./bracket');
+const { buildBracket, roundsFromSlots, seededSlots, slotsAreValid, assignCourts, scheduleCourt, formatTime, layoutBracket, computeMedals, medalTable, bracketPlacings, clubAthleteSummary } = require('./bracket');
 const {
   placeEntry, POOMSAE_EVENTS, POOMSAE_GENDERS, poomsaeDivisionTitle, rankEntries, divisionMode, bracketEntrants, poomsaeMedalists, schedulePoomsae, hasKyorugi, hasPoomsae,
   defaultDesignated, pickPoomsae, entryResult, sheetFor, performanceScore, compareResults, POOMSAE_PENALTIES, POOMSAE_WIN_TYPES, WARNINGS_TO_DISQUALIFY,
@@ -1726,6 +1726,51 @@ function competitionResults(db, competition, { published = false, event = null }
   return { divisions, table };
 }
 
+// Every placing of every decided division, kyorugi and poomsae, for a federation's
+// ranking: one row per athlete (a pair or team gives a row each), in division order.
+// Rows: { event, division, place, note, first, last, birthYear, gender, club, country }.
+// Admin-only: it carries birth years. Undecided divisions are left out.
+function competitionPlacings(db, competition) {
+  const rows = [];
+  const person = db.prepare(
+    `SELECT f.first_name, f.last_name, f.gender, f.date_of_birth, c.name AS club, c.country
+     FROM fighters f JOIN clubs c ON c.id = f.club_id WHERE f.id = ?`
+  );
+  const row = (event, division, place, note, fighterId) => {
+    const p = person.get(fighterId);
+    rows.push({ event, division, place, note, first: p.first_name, last: p.last_name, birthYear: Number(String(p.date_of_birth).slice(0, 4)), gender: p.gender, club: p.club, country: p.country || '' });
+  };
+  if (hasKyorugi(competition)) {
+    const fighterOf = new Map(db.prepare('SELECT id, fighter_id FROM registrations WHERE competition_id = ?').all(competition.id).map((r) => [r.id, r.fighter_id]));
+    loadBoutList(db, competition.id).forEach((d) => {
+      const placings = bracketPlacings(d);
+      if (!placings) return;
+      placings.sort(byPlace).forEach((p) => row('Kyorugi', d.title, p.place, p.note, fighterOf.get(p.side.registrationId)));
+    });
+  }
+  if (hasPoomsae(competition)) {
+    const entries = listPoomsaeEntries(db, competition.id);
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    const each = (division, entry, place, note) => entry.athletes.forEach((a) => row('Poomsae', division, place, note, a.id));
+    poomsaeDivisions(entries, competition, loadPoomsaeBrackets(db, competition.id, entries), loadPoomsaeSettings(db, competition.id)).forEach((d) => {
+      const title = boutListTitle(d);
+      const ranked = d.entries.filter((e) => e.status === 'approved');
+      if (d.bouts) {
+        const placings = bracketPlacings({ bouts: d.bouts });
+        if (!placings) return;
+        const inBracket = new Set(placings.map((p) => p.side.registrationId));
+        placings.sort(byPlace).forEach((p) => each(title, byId.get(p.side.registrationId), p.place, p.note));
+        // A score round's entries who didn't make the bracket keep their place in it.
+        ranked.filter((e) => !inBracket.has(e.id)).forEach((e) => each(title, e, e.place, e.disqualified ? 'Disqualified' : 'Score round'));
+      } else if (d.mode === 'score' && ranked.length > 0 && ranked.every((e) => e.score !== null || e.disqualified)) {
+        ranked.forEach((e) => each(title, e, e.place, e.disqualified ? 'Disqualified' : (e.tied ? 'Tied' : '')));
+      }
+    });
+  }
+  return rows;
+}
+const byPlace = (a, b) => (a.place ?? 999) - (b.place ?? 999);
+
 // Removes a division's performance list, while it has no scores.
 function clearPoomsaeOrder(db, competition, key) {
   return db.transaction(() => {
@@ -3378,6 +3423,7 @@ module.exports = {
   pendingEntriesOf,
   cardQueue,
   sameCards,
+  competitionPlacings,
   recordResult,
   clearResult,
   applyWalkovers,

@@ -17,6 +17,7 @@ const {
   saveFighterDocument,
 } = require('../src/services');
 const { divisionOptions, findWeightClass } = require('../src/divisions');
+const { giveSampleCards } = require('../src/demo');
 
 const DEMO_PASSWORD = 'demo-password-123';
 // A 1x1 PNG, standing in for a photographed grading card or certificate.
@@ -103,6 +104,8 @@ async function main() {
     password: DEMO_PASSWORD,
   });
   applyToClub(db, newCoach, db.prepare('SELECT id FROM clubs ORDER BY id').get().id);
+  // Each athlete's own readable sample card, in place of the placeholder their entries needed.
+  await giveSampleCards(db, db.prepare('SELECT id FROM fighters').all().map((f) => f.id));
 
   console.log('Demo data created. Logins are listed at the top of scripts/seed.js.');
 }

@@ -2,6 +2,7 @@
 const express = require('express');
 const { listBackups, backupPath, createBackup, pruneBackups } = require('../backups');
 const { backupKeep } = require('../settings');
+const { offsiteConfig, offsiteStatus, sendOffsite } = require('../offsite');
 const { requireRole, requireOwner, notFound, wrap } = require('./helpers');
 
 const router = express.Router();
@@ -17,8 +18,29 @@ router.get('/', (req, res) => {
     backups,
     totalSize: backups.reduce((sum, b) => sum + b.size, 0),
     keep,
+    // Where backups go off-site, and how the last copy went.
+    storage: offsiteConfig(),
+    offsite: offsiteStatus(db),
   });
 });
+
+// Sends the newest backup off-site now (main admin only, as the file holds every password hash).
+router.post('/offsite', requireOwner, wrap(async (req, res) => {
+  const { notify, backups: { dir } } = req.app.locals;
+  const [newest] = listBackups(dir);
+  if (!newest) {
+    req.flash('error', 'There is no backup to send yet. Make one first.');
+    return res.redirect('/admin/backups');
+  }
+  const sent = await sendOffsite(notify, dir, newest);
+  if (sent.ok) {
+    req.logActivity('backup.offsite', `Sent the backup ${newest.name} off-site (${sent.via})`);
+    req.flash('success', `${newest.name} was sent off-site.`);
+  } else {
+    req.flash('error', `Not sent off-site: ${sent.error}`);
+  }
+  return res.redirect('/admin/backups');
+}));
 
 router.post('/', wrap(async (req, res) => {
   const { db, backups: { dir, keep: startKeep } } = req.app.locals;

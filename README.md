@@ -275,6 +275,20 @@ The server saves a snapshot of the database once a day, in a `backups` folder ne
 | `BACKUP_DIR` | Another folder for backups. Default: `backups` next to the database. |
 | `BACKUP_KEEP_DAYS` | How many daily backups to keep until the Settings page sets it. Default: `7`. |
 
+### Off-site storage
+
+To keep a copy away from the Railway volume, set these variables and each daily backup is also uploaded to S3-compatible storage, of any size: Cloudflare R2 and Backblaze B2 both have free tiers. Create a bucket and an access key that can write to it, then add:
+
+| Variable | Value |
+| --- | --- |
+| `OFFSITE_S3_ENDPOINT` | The service's address, for R2 `https://<account id>.r2.cloudflarestorage.com`, for B2 `https://s3.<region>.backblazeb2.com`. |
+| `OFFSITE_S3_BUCKET` | The bucket's name. |
+| `OFFSITE_S3_ACCESS_KEY_ID`, `OFFSITE_S3_SECRET_ACCESS_KEY` | The access key. |
+| `OFFSITE_S3_REGION` | Optional. `auto` for R2 (the default); for B2 the region in its endpoint, such as `us-west-004`. |
+| `OFFSITE_S3_PREFIX` | Optional folder in the bucket. Default: `gms-backups/`. |
+
+Storage wins over the off-site email on the Settings page, which only carries backups up to 7 MB. **Backups** shows where the last copy went and has **Send the newest backup off-site now**; when a copy fails, the main admin gets a notice. The storage keeps every file it's sent, so set a lifecycle rule in the bucket (for example, delete after 30 days) if you don't want them all. A backup holds everyone's personal data and password hashes, so keep the bucket private.
+
 Admins can make a backup and download any of them from **Backups** in the admin menu. Snapshots on the same disk don't survive losing that disk, so **download one regularly**, for example weekly and before each competition, and store it safely. A backup contains everyone's personal data and password hashes.
 
 ### Restore a backup

@@ -86,7 +86,46 @@ const COHORTS = [
   { gender: 'F', age: 22, belt: 3, weights: [57, 57, 57] },
 ];
 
+// A placeholder the entries need while the demo is built, replaced by giveSampleCards afterwards.
 const DOCUMENT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+// A readable sample card for a made-up athlete: a small PDF grading card or black belt
+// certificate with their name, birth date and belt, marked as a sample. Each is a different
+// file, so Check cards shows something to compare and doesn't flag them as the same card.
+function sampleCard(fighter) {
+  const PDFDocument = require('pdfkit');
+  const { documentLabel, documentTypeFor } = require('./documents');
+  const { beltName } = require('./divisions');
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A6', layout: 'landscape', margin: 24, info: { Title: 'Sample card (demo data)' } });
+    const chunks = [];
+    doc.on('data', (chunk) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    const width = doc.page.width - 48;
+    doc.rect(12, 12, doc.page.width - 24, doc.page.height - 24).lineWidth(2).stroke('#1f2a44');
+    doc.fillColor('#1f2a44').font('Helvetica-Bold').fontSize(16).text(documentLabel(documentTypeFor(fighter.belt_rank)).toUpperCase(), 24, 30, { width, align: 'center' });
+    doc.font('Helvetica').fontSize(8).fillColor('#a12020').text('SAMPLE FOR DEMONSTRATION ONLY: NOT A REAL CERTIFICATE', { width, align: 'center' });
+    doc.moveDown(1.2).fillColor('#1f2a44');
+    [['Name', `${fighter.first_name} ${fighter.last_name}`], ['Date of birth', fighter.date_of_birth], ['Belt', beltName(fighter.belt_rank)], ['Number', `DEMO-${String(fighter.id).padStart(5, '0')}`]]
+      .forEach(([label, value]) => {
+        doc.font('Helvetica').fontSize(9).text(label, 40, doc.y, { continued: true, width }).font('Helvetica-Bold').fontSize(12).text(`   ${value}`);
+        doc.moveDown(0.4);
+      });
+    doc.end();
+  });
+}
+
+// Gives each of these athletes their own sample card. An athlete with an approved entry
+// has it marked checked, as an admin would have checked it to approve them.
+async function giveSampleCards(db, fighterIds) {
+  const { saveFighterDocument, markCardChecked, hasApprovedRegistration } = require('./services');
+  for (const id of fighterIds) {
+    const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(id);
+    saveFighterDocument(db, fighter, { data: await sampleCard(fighter), contentType: 'application/pdf' });
+    if (hasApprovedRegistration(db, id)) markCardChecked(db, id, null);
+  }
+}
 
 function loadDemo(db) {
   const row = db.prepare('SELECT value FROM site_settings WHERE key = ?').get(KEY);
@@ -187,6 +226,8 @@ async function createDemoCompetition(db) {
     db.prepare(`DELETE FROM users WHERE role = 'coach' AND id IN (${coachIds.map(() => '?').join(',')})`).run(...coachIds);
     throw error;
   }
+  // Each athlete's own readable card, swapped in for the placeholder the entries needed.
+  await giveSampleCards(db, db.prepare(`SELECT id FROM fighters WHERE club_id IN (${made.clubIds.map(() => '?').join(',')})`).all(...made.clubIds).map((f) => f.id));
   return { ok: true, competitionId: made.competitionId, password, coaches: CLUBS.map((c) => ({ email: c.email, club: c.name })) };
 }
 
@@ -205,4 +246,4 @@ function removeDemoData(db) {
   return { ok: true };
 }
 
-module.exports = { createDemoCompetition, removeDemoData, loadDemo, png };
+module.exports = { createDemoCompetition, removeDemoData, loadDemo, png, sampleCard, giveSampleCards };

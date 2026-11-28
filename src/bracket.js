@@ -323,6 +323,33 @@ function divisionMedalists(division) {
   };
 }
 
+// Every athlete's final place in a decided division, the usual way for single
+// elimination: 1 and 2 from the final, 3 for each losing semifinalist, then 5 for
+// quarter-final losers, 9 for the round before, and so on. Someone out by walkover or a
+// no contest has no place (the note says why), as a walkover loss earns no medal.
+// Returns [{ side, place, note }], or null while the division isn't decided.
+function bracketPlacings(division) {
+  if (isLone(division)) {
+    const only = division.bouts[0].blue || division.bouts[0].red;
+    return only ? [{ side: only, place: null, note: 'Unopposed' }] : [];
+  }
+  const total = Math.max(...division.bouts.map((b) => b.round));
+  const final = division.bouts.find((b) => b.round === total);
+  if (!final || !(final.winner || final.noContest)) return null;
+  const placings = final.winner ? [{ side: final.winner, place: 1, note: '' }] : [];
+  division.bouts.filter((b) => !b.isBye).forEach((b) => {
+    if (b.noContest) {
+      [b.blue, b.red].filter(Boolean).forEach((side) => placings.push({ side, place: null, note: 'No contest' }));
+      return;
+    }
+    const loser = loserOf(b);
+    if (!loser) return;
+    if (b.walkover) placings.push({ side: loser, place: null, note: 'Walkover' });
+    else placings.push({ side: loser, place: b.round === total ? 2 : 2 ** (total - b.round) + 1, note: '' });
+  });
+  return placings;
+}
+
 // The club medal table for any event: medals is [{ clubId, club, medal }], medal
 // being gold, silver or bronze. Ranked by gold, then silver, then bronze, then name.
 function medalTable(medals) {
@@ -384,6 +411,7 @@ function clubAthleteSummary(divisions, clubId) {
 }
 
 module.exports = {
+  bracketPlacings,
   buildBracket,
   roundsFromSlots,
   seededSlots,

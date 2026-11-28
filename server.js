@@ -4,7 +4,8 @@ const { openDb } = require('./src/db');
 const { createApp } = require('./src/app');
 const { createMailer } = require('./src/mailer');
 const { ensureAdmin, cleanUpDocuments } = require('./src/services');
-const { sendDeadlineReminders, emailBackup } = require('./src/notifications');
+const { sendDeadlineReminders } = require('./src/notifications');
+const { sendOffsite, offsiteConfig } = require('./src/offsite');
 const { defaultBackupDir, runDailyBackup, restoreBackup, DEFAULT_KEEP } = require('./src/backups');
 const { loadSettings, applyTimeZone, backupKeep } = require('./src/settings');
 
@@ -107,15 +108,17 @@ async function main() {
     const { provider, host } = mailer.details();
     console.log(`Email is sent through ${provider || `SMTP (${host})`}.`);
   }
+  const storage = offsiteConfig();
+  console.log(storage ? `Daily backups are copied to ${storage.endpoint}, bucket ${storage.bucket}.` : 'Off-site backup storage is not set up (OFFSITE_S3_*), so daily backups only go off-site by email, if set.');
 
   const checkBackups = () => {
     runDailyBackup(db, backups.dir, { keep: backupKeep(db, backups.keep) })
       .then(async (made) => {
         if (!made) return;
         console.log(`Daily backup saved: ${made.name}`);
-        const emailed = await emailBackup({ db, mailer, publicUrl }, backups.dir, made);
-        if (emailed.sent) console.log(`Daily backup emailed off-site: ${made.name}`);
-        else if (loadSettings(db).offsiteBackupEmail) console.warn(`Daily backup not emailed: ${emailed.reason}`);
+        const sent = await sendOffsite({ db, mailer, publicUrl }, backups.dir, made);
+        if (sent.ok) console.log(`Daily backup sent off-site (${sent.via}): ${made.name}`);
+        else console.warn(`Daily backup not sent off-site: ${sent.error}`);
       })
       .catch((error) => console.error('Daily backup failed:', error.message));
   };

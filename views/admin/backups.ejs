@@ -22,6 +22,31 @@
     <strong>Download a backup regularly, for example weekly and before each competition, and keep it somewhere safe.</strong>
   </div>
 
+  <%# Off-site: a copy away from this server's disk, by storage service or email, and how the last one went. %>
+  <section class="card" id="offsite">
+    <h2>Off-site copy</h2>
+    <% if (storage) { %>
+      <p class="sub">Each daily backup is copied to <strong><%= storage.endpoint %></strong>, bucket <strong><%= storage.bucket %></strong>.</p>
+    <% } else if (site.offsiteBackupEmail) { %>
+      <p class="sub">Each daily backup is emailed to <strong><%= site.offsiteBackupEmail %></strong>, while it's under 7 MB. Storage (see the README) takes any size.</p>
+    <% } else { %>
+      <p class="sub">Not set up: backups stay on this server's disk only. Add storage (OFFSITE_S3_* settings, see the README) or an email on the Settings page.</p>
+    <% } %>
+    <% if (offsite) { %>
+      <% if (offsite.ok) { %>
+        <p><span class="badge approved">Sent</span> <%= offsite.name %>, <%= new Date(offsite.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) %></p>
+      <% } else { %>
+        <div class="notice error" role="status">The last copy (<%= offsite.name %>) didn't go off-site: <%= offsite.error %> <%= offsite.lastOk ? `The last one that did was on ${new Date(offsite.lastOk).toLocaleDateString('en-GB', { dateStyle: 'medium' })}.` : 'None has gone off-site yet.' %></div>
+      <% } %>
+    <% } %>
+    <% if (user.owner && backups.length > 0 && (storage || site.offsiteBackupEmail)) { %>
+      <form method="post" action="/admin/backups/offsite">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn secondary" type="submit">Send the newest backup off-site now</button>
+      </form>
+    <% } %>
+  </section>
+
   <section class="card">
     <% if (backups.length === 0) { %>
       <p class="empty">No backups yet. The first daily backup is made shortly after the server starts, or make one now.</p>

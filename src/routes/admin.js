@@ -87,7 +87,7 @@ const { ACTIVITY_CATEGORIES, listActivity, countActivity, formatActivityTime } =
 const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyBoutListPublished, notifyDivisionMerged, notifyAccountChange, sendAdminInvite } = require('../notifications');
 const { layoutBracket } = require('../bracket');
 const { writeBoutListPdf } = require('../boutlistPdf');
-const { entriesSheets, sendXlsx } = require('../exports');
+const { entriesSheets, placingsSheets, sendXlsx } = require('../exports');
 const { cardAthletes, cardClubs, writeAthleteCards } = require('../athleteCards');
 const { clean, toArray, requireRole, requireOwner, notFound, wrap, passwordError, readSetup, readPoomsaeAges } = require('./helpers');
 const { createDemoCompetition, removeDemoData, loadDemo } = require('../demo');
@@ -1360,6 +1360,13 @@ router.get('/competitions/:id(\\d+)/export.csv', (req, res) => {
 router.get('/competitions/:id(\\d+)/entries.xlsx', wrap(async (req, res) => {
   req.logActivity('competition.exported', `Downloaded every entry for ${req.competition.name}`, req.competition.id);
   return sendXlsx(res, `entries-competition-${req.competition.id}.xlsx`, entriesSheets(req.app.locals.db, req.competition));
+}));
+
+// Every placing of every decided division, for a federation's ranking points. Birth years
+// make it personal data, so it's admin-only and each download is logged.
+router.get('/competitions/:id(\\d+)/placings.xlsx', wrap(async (req, res) => {
+  req.logActivity('competition.exported', `Downloaded the placings for ${req.competition.name}`, req.competition.id);
+  return sendXlsx(res, `placings-competition-${req.competition.id}.xlsx`, placingsSheets(req.app.locals.db, req.competition));
 }));
 
 // Cards to print for every approved athlete, or one club's (?club=id).

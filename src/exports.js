@@ -72,6 +72,14 @@ function resultsSheets(db, competition) {
   ];
 }
 
+// Every placing for a federation's ranking points (competitionPlacings), one row per athlete.
+function placingsSheets(db, competition) {
+  const { competitionPlacings } = require('./services');
+  return [sheet('Placings', ['Event', 'Division', 'Place', 'Note', 'Last name', 'First name', 'Birth year', 'Gender', 'Club', 'Country'],
+    competitionPlacings(db, competition).map((r) => [r.event, r.division, r.place, r.note, r.last, r.first, r.birthYear, r.gender, r.club, r.country]),
+    [10, 52, 7, 12, 20, 18, 10, 8, 26, 9])];
+}
+
 function toXlsx(sheets) {
   return writeExcelFile(sheets).toBuffer();
 }
@@ -85,4 +93,4 @@ async function sendXlsx(res, filename, sheets) {
   return res.send(buffer);
 }
 
-module.exports = { sheet, entriesSheets, weighInSheets, resultsSheets, toXlsx, sendXlsx, weighLabel };
+module.exports = { sheet, entriesSheets, weighInSheets, resultsSheets, placingsSheets, toXlsx, sendXlsx, weighLabel };
