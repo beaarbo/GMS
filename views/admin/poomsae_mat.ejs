@@ -100,6 +100,7 @@
               <a href="/admin/competitions/<%= competition.id %>/poomsae/sheet/<%= encodeURIComponent(u.id) %>" target="_blank">Division sheet</a></li>
           <% }) %>
         </ul>
+        <p><a href="/admin/competitions/<%= competition.id %>/poomsae.pdf">Every division with its QR code (PDF)</a></p>
       <% } %>
     <% } else if (blockedBy) { %>
       <h2>Waiting</h2>

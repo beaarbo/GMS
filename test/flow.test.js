@@ -2667,6 +2667,10 @@ test('ranked poomsae gets a random performance order with times, published to co
   assert.equal(all.status, 200);
   assert.equal(all.headers['content-type'], 'application/pdf');
   assert.equal(all.body.subarray(0, 5).toString(), '%PDF-');
+  // With courts as they free up, the staff copy gains a QR code per division.
+  db.prepare("UPDATE competitions SET court_mode = 'free' WHERE id = ?").run(compId);
+  assert.ok((await pdf(admin, `/admin/competitions/${compId}/poomsae.pdf`)).body.length > all.body.length + 1000, 'QR codes drawn');
+  db.prepare("UPDATE competitions SET court_mode = 'fixed' WHERE id = ?").run(compId);
   assert.equal((await pdf(club, `${page}.pdf`)).status, 404);
   assert.doesNotMatch((await club.get(page)).text, /Performance order and brackets/);
   await post(admin, `${review}/publish`, { stage: 'lists' }, review);

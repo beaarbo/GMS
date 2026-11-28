@@ -1,5 +1,6 @@
 const PDFDocument = require('pdfkit');
 const { layoutBracket, LEFT_X } = require('./bracket');
+const { drawQr } = require('./athleteCards');
 
 const INK = '#16202e';
 const PAGE_MIDDLE_Y = 348;
@@ -124,6 +125,11 @@ function writeBoutListPdf(stream, { competition, divisions, dateLabel }) {
   divisions.forEach((division) => {
     doc.addPage();
     drawHeader(doc, { competition, dateLabel }, division);
+    // Staff copies only: a code a court's mat scans to load this division.
+    if (division.qr) {
+      drawQr(doc, division.qr, 10, 12, 72);
+      doc.font('Helvetica').fontSize(6).fillColor(INK).text('Scan at a free court', 10, 86, { width: 72, align: 'center', lineBreak: false });
+    }
     if (division.performers) drawPerformers(doc, division);
     else drawBracket(doc, division);
   });

@@ -1023,12 +1023,17 @@ router.post('/competitions/:id(\\d+)/poomsae/unpublish', requireRole('admin'), (
 });
 
 // Every performance list and bracket, one page each, in running order.
+// With courts as they free up, each page has the QR code that loads that division at a mat.
 router.get('/competitions/:id(\\d+)/poomsae.pdf', staff, (req, res) => {
-  const { db } = req.app.locals;
+  const { db, notify } = req.app.locals;
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(req.params.id);
-  if (!competition || !hasPoomsae(competition) || (req.user.role === 'official' && competition.status !== 'closed')) return notFound(res);
+  if (!competition || !hasPoomsae(competition)) return notFound(res);
+  if (req.user.role === 'official' && (competition.status !== 'closed' || !req.user.works(competition.id) || !req.user.can('poomsae_scoring'))) return notFound(res);
   const pages = poomsaeBoutList(db, competition);
   if (pages.length === 0) return notFound(res);
+  if (competition.court_mode === 'free') {
+    pages.forEach((p) => { p.qr = `${notify.publicUrl}/admin/competitions/${competition.id}/poomsae/mat/unit/${encodeURIComponent(`${p.kind}:${p.key}`)}`; });
+  }
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="poomsae-list-competition-${competition.id}.pdf"`);
   return writeBoutListPdf(res, { competition, divisions: pages, dateLabel: formatEventDates(getEventDates(db, competition.id)) });
