@@ -1,5 +1,5 @@
-// A ready-to-show demo competition for the live site: three clubs with a coach
-// each, about thirty athletes, and a competition with kyorugi and poomsae that is
+// A ready-to-show demo competition for the live site: twenty clubs with a coach
+// each, 300 athletes, and a competition with kyorugi and poomsae that is
 // closed, drawn, given its poomsae and published, with no results yet, so results,
 // screens and bout calling can be shown live. Everything it makes is listed in
 // site_settings.demo_data, so removeDemoData deletes exactly that and nothing else.
@@ -59,32 +59,65 @@ function badge(size, top, bottom = top) {
   });
 }
 
-const CLUBS = [
-  { name: 'Lion City Taekwondo', country: 'SGP', colour: '#C62828', coach: 'Coach Lim', email: 'lioncity.coach@demo.invalid',
-    M: ['Ethan Tan', 'Ryan Ng', 'Aaron Lee', 'Daniel Wong', 'Lucas Goh', 'Marcus Ong', 'Jayden Koh', 'Isaac Teo'],
-    F: ['Chloe Lim', 'Megan Koh', 'Sophia Teo', 'Isabelle Chua', 'Hannah Seah'] },
-  { name: 'Harimau Taekwondo Club', country: 'MAS', colour: '#1565C0', coach: 'Coach Rahman', email: 'harimau.coach@demo.invalid',
-    M: ['Aiman Rahman', 'Haziq Ismail', 'Danial Yusof', 'Irfan Hakim', 'Wei Jie Lim', 'Arjun Raj', 'Hafiz Omar', 'Zul Azman'],
-    F: ['Nur Aisyah', 'Siti Hajar', 'Farah Idris', 'Balqis Azman', 'Kavitha Raj'] },
-  { name: 'Garuda Taekwondo', country: 'INA', colour: '#2E7D32', coach: 'Coach Santoso', email: 'garuda.coach@demo.invalid',
-    M: ['Budi Santoso', 'Rizky Pratama', 'Agus Wijaya', 'Fajar Nugroho', 'Dimas Saputra', 'Eko Prasetyo', 'Yusuf Hidayat', 'Bayu Firmansyah'],
-    F: ['Putri Lestari', 'Dewi Anggraini', 'Sari Wulandari', 'Ayu Kartika', 'Intan Permata'] },
-];
+// A badge colour for each club, spread round the colour wheel (HSL with 60% saturation, 42% lightness).
+function hueHex(hue) {
+  const k = (n) => (n + hue / 30) % 12;
+  const a = 0.6 * Math.min(0.42, 0.58);
+  const f = (n) => Math.round(255 * (0.42 - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return `#${[0, 8, 4].map((n) => f(n).toString(16).padStart(2, '0')).join('')}`;
+}
 
-// Who fights: gender, age at the event, belt (1 Blue, 2 Red, 3 Black), and one
-// weight per athlete (the same weight puts them in the same division). poomsae:
+// Twenty clubs. Athletes' names are made from each club's first names and surnames
+// (every first name with every surname gives 16 different names per gender).
+const CLUBS = [
+  ['lioncity', 'Lion City Taekwondo', 'SGP', 'Ethan Ryan Aaron Marcus', 'Chloe Megan Sophia Hannah', 'Tan Lim Ng Teo'],
+  ['harimau', 'Harimau Taekwondo Club', 'MAS', 'Aiman Haziq Danial Irfan', 'Aisyah Hajar Farah Balqis', 'Rahman Ismail Yusof Azman'],
+  ['garuda', 'Garuda Taekwondo', 'INA', 'Budi Rizky Agus Fajar', 'Putri Dewi Sari Ayu', 'Santoso Pratama Wijaya Lestari'],
+  ['siam', 'Siam Tigers Taekwondo', 'THA', 'Somchai Anan Krit Narong', 'Ploy Nattaya Siriporn Kanya', 'Srisuk Chaiyaphum Wongsa Boonmee'],
+  ['manila', 'Manila Eagles Taekwondo', 'PHI', 'Miguel Paolo Carlo Joshua', 'Angela Bea Patricia Kristine', 'Reyes Santos Cruz Garcia'],
+  ['saigon', 'Saigon Dragons', 'VIE', 'Minh Duc Huy Khang', 'Linh Thao Mai Ngoc', 'Nguyen Tran Le Pham'],
+  ['hanbit', 'Hanbit Dojang', 'KOR', 'Minjun Seojun Jiho Hyunwoo', 'Seoyeon Jiwoo Minseo Yuna', 'Kim Lee Park Choi'],
+  ['sakura', 'Sakura Taekwondo', 'JPN', 'Haruto Sota Ren Yuto', 'Yui Hina Aoi Mio', 'Sato Suzuki Takahashi Tanaka'],
+  ['formosa', 'Formosa Taekwondo', 'TPE', 'Chen-Wei Yu-Ting Po-Han Chia-Hao', 'Yi-Chen Hsin-Yi Pei-Shan Ya-Ting', 'Chen Lin Huang Chang'],
+  ['harbour', 'Victoria Harbour Taekwondo', 'HKG', 'Jason Kelvin Ivan Derek', 'Cherry Karen Winnie Fiona', 'Chan Wong Leung Cheung'],
+  ['greatwall', 'Great Wall Taekwondo', 'CHN', 'Hao Jun Lei Tao', 'Mei Xin Yan Ling', 'Wang Zhang Liu Zhao'],
+  ['southerncross', 'Southern Cross Taekwondo', 'AUS', 'Jack Oliver Noah Liam', 'Olivia Charlotte Mia Ava', 'Smith Jones Brown Wilson'],
+  ['bengal', 'Bengal Taekwondo Academy', 'IND', 'Arjun Rohan Vikram Aditya', 'Priya Ananya Kavya Divya', 'Sharma Patel Singh Kumar'],
+  ['borneo', 'Borneo Taekwondo', 'BRU', 'Hakim Amir Syafiq Rafiq', 'Nadia Aqilah Hani Syazwani', 'Abdullah Hassan Salleh Bakar'],
+  ['angkor', 'Angkor Taekwondo', 'CAM', 'Dara Vuthy Sokha Rithy', 'Sreymom Bopha Chanthy Sophea', 'Sok Chan Kim Heng'],
+  ['mekong', 'Mekong Taekwondo', 'LAO', 'Somsak Khamla Vilay Bounmy', 'Noy Phet Malai Douangta', 'Phommasack Keomany Sisavath Vongsa'],
+  ['lanka', 'Lanka Taekwondo', 'SRI', 'Kasun Nuwan Dinesh Chamara', 'Nimali Sanduni Dilini Tharushi', 'Perera Silva Fernando Jayasuriya'],
+  ['steppe', 'Steppe Taekwondo', 'KAZ', 'Nursultan Arman Daniyar Yerlan', 'Aruzhan Dana Madina Aigerim', 'Akhmetov Nurlanov Seitkali Bekov'],
+  ['maple', 'Maple Leaf Taekwondo', 'CAN', 'Ethan Logan Owen Nathan', 'Emma Sophie Abigail Zoe', 'Martin Tremblay Roy Campbell'],
+  ['iberia', 'Iberia Taekwondo', 'ESP', 'Pablo Javier Diego Alvaro', 'Lucia Carmen Elena Paula', 'Garcia Martinez Lopez Sanchez'],
+].map(([slug, name, country, M, F, last], i) => ({
+  name, country, email: `${slug}.coach@demo.invalid`, colour: hueHex(i * 18),
+  M: M.split(' '), F: F.split(' '), last: last.split(' '), coach: `Coach ${last.split(' ')[0]}`,
+}));
+
+// The athlete a club enters n-th of a gender: every (first name, surname) pair once.
+function athleteName(club, gender, n) {
+  const firsts = club[gender];
+  if (n >= firsts.length * club.last.length) throw new Error(`${club.name} has run out of ${gender} names.`);
+  return [firsts[n % firsts.length], club.last[(n + Math.floor(n / firsts.length)) % club.last.length]];
+}
+
+// Who fights, 300 athletes in all: gender, age at the event, belt (1 Blue, 2 Red, 3 Black),
+// a weight (the same weight puts them in the same division) and how many. poomsae:
 // these athletes also enter individual poomsae; 'bracket' makes that a head-to-head division.
 const COHORTS = [
-  { gender: 'M', age: 9, belt: 1, weights: [27, 27, 27], poomsae: 'list' },
-  { gender: 'F', age: 10, belt: 1, weights: [30, 30] },
-  { gender: 'M', age: 13, belt: 2, weights: [45, 45, 45, 45], poomsae: 'list' },
-  { gender: 'F', age: 13, belt: 2, weights: [44, 44, 44] },
-  { gender: 'M', age: 16, belt: 3, weights: [58, 58, 58, 58, 58] },
-  { gender: 'M', age: 16, belt: 3, weights: [68, 68, 68] },
-  { gender: 'F', age: 16, belt: 3, weights: [49, 49, 49, 49], poomsae: 'bracket' },
-  { gender: 'M', age: 22, belt: 3, weights: [74, 74, 74, 74], poomsae: 'list' },
-  { gender: 'F', age: 22, belt: 3, weights: [57, 57, 57] },
-];
+  // Kids
+  ['M', 9, 1, 27, 8, 'list'], ['M', 9, 1, 33, 6], ['M', 10, 2, 37, 5], ['F', 9, 1, 25, 6], ['F', 10, 1, 29, 7], ['F', 10, 2, 35, 4],
+  // Cadets
+  ['M', 13, 1, 40, 8], ['M', 13, 2, 44, 14, 'list'], ['M', 13, 2, 52, 7], ['M', 13, 3, 48, 6], ['M', 13, 3, 60, 5],
+  ['F', 13, 1, 36, 7], ['F', 13, 2, 43, 9], ['F', 13, 2, 50, 5], ['F', 13, 3, 46, 6],
+  // Juniors
+  ['M', 16, 2, 50, 6], ['M', 16, 2, 58, 8], ['M', 16, 3, 55, 10], ['M', 16, 3, 62, 12], ['M', 16, 3, 67, 9], ['M', 16, 3, 80, 4],
+  ['F', 16, 2, 48, 6], ['F', 16, 3, 45, 8, 'bracket'], ['F', 16, 3, 51, 10], ['F', 16, 3, 58, 7],
+  // Seniors
+  ['M', 22, 3, 53, 9], ['M', 22, 3, 57, 16], ['M', 22, 3, 62, 16], ['M', 22, 3, 67, 12], ['M', 22, 3, 73, 10, 'list'], ['M', 22, 3, 85, 6], ['M', 22, 2, 70, 5],
+  ['F', 22, 3, 48, 13], ['F', 22, 3, 52, 10, 'list'], ['F', 22, 3, 56, 9], ['F', 22, 3, 61, 7], ['F', 22, 2, 55, 4],
+].map(([gender, age, belt, weight, count, poomsae]) => ({ gender, age, belt, weights: Array(count).fill(weight), poomsae }));
 
 // A placeholder the entries need while the demo is built, replaced by giveSampleCards afterwards.
 const DOCUMENT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -142,9 +175,12 @@ async function createDemoCompetition(db) {
   const password = crypto.randomBytes(9).toString('base64url');
   const made = { competitionId: null, clubIds: [], userIds: [] };
 
-  // Coaches first (hashing is slow), outside the transaction that builds the rest.
-  const coachIds = [];
-  for (const club of CLUBS) coachIds.push(await createCoachAccount(db, { full_name: club.coach, phone: '', email: club.email, password }));
+  // Coaches first (hashing is slow), outside the transaction that builds the rest. They share
+  // one password, so the first coach's hash is reused for the others.
+  const coachIds = [await createCoachAccount(db, { full_name: CLUBS[0].coach, phone: '', email: CLUBS[0].email, password })];
+  const { password_hash: hash } = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(coachIds[0]);
+  const addCoach = db.prepare("INSERT INTO users (email, password_hash, role, full_name, phone) VALUES (?, ?, 'coach', ?, '')");
+  CLUBS.slice(1).forEach((club) => coachIds.push(Number(addCoach.run(club.email, hash, club.coach).lastInsertRowid)));
   made.userIds = coachIds;
 
   try {
@@ -154,11 +190,11 @@ async function createDemoCompetition(db) {
         event_date: eventDate,
         registration_deadline: iso(20),
         venue: 'Demo Sports Hall',
-        description: 'A demonstration competition with made-up clubs and athletes, to show how the site runs a competition from entry to medal. Kyorugi and poomsae share two courts.',
+        description: 'A demonstration competition with made-up clubs and athletes, to show how the site runs a competition from entry to medal. Kyorugi and poomsae share six courts.',
         status: 'open',
         events: 'both',
         poomsae_format: 'score',
-        bout_courts: 2,
+        bout_courts: 6,
         poomsae_courts: 1,
       });
       made.competitionId = id;
@@ -180,7 +216,7 @@ async function createDemoCompetition(db) {
         const athletes = cohort.weights.map((weight) => {
           const club = clubs[turn % clubs.length];
           turn += 1;
-          const [first, last] = club[cohort.gender][club.next[cohort.gender]++].split(' ');
+          const [first, last] = athleteName(club, cohort.gender, club.next[cohort.gender]++);
           const fighterId = db.prepare('INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, ?, ?, ?, ?)')
             .run(club.id, first, last, cohort.gender, `${eventYear - cohort.age}-06-15`, cohort.belt).lastInsertRowid;
           const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(fighterId);

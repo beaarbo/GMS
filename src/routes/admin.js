@@ -254,7 +254,7 @@ router.post('/demo', requireOwner, wrap(async (req, res) => {
     return res.redirect('/admin/competitions');
   }
   req.logActivity('demo.created', 'Created the demo competition with its clubs, coaches and athletes', result.competitionId);
-  req.flash('success', `Demo competition created and published. Its coaches log in as ${result.coaches.map((c) => c.email).join(', ')} with the password ${result.password}. Note it now: it isn't shown again.`);
+  req.flash('success', `Demo competition created and published. Its ${result.coaches.length} coaches log in with their club's email (${result.coaches[0].email}, ${result.coaches[1].email} and so on, listed under Accounts) and the password ${result.password}. Note it now: it isn't shown again.`);
   return res.redirect('/admin/competitions');
 }));
 

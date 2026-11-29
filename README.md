@@ -242,7 +242,7 @@ The competition's format is the default. On **Divisions**, under **Change this d
 
 ## Demo competition
 
-To show the site off, the main admin can click **Create demo competition** at the bottom of the admin **Competitions** page. It makes **Demo Open** (a month away, kyorugi and poomsae on two shared courts) with three made-up clubs from Singapore, Malaysia and Indonesia, a coach for each, and about thirty athletes. Everyone is entered and approved, registration is closed, the kyorugi bout list and the poomsae lists and bracket are drawn, the poomsae are drawn, and everything is published, with no results yet, so you can record results, call bouts and show the screens live. The coaches log in as `lioncity.coach@demo.invalid`, `harimau.coach@demo.invalid` and `garuda.coach@demo.invalid` with a password shown once when you create it. **Remove demo data** deletes exactly what it made, nothing else.
+To show the site off, the main admin can click **Create demo competition** at the bottom of the admin **Competitions** page. It makes **Demo Open** (a month away, kyorugi and poomsae on six shared courts) with twenty made-up clubs from as many countries, a coach for each, and 300 athletes. Everyone is entered and approved, registration is closed, the kyorugi bout list and the poomsae lists and bracket are drawn, the poomsae are drawn, and everything is published, with no results yet, so you can record results, call bouts and show the screens live. The coaches log in with their club's email, such as `lioncity.coach@demo.invalid` or `harimau.coach@demo.invalid` (all listed under **Accounts**), and one password shown once when you create it. **Remove demo data** deletes exactly what it made, nothing else.
 
 ## Deploy it
 

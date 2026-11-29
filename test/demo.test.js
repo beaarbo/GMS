@@ -32,7 +32,7 @@ test('the main admin creates a published demo competition in one click, and remo
   const created = await post(admin, '/admin/demo');
   assert.equal(created.headers.location, '/admin/competitions');
   const page = (await admin.get('/admin/competitions')).text;
-  const password = page.match(/with the password ([A-Za-z0-9_-]+)\./)[1];
+  const password = page.match(/and the password ([A-Za-z0-9_-]+)\./)[1];
   assert.match(page, />Remove demo data</);
 
   // Published for everyone: the bout list with both events.
@@ -45,7 +45,8 @@ test('the main admin creates a published demo competition in one click, and remo
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts WHERE competition_id = ? AND winner_registration_id IS NOT NULL').get(competition.id).n, 0, 'no results yet');
   // Each athlete has their own readable sample card, checked, as their entries are approved.
   const cards = db.prepare("SELECT COUNT(*) AS n, COUNT(DISTINCT sha256) AS files, SUM(content_type = 'application/pdf') AS pdfs, SUM(checked_at IS NOT NULL) AS checked FROM fighter_documents").get();
-  assert.ok(cards.n > 20);
+  assert.equal(cards.n, 300);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM clubs').get().n, 20);
   assert.deepEqual([cards.files, cards.pdfs, cards.checked], [cards.n, cards.n, cards.n]);
   // No password in the activity log.
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM activity_log WHERE summary LIKE ?').get(`%${password}%`).n, 0);
