@@ -8,14 +8,28 @@ const BELTS = [
 
 const GENDERS = { M: 'Male', F: 'Female' };
 
+// World Taekwondo's kyorugi age categories and weight classes, offered as a
+// dropdown on each age group row. WT lets 17-year-olds choose Senior; here each
+// age belongs to one group, so Senior starts at 18.
+const WT_KYORUGI_GROUPS = [
+  { key: 'wt_cadet', label: 'WT Cadet (12–14)', name: 'Cadet', min_age: 12, max_age: 14, male: '-33,-37,-41,-45,-49,-53,-57,-61,-65,+65', female: '-29,-33,-37,-41,-44,-47,-51,-55,-59,+59' },
+  { key: 'wt_junior', label: 'WT Junior (15–17)', name: 'Junior', min_age: 15, max_age: 17, male: '-45,-48,-51,-55,-59,-63,-68,-73,-78,+78', female: '-42,-44,-46,-49,-52,-55,-59,-63,-68,+68' },
+  { key: 'wt_senior', label: 'WT Senior (18+)', name: 'Senior', min_age: 18, max_age: 99, male: '-54,-58,-63,-68,-74,-80,-87,+87', female: '-46,-49,-53,-57,-62,-67,-73,+73' },
+  { key: 'wt_olympic', label: 'WT Senior, Olympic weights (18+)', name: 'Senior', min_age: 18, max_age: 99, male: '-58,-68,-80,+80', female: '-49,-57,-67,+67' },
+];
+
+// The WT category a row matches exactly, if any, so the dropdown shows it.
+function wtGroupFor(row) {
+  return WT_KYORUGI_GROUPS.find((g) => g.name === row.name && String(g.min_age) === String(row.min_age)
+    && String(g.max_age) === String(row.max_age) && g.male === row.male && g.female === row.female) || null;
+}
+
 // Default template applied to each new competition. Admins can edit it per
-// competition, except belt groups, which are fixed. Cadet, junior and senior
-// limits follow World Taekwondo classes; the Kids limits are placeholders.
+// competition, except belt groups, which are fixed. WT has no kids categories,
+// so the Kids limits are placeholders.
 const DEFAULT_AGE_GROUPS = [
   { name: 'Kids', min_age: 6, max_age: 11, male: '-22,-26,-30,-34,-38,-42,+42', female: '-22,-26,-30,-34,-38,-42,+42' },
-  { name: 'Cadet', min_age: 12, max_age: 14, male: '-33,-37,-41,-45,-49,-53,-57,-61,-65,+65', female: '-29,-33,-37,-41,-44,-47,-51,-55,-59,+59' },
-  { name: 'Junior', min_age: 15, max_age: 17, male: '-45,-48,-51,-55,-59,-63,-68,-73,-78,+78', female: '-42,-44,-46,-49,-52,-55,-59,-63,-68,+68' },
-  { name: 'Senior', min_age: 18, max_age: 99, male: '-54,-58,-63,-68,-74,-80,-87,+87', female: '-46,-49,-53,-57,-62,-67,-73,+73' },
+  ...WT_KYORUGI_GROUPS.slice(0, 3).map(({ name, min_age, max_age, male, female }) => ({ name, min_age, max_age, male, female })),
 ];
 
 const DEFAULT_BELT_GROUPS = [
@@ -237,6 +251,8 @@ module.exports = {
   BELTS,
   GENDERS,
   DEFAULT_AGE_GROUPS,
+  WT_KYORUGI_GROUPS,
+  wtGroupFor,
   DEFAULT_BELT_GROUPS,
   beltName,
   isValidDate,

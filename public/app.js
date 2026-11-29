@@ -1004,3 +1004,26 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
   if (go) go.hidden = true;
   pick.addEventListener('change', () => pick.form.submit());
 }());
+
+// Division setup: picking a World Taekwondo category fills its row in; typing in the
+// row afterwards makes it Custom, so the server keeps what was typed.
+(function agePresets() {
+  const fields = { age_name: 'name', age_min: 'min', age_max: 'max', age_male: 'male', age_female: 'female' };
+  document.addEventListener('change', (event) => {
+    const pick = event.target;
+    if (!pick.matches('[data-age-preset]')) return;
+    const option = pick.selectedOptions[0];
+    if (!option || !option.value) return;
+    const row = pick.closest('[data-age-row]');
+    Object.entries(fields).forEach(([name, key]) => {
+      const input = row.querySelector(`[name="${name}"]`);
+      if (input) input.value = option.dataset[key];
+    });
+  });
+  document.addEventListener('input', (event) => {
+    const row = event.target.closest('[data-age-row]');
+    if (!row || event.target.matches('[data-age-preset]')) return;
+    const pick = row.querySelector('[data-age-preset]');
+    if (pick) pick.value = '';
+  });
+}());

@@ -24,7 +24,7 @@ Game Management System: registration for taekwondo competitions, kyorugi (sparri
 
 Express with server-rendered EJS and SQLite (better-sqlite3).
 
-- `src/divisions.js`: pure division logic and the default template. No database or web imports.
+- `src/divisions.js`: pure division logic and the default template. No database or web imports. `WT_KYORUGI_GROUPS` are World Taekwondo's kyorugi categories (Cadet, Junior, Senior, Senior with Olympic weights); each age group row on Division setup and the Settings defaults (`partials/kyorugi_age_rows`) has a dropdown of them (`age_preset`), and `readSetup` saves a row set to one as exactly that category (Custom keeps what was typed). `wtGroupFor` shows a matching row as its category; public/app.js fills a row in when one is picked and sets it back to Custom when the row is typed in.
 - `src/poomsae.js`: pure poomsae logic: event types (`competitions.events`: kyorugi, poomsae or both, with `hasKyorugi`/`hasPoomsae`), entry placement (`placeEntry`), score parsing and ranking.
 - `src/bracket.js`: pure single-elimination draw (seed positions, same-club separation), court assignment, and bracket geometry (`layoutBracket`) shared by the web page and the PDF.
 - `src/boutlistPdf.js`: draws the bracket layout to PDF with pdfkit.

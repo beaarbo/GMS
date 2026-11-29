@@ -1,4 +1,4 @@
-const { DEFAULT_BELT_GROUPS } = require('../divisions');
+const { DEFAULT_BELT_GROUPS, WT_KYORUGI_GROUPS } = require('../divisions');
 
 function clean(value, maxLength = 200) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
@@ -76,16 +76,22 @@ function wrap(handler) {
 // poomsae), used by a competition's setup and the Settings page's defaults.
 function readSetup(body) {
   const names = toArray(body.age_name);
+  const presets = toArray(body.age_preset);
   const ageGroups = names
-    .map((_, i) => ({
-      name: clean(names[i], 60),
-      min_age: Number(toArray(body.age_min)[i]),
-      max_age: Number(toArray(body.age_max)[i]),
-      minRaw: clean(toArray(body.age_min)[i]),
-      maxRaw: clean(toArray(body.age_max)[i]),
-      male: clean(toArray(body.age_male)[i], 500),
-      female: clean(toArray(body.age_female)[i], 500),
-    }))
+    .map((_, i) => {
+      // A row set to a World Taekwondo category is that category, whatever was typed.
+      const wt = WT_KYORUGI_GROUPS.find((g) => g.key === presets[i]);
+      if (wt) return { name: wt.name, min_age: wt.min_age, max_age: wt.max_age, minRaw: String(wt.min_age), maxRaw: String(wt.max_age), male: wt.male, female: wt.female };
+      return {
+        name: clean(names[i], 60),
+        min_age: Number(toArray(body.age_min)[i]),
+        max_age: Number(toArray(body.age_max)[i]),
+        minRaw: clean(toArray(body.age_min)[i]),
+        maxRaw: clean(toArray(body.age_max)[i]),
+        male: clean(toArray(body.age_male)[i], 500),
+        female: clean(toArray(body.age_female)[i], 500),
+      };
+    })
     .filter((g) => g.name || g.minRaw || g.maxRaw || g.male || g.female);
 
   // Belt groups are fixed: Blue, Red and Black.

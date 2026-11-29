@@ -66,23 +66,8 @@
 
   <section class="card">
     <h2>Kyorugi age groups and weight classes</h2>
-    <p class="sub">List limits in increasing order. <strong>-45</strong> means up to and including 45 kg, and <strong>+78</strong> is the open class above 78 kg. Clear a row's fields to remove it.</p>
-    <div class="table-wrap">
-      <table class="setup-table">
-        <thead><tr><th>Name</th><th>Min age</th><th>Max age</th><th>Male limits (kg)</th><th>Female limits (kg)</th></tr></thead>
-        <tbody>
-          <% [...ageRows, {}, {}].forEach((row, i) => { %>
-            <tr>
-              <td><input name="age_name" value="<%= row.name || '' %>" aria-label="Age group <%= i + 1 %> name"></td>
-              <td><input name="age_min" type="number" min="0" value="<%= row.min_age ?? '' %>" aria-label="Age group <%= i + 1 %> minimum age"></td>
-              <td><input name="age_max" type="number" min="0" value="<%= row.max_age ?? '' %>" aria-label="Age group <%= i + 1 %> maximum age"></td>
-              <td><input class="limits" name="age_male" value="<%= row.male || '' %>" aria-label="Age group <%= i + 1 %> male weight limits"></td>
-              <td><input class="limits" name="age_female" value="<%= row.female || '' %>" aria-label="Age group <%= i + 1 %> female weight limits"></td>
-            </tr>
-          <% }) %>
-        </tbody>
-      </table>
-    </div>
+    <p class="sub">Pick a World Taekwondo category for each row, or Custom to type your own. List limits in increasing order. <strong>-45</strong> means up to and including 45 kg, and <strong>+78</strong> is the open class above 78 kg. To remove a row, set it to Custom and clear its fields.</p>
+    <%- include('../partials/kyorugi_age_rows', { rows: ageRows }) %>
   </section>
 
   <section class="card">

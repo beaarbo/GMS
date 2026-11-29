@@ -50,6 +50,8 @@ Each competition has its own division setup, under **Division setup** on the adm
 | Senior age range | 18 and over | World Taekwondo allows 17, but groups here can't overlap |
 | Age calculation | Competition year minus birth year | Can be changed to exact age on the event date |
 
+Each age group row has a **Category** dropdown with World Taekwondo's kyorugi categories: Cadet (12–14), Junior (15–17), Senior (18+), and Senior with the four Olympic weights. Picking one fills in its name, ages and weight classes; choose **Custom** to type your own, as for Kids. The same dropdown is on **Settings** for the defaults new competitions start from.
+
 Weight limits are inclusive: `-45` means up to and including 45 kg, and `+78` is the open class above 78 kg.
 
 Division setup locks once any fighter is registered, as do the event date and age rule. This keeps existing placements correct.

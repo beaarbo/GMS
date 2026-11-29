@@ -129,3 +129,21 @@ test('event dates read naturally', () => {
 test('a single day is labelled with its weekday', () => {
   assert.equal(formatDay('2027-02-13'), 'Sat 13 Feb');
 });
+
+test('a row set to a World Taekwondo category saves that category, and a matching row shows as it', () => {
+  const { readSetup } = require('../src/routes/helpers');
+  const { WT_KYORUGI_GROUPS, wtGroupFor } = require('../src/divisions');
+  const { ageGroups } = readSetup({
+    age_preset: ['wt_olympic', ''],
+    age_name: ['typed over', 'Kids'],
+    age_min: ['1', '6'],
+    age_max: ['2', '11'],
+    age_male: ['-99', '-30,+30'],
+    age_female: ['', '-30,+30'],
+  });
+  assert.deepEqual(ageGroups.map((g) => [g.name, g.min_age, g.max_age, g.male]), [['Senior', 18, 99, '-58,-68,-80,+80'], ['Kids', 6, 11, '-30,+30']]);
+  assert.deepEqual(validateSetup({ ageGroups, beltGroups: DEFAULT_BELT_GROUPS }), []);
+  assert.equal(wtGroupFor(DEFAULT_AGE_GROUPS[1]).key, 'wt_cadet');
+  assert.equal(wtGroupFor(DEFAULT_AGE_GROUPS[0]), null);
+  WT_KYORUGI_GROUPS.forEach((g) => assert.deepEqual(validateSetup({ ageGroups: [g], beltGroups: DEFAULT_BELT_GROUPS }), [], g.key));
+});

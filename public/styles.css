@@ -497,6 +497,7 @@ label.check { display: flex; align-items: center; gap: var(--space-2); font-weig
 .weight-select { width: auto; min-width: 120px; min-height: var(--control-height-sm); padding: var(--space-1) var(--space-2); }
 .setup-table input, .setup-table select { min-width: 70px; }
 .setup-table .limits { min-width: 240px; }
+.setup-table [data-age-preset] { min-width: 200px; }
 .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .card-stats { margin-top: var(--space-2); }
 

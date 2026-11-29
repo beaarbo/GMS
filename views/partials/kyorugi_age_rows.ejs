@@ -1,0 +1,25 @@
+<%# Kyorugi age group rows, on a competition's Division setup and the Settings defaults. Pass rows
+    ({ name, min_age, max_age, male, female }). Each row's dropdown picks a World Taekwondo category,
+    which the server saves as it is; public/app.js also fills the row in, and typing in it goes back to Custom. %>
+<div class="table-wrap">
+  <table class="setup-table">
+    <thead><tr><th>Category</th><th>Name</th><th>Min age</th><th>Max age</th><th>Male limits (kg)</th><th>Female limits (kg)</th></tr></thead>
+    <tbody>
+      <% [...rows, {}, {}].forEach((row, i) => { const wt = wtGroupFor(row); %>
+        <tr data-age-row>
+          <td>
+            <select name="age_preset" data-age-preset aria-label="Age group <%= i + 1 %> category">
+              <option value="">Custom</option>
+              <% WT_KYORUGI_GROUPS.forEach((g) => { %><option value="<%= g.key %>" data-name="<%= g.name %>" data-min="<%= g.min_age %>" data-max="<%= g.max_age %>" data-male="<%= g.male %>" data-female="<%= g.female %>"<%= wt && wt.key === g.key ? ' selected' : '' %>><%= g.label %></option><% }) %>
+            </select>
+          </td>
+          <td><input name="age_name" value="<%= row.name || '' %>" aria-label="Age group <%= i + 1 %> name"></td>
+          <td><input name="age_min" type="number" min="0" value="<%= row.min_age ?? '' %>" aria-label="Age group <%= i + 1 %> minimum age"></td>
+          <td><input name="age_max" type="number" min="0" value="<%= row.max_age ?? '' %>" aria-label="Age group <%= i + 1 %> maximum age"></td>
+          <td><input class="limits" name="age_male" value="<%= row.male || '' %>" aria-label="Age group <%= i + 1 %> male weight limits"></td>
+          <td><input class="limits" name="age_female" value="<%= row.female || '' %>" aria-label="Age group <%= i + 1 %> female weight limits"></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
