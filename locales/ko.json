@@ -655,5 +655,15 @@
   "Entries": "신청 수",
   "Bouts": "경기 수",
   "No court": "코트 없음",
-  "Any court (times are estimates)": "아무 코트(예상 시간)"
+  "Any court (times are estimates)": "아무 코트(예상 시간)",
+  "Winner of Bout {n}": "{n}경기 승자",
+  "Live": "실시간",
+  "Reconnecting…": "다시 연결 중…",
+  "Who {file} belongs to": "{file}의 주인",
+  "Choose the athlete…": "선수 선택…",
+  "Leave out": "제외",
+  "1 file ready to save": "저장할 파일 1개",
+  "{n} files ready to save": "저장할 파일 {n}개",
+  "{n} to check below": "아래에서 확인할 파일 {n}개",
+  "too many for one save: at most {n} files ({mb} MB), so save some first": "한 번에 저장하기에 너무 많습니다: 최대 {n}개 파일({mb}MB)이니 일부를 먼저 저장하세요"
 }

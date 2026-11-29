@@ -17,6 +17,37 @@ const REFRESH_SECONDS = 15;
 
 // Visitors (no account) see screens like coaches: published stages only, never photos.
 const isStaff = (user) => Boolean(user) && ['admin', 'official'].includes(user.role);
+
+// Every visitor sees the same screen, and each change makes every open screen ask
+// for it again at once: so a visitor's screen is built once per change, per
+// language, and shared. It's dropped when the competition changes (the same signal
+// the screens follow), and kept at most VISITOR_CACHE_MS for changes no signal
+// covers, like the clock or a Settings change. Logged-in viewers are built as before.
+const VISITOR_CACHE_MS = 10000;
+function visitorCache(req, res, next) {
+  if (req.user) return next();
+  const { live } = req.app.locals;
+  const store = req.app.locals.screenCache || (req.app.locals.screenCache = new Map());
+  let entry = store.get(req.competition.id);
+  if (!entry) {
+    entry = { pages: new Map(), version: 0 };
+    live.subscribe(req.competition.id, () => { entry.version += 1; entry.pages.clear(); });
+    store.set(req.competition.id, entry);
+  }
+  const key = `${req.lang}|${req.path}`;
+  const hit = entry.pages.get(key);
+  if (hit && Date.now() - hit.at < VISITOR_CACHE_MS) return res.type('html').send(hit.html);
+  const version = entry.version;
+  const render = res.render.bind(res);
+  res.render = (view, locals) => render(view, locals, (error, html) => {
+    if (error) return next(error);
+    // A change during the build makes this copy stale: send it, but don't keep it.
+    // Only a real screen is kept, never a "not found".
+    if (entry.version === version && res.statusCode === 200) entry.pages.set(key, { html, at: Date.now() });
+    return res.send(html);
+  });
+  return next();
+}
 const kyorugiVisible = (user, c) => isStaff(user) || Boolean(c.bouts_published_at);
 const poomsaeVisible = (user, c) => hasPoomsae(c) && (isStaff(user) || Boolean(c.poomsae_published_at || c.poomsae_brackets_published_at));
 
@@ -147,7 +178,7 @@ function dayQueue(req, day) {
 // The bout screen: every court of one day side by side, each with what's on
 // now and next for both events, and the latest bout call along the bottom. For
 // a big screen in the hall and visitors' phones; live like the court screens.
-router.get('/:id(\\d+)/main/:day(\\d+)', screenCompetition('any'), (req, res) => {
+router.get('/:id(\\d+)/main/:day(\\d+)', screenCompetition('any'), visitorCache, (req, res) => {
   const { db } = req.app.locals;
   const competition = req.competition;
   const day = Number(req.params.day);
@@ -171,7 +202,7 @@ router.get('/:id(\\d+)/main/:day(\\d+)', screenCompetition('any'), (req, res) =>
 
 // The call screen: the bouts staff last called for one day, for the warm-up
 // area, with the call before it. Live like the court screens.
-router.get('/:id(\\d+)/calls/:day(\\d+)', screenCompetition('any'), (req, res) => {
+router.get('/:id(\\d+)/calls/:day(\\d+)', screenCompetition('any'), visitorCache, (req, res) => {
   const { db } = req.app.locals;
   const day = Number(req.params.day);
   if (day < 1 || day > getEventDates(db, req.competition.id).length) return notFound(res);
@@ -194,7 +225,7 @@ router.get('/:id(\\d+)/calls/:day(\\d+)', screenCompetition('any'), (req, res) =
 
 // A court screen: what's on now on one court (a kyorugi bout, a poomsae performer
 // or bout), what's next and recent results, both events in the court's running order.
-router.get('/:id(\\d+)/court/:day(\\d+)/:court(\\d+)', screenCompetition('any'), (req, res) => {
+router.get('/:id(\\d+)/court/:day(\\d+)/:court(\\d+)', screenCompetition('any'), visitorCache, (req, res) => {
   const { db } = req.app.locals;
   const day = Number(req.params.day);
   const court = Number(req.params.court);

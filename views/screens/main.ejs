@@ -10,16 +10,16 @@
   <script src="/app.js" defer></script>
 </head>
 <body class="screen main-screen" data-live-events="/screens/<%= competition.id %>/main/<%= day %>/events">
-<% const side = (item, color) => item[color] || { name: item[`${color}Placeholder`] || t('To be decided'), club: '' }; %>
+<% const side = (item, color) => item[color] || { name: tLabel(item[`${color}Placeholder`] || '') || t('To be decided'), club: '' }; %>
 <%# The event and division of a bout or performer. Kyorugi titles already start with KYORUGI; poomsae ones don't name the event. %>
 <% const category = (item) => (item.kind || item.event === 'Poomsae' ? `${t('Poomsae')} · ${item.title}` : item.title || ''); %>
 <header class="screen-head">
   <div>
     <p class="screen-court"><%= t('All courts') %></p>
-    <p class="screen-sub"><%= competition.name %> · <%= dayLabel %></p>
+    <p class="screen-sub"><%= competition.name %> · <%= tLabel(dayLabel) %></p>
   </div>
   <div class="screen-sub screen-right">
-    <span class="screen-status" id="screen-status" hidden></span>
+    <span class="screen-status" id="screen-status" data-text-live="<%= t('Live') %>" data-text-reconnecting="<%= t('Reconnecting…') %>" hidden></span>
     <span data-live-part="progress"><%= t('Updated {time}', { time: updatedAt }) %></span>
   </div>
 </header>

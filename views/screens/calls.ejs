@@ -10,14 +10,14 @@
   <script src="/app.js" defer></script>
 </head>
 <body class="screen" data-live-events="/screens/<%= competition.id %>/calls/<%= day %>/events">
-<% const side = (bout, color) => bout[color] ? bout[color] : { name: bout[`${color}Placeholder`] || t('To be decided'), club: '' }; %>
+<% const side = (bout, color) => bout[color] ? bout[color] : { name: tLabel(bout[`${color}Placeholder`] || '') || t('To be decided'), club: '' }; %>
 <header class="screen-head">
   <div>
     <p class="screen-court"><%= t('Now calling') %></p>
-    <p class="screen-sub"><%= competition.name %> · <%= dayLabel %></p>
+    <p class="screen-sub"><%= competition.name %> · <%= tLabel(dayLabel) %></p>
   </div>
   <div class="screen-sub screen-right">
-    <span class="screen-status" id="screen-status" hidden></span>
+    <span class="screen-status" id="screen-status" data-text-live="<%= t('Live') %>" data-text-reconnecting="<%= t('Reconnecting…') %>" hidden></span>
     <span data-live-part="progress"><%= t('Updated {time}', { time: updatedAt }) %></span>
   </div>
 </header>

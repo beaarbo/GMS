@@ -109,3 +109,26 @@ test('the main screen\'s calling band shows at most 12, then how many more', asy
   assert.equal((html.match(/class="screen-number">/g) || []).length, 12);
   assert.match(html, /\+8 more on the call screen/);
 });
+
+test('visitors share one copy of a screen until the competition changes', async () => {
+  const request = require('supertest');
+  const { openDb } = require('../src/db');
+  const { createApp } = require('../src/app');
+  const { ensureAdmin, recordBoutCall } = require('../src/services');
+  const { createDemoCompetition } = require('../src/demo');
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', 'test-password-123');
+  await createDemoCompetition(db);
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: { configured: true, send: async () => {} } });
+  const competition = db.prepare('SELECT * FROM competitions').get();
+  const screen = `/screens/${competition.id}/calls/1`;
+  assert.match((await request(app).get(screen)).text, /No bouts have been called yet/);
+  // A change no one signalled: visitors keep the shared copy for now.
+  assert.equal(recordBoutCall(db, competition, { day: 1, court: 0, fromNumber: 1, toNumber: 1, userId: 1 }).ok, true);
+  assert.match((await request(app).get(screen)).text, /No bouts have been called yet/);
+  assert.match((await request(app).get(screen).set('Accept-Language', 'ja')).text, /<html lang="ja"/, 'each language has its own copy');
+  // The signal every logged change sends drops it.
+  app.locals.live.notify(competition.id);
+  assert.doesNotMatch((await request(app).get(screen)).text, /No bouts have been called yet/);
+  assert.equal((await request(app).get(`/screens/${competition.id}/calls/9`)).status, 404, 'a missing day is never kept');
+});

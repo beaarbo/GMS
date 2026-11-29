@@ -14,7 +14,10 @@
 <% if (fighters.length === 0) { %>
   <%- include('../partials/empty', { message: t('Add your athletes first. Their documents and photos come after.'), href: '/club/fighters/new', label: t('Add athlete') }) %>
 <% } else { %>
-  <form method="post" action="/club/fighters/upload" enctype="multipart/form-data" class="batch-upload" data-batch-upload data-max-files="<%= maxFiles %>" data-max-bytes="<%= maxBytes %>">
+  <form method="post" action="/club/fighters/upload" enctype="multipart/form-data" class="batch-upload" data-batch-upload data-max-files="<%= maxFiles %>" data-max-bytes="<%= maxBytes %>"
+    data-text-who="<%= t('Who {file} belongs to') %>" data-text-choose="<%= t('Choose the athlete…') %>" data-text-leave="<%= t('Leave out') %>"
+    data-text-document="<%= t('Document') %>" data-text-photo="<%= t('Photo') %>" data-text-ready-one="<%= t('1 file ready to save') %>" data-text-ready="<%= t('{n} files ready to save') %>"
+    data-text-waiting="<%= t('{n} to check below') %>" data-text-over="<%= t('too many for one save: at most {n} files ({mb} MB), so save some first') %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
 
     <%# Shown by public/app.js: many files at once, put into the rows below by name. %>

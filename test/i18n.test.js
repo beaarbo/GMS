@@ -49,3 +49,18 @@ test('the footer switch changes the language, remembers it on the account, and o
   assert.equal((await agent.post('/language').type('form').send({ _csrf: token, language: 'ja', back: '//evil.test/' })).headers.location, '/');
   assert.equal((await agent.post('/language').type('form').send({ _csrf: token, language: 'ja', back: '/\\evil.test' })).headers.location, '/');
 });
+
+test('labels built in English (days, courts, bouts, placeholders) come out in the page language', () => {
+  const { labelTranslator } = require('../src/i18n');
+  const ja = labelTranslator(translator('ja'), 'ja-JP');
+  const en = labelTranslator(translator('en'), 'en-GB');
+  const year = new Date().getUTCFullYear();
+  // A real date this year, as the services write it ("Mon 28 Dec").
+  const d = new Date(Date.UTC(year, 11, 28));
+  const english = `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]} 28 Dec`;
+  assert.equal(en(`Day 1 · ${english}`), `Day 1 · ${english}`);
+  assert.match(ja(`Day 1 · ${english}`), /^大会日 1 · 12月28日\(.\)$/);
+  assert.equal(ja('Winner of Bout 5'), '第5試合の勝者');
+  assert.equal(ja('Court 3 · Poomsae'), '第3コート · Poomsae');
+  assert.equal(ja('Bracket Cup'), 'Bracket Cup', 'names stay as they are');
+});

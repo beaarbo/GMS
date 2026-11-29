@@ -14,7 +14,7 @@ const { createLiveUpdates } = require('./live');
 const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
 const { MAX_IMPORT_BYTES } = require('./athleteImport');
 const { officialAccess, competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
-const { LANGUAGES, LANGUAGE_COOKIE, isLanguage, localeOf, translator, pickLanguage, readCookie } = require('./i18n');
+const { LANGUAGES, LANGUAGE_COOKIE, isLanguage, localeOf, translator, labelTranslator, pickLanguage, readCookie } = require('./i18n');
 const publicRoutes = require('./routes/public');
 const authRoutes = require('./routes/auth');
 const clubRoutes = require('./routes/club');
@@ -352,11 +352,7 @@ function createApp({
       deadlineText: (c) => `${formatDate(c.registration_deadline, locale)}, ${c.registration_deadline_time}`,
       timeLeft: (c) => timeLeft(c, req.t),
       // Labels built in services ("Court 2", "Bout 14", "No court") in the page language.
-      tLabel: (text) => {
-        const s = String(text ?? '');
-        const whole = req.t(s);
-        return whole !== s ? whole : s.replace(/\b(Court|Bout) (\d+)/g, (all, word, n) => req.t(`${word} {n}`, { n }));
-      },
+      tLabel: labelTranslator(req.t, locale),
     });
     res.locals.flash = req.session.flash || [];
     delete req.session.flash;

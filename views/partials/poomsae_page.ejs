@@ -3,7 +3,7 @@
   <div class="division-head">
     <h2><%= page.title %></h2>
     <p class="stats">
-      <% page.meta.forEach((line) => { const [label, value] = line.split(': '); %><span><%= t(label) %>: <strong><%= value %></strong></span><% }) %>
+      <% page.meta.forEach((line) => { const [label, value] = line.split(': '); %><span><%= t(label) %>: <strong><%= tLabel(value) %></strong></span><% }) %>
     </p>
   </div>
   <% if (page.kind === 'list') { %>

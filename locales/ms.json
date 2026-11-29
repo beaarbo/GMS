@@ -655,5 +655,15 @@
   "Entries": "Penyertaan",
   "Bouts": "Perlawanan",
   "No court": "Tiada gelanggang",
-  "Any court (times are estimates)": "Mana-mana gelanggang (masa anggaran)"
+  "Any court (times are estimates)": "Mana-mana gelanggang (masa anggaran)",
+  "Winner of Bout {n}": "Pemenang Perlawanan {n}",
+  "Live": "Langsung",
+  "Reconnecting…": "Menyambung semula…",
+  "Who {file} belongs to": "Milik siapa {file}",
+  "Choose the athlete…": "Pilih atlet…",
+  "Leave out": "Tinggalkan",
+  "1 file ready to save": "1 fail sedia untuk disimpan",
+  "{n} files ready to save": "{n} fail sedia untuk disimpan",
+  "{n} to check below": "{n} untuk disemak di bawah",
+  "too many for one save: at most {n} files ({mb} MB), so save some first": "terlalu banyak untuk satu simpanan: paling banyak {n} fail ({mb} MB), jadi simpan sebahagian dahulu"
 }

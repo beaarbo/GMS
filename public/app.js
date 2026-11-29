@@ -76,10 +76,11 @@ function setTheme(next) {
   const url = document.body && document.body.dataset.liveEvents;
   if (!url || !window.EventSource || !window.fetch) return;
   const status = document.getElementById('screen-status');
+  // Translated pages give the words as data-text-live / data-text-reconnecting.
   const show = (text, state) => {
     if (!status) return;
     status.hidden = false;
-    status.textContent = text;
+    status.textContent = (state === 'up' ? status.dataset.textLive : status.dataset.textReconnecting) || text;
     status.dataset.state = state;
   };
 
@@ -707,6 +708,8 @@ document.addEventListener('change', (event) => {
   const unmatchedList = unmatchedBox.querySelector('ul');
   const maxFiles = Number(form.dataset.maxFiles);
   const maxBytes = Number(form.dataset.maxBytes);
+  // The page's words in its language (data-text-* on the form), with {name} values.
+  const say = (key, values = {}) => String(form.dataset[key] || '').replace(/\{(\w+)\}/g, (all, name) => (name in values ? values[name] : all));
   pick.hidden = false;
 
   // "José MARTÍNEZ_photo.JPG" → ["jose", "martinez", "photo"]
@@ -758,22 +761,22 @@ document.addEventListener('change', (event) => {
     const label = document.createElement('span');
     label.textContent = file.name;
     const choose = document.createElement('select');
-    choose.setAttribute('aria-label', `Who ${file.name} belongs to`);
+    choose.setAttribute('aria-label', say('textWho', { file: file.name }));
     const none = document.createElement('option');
     none.value = '';
-    none.textContent = 'Choose the athlete…';
+    none.textContent = say('textChoose');
     choose.append(none);
     rows.forEach((r) => ['document', 'photo'].filter((kind) => r.input[kind]).forEach((kind) => {
       if (kind === 'photo' && isPdf(file)) return;
       const option = document.createElement('option');
       option.value = `${r.id}:${kind}`;
-      option.textContent = `${r.name} · ${kind}`;
+      option.textContent = `${r.name} · ${say(kind === 'photo' ? 'textPhoto' : 'textDocument')}`;
       choose.append(option);
     }));
     const leave = document.createElement('button');
     leave.type = 'button';
     leave.className = 'btn secondary small';
-    leave.textContent = 'Leave out';
+    leave.textContent = say('textLeave');
     choose.addEventListener('change', () => {
       const [id, kind] = choose.value.split(':');
       const row = rows.find((r) => r.id === id);
@@ -798,9 +801,9 @@ document.addEventListener('change', (event) => {
     const over = chosen.length > maxFiles || bytes > maxBytes;
     rows.forEach((r) => r.row.classList.toggle('batch-filled', Object.values(r.input).some((input) => input && input.files.length > 0)));
     unmatchedBox.hidden = waiting === 0;
-    const parts = [`${chosen.length} file${chosen.length === 1 ? '' : 's'} ready to save`];
-    if (waiting > 0) parts.push(`${waiting} to check below`);
-    if (over) parts.push(`too many for one save: at most ${maxFiles} files (${Math.round(maxBytes / 1024 / 1024)} MB), so save some first`);
+    const parts = [chosen.length === 1 ? say('textReadyOne') : say('textReady', { n: chosen.length })];
+    if (waiting > 0) parts.push(say('textWaiting', { n: waiting }));
+    if (over) parts.push(say('textOver', { n: maxFiles, mb: Math.round(maxBytes / 1024 / 1024) }));
     count.textContent = chosen.length + waiting > 0 ? parts.join(' · ') : '';
     count.classList.toggle('warn-text', over);
     return over;

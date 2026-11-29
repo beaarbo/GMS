@@ -52,10 +52,45 @@ function pickLanguage({ cookie, account, acceptLanguage }) {
   return found ? found.code : 'en';
 }
 
+// Labels the services build in English ("Day 2 · Mon 28 Dec", "Court 3", "Winner of
+// Bout 5"), in the page's language. A whole phrase with a translation wins; otherwise
+// each known piece is translated and dates are rewritten for the locale.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function labelTranslator(t, locale) {
+  const dayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  // "Mon 28 Dec" has no year: the nearest year where that date falls on that weekday.
+  const date = (weekday, day, month) => {
+    const thisYear = new Date().getUTCFullYear();
+    for (const year of [thisYear, thisYear + 1, thisYear - 1, thisYear + 2, thisYear - 2, thisYear + 3]) {
+      const d = new Date(Date.UTC(year, MONTHS.indexOf(month), Number(day)));
+      if (d.getUTCDay() === WEEKDAYS.indexOf(weekday)) return d;
+    }
+    return null;
+  };
+  const part = (s) => {
+    const whole = t(s);
+    if (whole !== s) return whole;
+    return s
+      .replace(/\bWinner of Bout (\d+)/g, (all, n) => t('Winner of Bout {n}', { n }))
+      .replace(/\b(Court|Bout|Day) (\d+)\b/g, (all, word, n) => t(`${word} {n}`, { n }))
+      .replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (all, weekday, day, month) => {
+        if (locale === 'en-GB') return all;
+        const found = date(weekday, day, month);
+        return found ? dayFormat.format(found) : all;
+      });
+  };
+  return (text) => {
+    const s = String(text ?? '');
+    const whole = t(s);
+    return whole !== s ? whole : s.split(' · ').map(part).join(' · ');
+  };
+}
+
 // One cookie's value from the request's Cookie header.
 function readCookie(header, name) {
   const part = String(header || '').split(';').map((p) => p.trim()).find((p) => p.startsWith(`${name}=`));
   return part ? decodeURIComponent(part.slice(name.length + 1)) : null;
 }
 
-module.exports = { LANGUAGES, LANGUAGE_COOKIE, isLanguage, localeOf, translator, pickLanguage, readCookie, dictionary };
+module.exports = { LANGUAGES, LANGUAGE_COOKIE, isLanguage, localeOf, translator, labelTranslator, pickLanguage, readCookie, dictionary };

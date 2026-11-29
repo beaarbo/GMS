@@ -655,5 +655,15 @@
   "Entries": "报名数",
   "Bouts": "场次",
   "No court": "未分配场地",
-  "Any court (times are estimates)": "任意场地（时间为预估）"
+  "Any court (times are estimates)": "任意场地（时间为预估）",
+  "Winner of Bout {n}": "第 {n} 场胜者",
+  "Live": "实时",
+  "Reconnecting…": "正在重新连接…",
+  "Who {file} belongs to": "{file} 属于谁",
+  "Choose the athlete…": "选择运动员…",
+  "Leave out": "不使用",
+  "1 file ready to save": "1 个文件可保存",
+  "{n} files ready to save": "{n} 个文件可保存",
+  "{n} to check below": "下方有 {n} 个待确认",
+  "too many for one save: at most {n} files ({mb} MB), so save some first": "一次保存太多：最多 {n} 个文件（{mb} MB），请先保存一部分"
 }
