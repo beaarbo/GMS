@@ -68,15 +68,6 @@
           <div class="field"><label for="p-start">Start time each day</label><input id="p-start" name="start" type="time" value="<%= competition.poomsae_start %>" required></div>
           <div class="field"><label for="p-minutes">Minutes per bout</label><input id="p-minutes" name="minutes" type="number" min="1" max="60" value="<%= competition.poomsae_minutes %>" required></div>
           <div class="field"><label for="p-rest">Minimum rest between bouts (minutes)</label><input id="p-rest" name="rest" type="number" min="0" max="120" value="<%= competition.poomsae_rest_minutes %>" required></div>
-          <% if (hasKyorugi(competition)) { %>
-            <div class="field">
-              <label for="p-order">Courts each day</label>
-              <select id="p-order" name="court_order">
-                <option value="kyorugi" <%= competition.court_order === 'kyorugi' ? 'selected' : '' %>>Kyorugi first, then poomsae</option>
-                <option value="poomsae" <%= competition.court_order === 'poomsae' ? 'selected' : '' %>>Poomsae first, then kyorugi</option>
-              </select>
-            </div>
-          <% } %>
           <div class="field">
             <label for="p-judges">Judges</label>
             <select id="p-judges" name="judges">

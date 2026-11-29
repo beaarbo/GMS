@@ -27,6 +27,7 @@ const {
   loadDivisionCourts,
   saveDivisionCourts,
   saveDivisionDays,
+  saveCourtOrder,
   loadBoutList,
   hasResults,
   setCourtMode,
@@ -1265,6 +1266,18 @@ router.post('/competitions/:id(\\d+)/bouts/schedule', (req, res) => {
     req.flash('success', 'Schedule updated. The draw has not changed.');
   }
   return res.redirect(boutListPath(req.competition, req.body.event));
+});
+
+// Which event goes first on each court each day, from the Bout list's Both events tab.
+router.post('/competitions/:id(\\d+)/court-order', (req, res) => {
+  const order = req.body.court_order;
+  if (!['kyorugi', 'poomsae'].includes(order)) req.flash('error', 'Choose which event goes first.');
+  else {
+    saveCourtOrder(req.app.locals.db, req.competition.id, order);
+    req.logActivity('schedule.court_order', `Set ${order} to go first on each court for ${req.competition.name}`, req.competition.id);
+    req.flash('success', 'Court order saved. Every bout has been timed again.');
+  }
+  return res.redirect(`/admin/competitions/${req.competition.id}/bouts#court-order`);
 });
 
 // Pins divisions to event days, then reschedules. The draw stays the same.

@@ -870,8 +870,6 @@ router.post('/competitions/:id(\\d+)/poomsae/schedule', requireRole('admin'), (r
     rest: number(req.body.rest),
     // Left out of the form: keep the current number of judges.
     judges: req.body.judges === undefined ? req.competition.poomsae_judges : number(req.body.judges),
-    // Which event runs first on the shared courts; left out keeps the current order.
-    courtOrder: ['kyorugi', 'poomsae'].includes(req.body.court_order) ? req.body.court_order : null,
   };
   const errors = [];
   if (!JUDGE_COUNTS.includes(values.judges)) errors.push('Choose 1, 3, 5 or 7 judges.');

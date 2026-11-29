@@ -9,6 +9,26 @@
 
 <% if (bothEvents) { %><nav class="card programme-nav" aria-label="Bout list by event"><%- include('../partials/event_tabs', { page: 'bouts' }) %></nav><% } %>
 
+<% if (bothEvents && !event) { %>
+<section class="card" id="court-order">
+  <h2>Courts each day</h2>
+  <form method="post" action="/admin/competitions/<%= competition.id %>/court-order">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-row">
+      <div class="field">
+        <label for="court-order-select">Which event goes first</label>
+        <select id="court-order-select" name="court_order">
+          <option value="kyorugi" <%= competition.court_order === 'kyorugi' ? 'selected' : '' %>>Kyorugi first, then poomsae</option>
+          <option value="poomsae" <%= competition.court_order === 'poomsae' ? 'selected' : '' %>>Poomsae first, then kyorugi</option>
+        </select>
+      </div>
+    </div>
+    <p class="hint">On each court, the event that goes second starts once the first has finished there, and its bout numbers carry on. Saving times every bout and bracket again.</p>
+    <div class="actions"><button class="btn secondary" type="submit">Save court order</button></div>
+  </form>
+</section>
+<% } %>
+
 <%# Kyorugi first, then poomsae, laid out the same way: a heading with publishing, Draw and schedule, then one card per division. %>
 <% if (hasKyorugi(competition) && event !== 'poomsae') { %>
 <section id="kyorugi">

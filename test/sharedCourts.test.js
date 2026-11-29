@@ -5,7 +5,7 @@ const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const {
   ensureAdmin, createCompetition, createClub, enterFighter, enterPoomsae, loadDivisionSetup, generateBoutList, drawPoomsaeBracket,
-  savePoomsaeSchedule, deleteBoutList,
+  deleteBoutList,
 } = require('../src/services');
 const { divisionOptions, findWeightClass } = require('../src/divisions');
 const { saveSettings } = require('../src/settings');
@@ -46,13 +46,24 @@ test('kyorugi and poomsae share Court 1: the event that goes second starts after
   assert.deepEqual(kyorugiBout(), { court: 1, bout_number: 1, start_time: '09:00' });
   assert.deepEqual(poomsaeBout(), { court: 1, bout_number: 2, start_time: '09:10' });
 
+  // The order is chosen on the Bout list's Both events tab only, not in either event's tab.
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: { configured: true, send: async () => {} } });
+  const admin = request.agent(app);
+  const loginCsrf = (await admin.get('/login')).text.match(/name="_csrf" value="([^"]+)"/)[1];
+  await admin.post('/login').type('form').send({ _csrf: loginCsrf, email: 'admin@test.test', password: PASSWORD });
+  const bouts = `/admin/competitions/${id}/bouts`;
+  const both = (await admin.get(bouts)).text;
+  assert.match(both, /id="court-order"/);
+  for (const tab of ['kyorugi', 'poomsae']) assert.doesNotMatch((await admin.get(`${bouts}?event=${tab}`)).text, /name="court_order"/);
+  const setOrder = (order) => admin.post(`/admin/competitions/${id}/court-order`).type('form').send({ _csrf: both.match(/name="_csrf" value="([^"]+)"/)[1], court_order: order });
+
   // Poomsae first: the poomsae bout opens the day, and kyorugi follows it as bout 2.
-  savePoomsaeSchedule(db, id, { courts: 1, start: '09:00', minutes: 5, rest: 0, judges: 1, courtOrder: 'poomsae' });
+  assert.equal((await setOrder('poomsae')).headers.location, `${bouts}#court-order`);
   assert.deepEqual(poomsaeBout(), { court: 1, bout_number: 1, start_time: '09:00' });
   assert.deepEqual(kyorugiBout(), { court: 1, bout_number: 2, start_time: '09:05' });
 
   // Back to kyorugi first, then the kyorugi bout list deleted: poomsae no longer waits.
-  savePoomsaeSchedule(db, id, { courts: 1, start: '09:00', minutes: 5, rest: 0, judges: 1, courtOrder: 'kyorugi' });
+  await setOrder('kyorugi');
   assert.deepEqual(poomsaeBout(), { court: 1, bout_number: 2, start_time: '09:10' });
   deleteBoutList(db, id);
   assert.deepEqual(poomsaeBout(), { court: 1, bout_number: 1, start_time: '09:00' });
