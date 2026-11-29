@@ -6,8 +6,8 @@
   <noscript><meta http-equiv="refresh" content="<%= refreshSeconds %>"></noscript>
   <meta name="robots" content="noindex">
   <title>Court <%= court %> scores · <%= competition.name %></title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="<%= asset('/styles.css') %>">
+  <script src="<%= asset('/app.js') %>" defer></script>
 </head>
 <%# Officials only. A row per judge fills in as each sheet arrives; the averages and total show once every judge has sent theirs. %>
 <body class="screen" data-live-events="/screens/<%= competition.id %>/poomsae/<%= day %>/<%= court %>/events">

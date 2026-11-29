@@ -2,7 +2,7 @@
 const express = require('express');
 const { listBackups, backupPath, createBackup, pruneBackups } = require('../backups');
 const { backupKeep } = require('../settings');
-const { offsiteConfig, offsiteStatus, sendOffsite } = require('../offsite');
+const { offsiteConfig, offsiteStatus, sendOffsite, encryptionKey } = require('../offsite');
 const { requireRole, requireOwner, notFound, wrap } = require('./helpers');
 
 const router = express.Router();
@@ -21,6 +21,7 @@ router.get('/', (req, res) => {
     // Where backups go off-site, and how the last copy went.
     storage: offsiteConfig(),
     offsite: offsiteStatus(db),
+    encrypted: Boolean(encryptionKey()),
   });
 });
 

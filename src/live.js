@@ -32,6 +32,33 @@ function createLiveUpdates() {
   };
 }
 
+// Built pages and files every visitor of a competition gets alike (screens, the
+// bout list PDF), shared until the competition changes and at most maxAgeMs.
+// get(key, build) returns the kept copy or calls build(keep), where keep(value)
+// stores it unless the competition changed meanwhile. Per app, in memory.
+function sharedCopies(app, competitionId, maxAgeMs) {
+  const store = app.locals.sharedCopies || (app.locals.sharedCopies = new Map());
+  let entry = store.get(competitionId);
+  if (!entry) {
+    entry = { items: new Map(), version: 0 };
+    app.locals.live.subscribe(competitionId, () => {
+      entry.version += 1;
+      entry.items.clear();
+    });
+    store.set(competitionId, entry);
+  }
+  return {
+    get(key, build) {
+      const hit = entry.items.get(key);
+      if (hit && Date.now() - hit.at < maxAgeMs) return hit.value;
+      const version = entry.version;
+      return build((value) => {
+        if (entry.version === version) entry.items.set(key, { value, at: Date.now() });
+      });
+    },
+  };
+}
+
 // A user's notifications changed: their nav badge updates. Kept per database,
 // since notices are added where only the database is at hand.
 const userEmitters = new WeakMap();
@@ -78,4 +105,4 @@ function eventStream(req, res, subscribe, send) {
   });
 }
 
-module.exports = { createLiveUpdates, signalUsers, onUserNotice, eventStream };
+module.exports = { createLiveUpdates, signalUsers, onUserNotice, eventStream, sharedCopies };

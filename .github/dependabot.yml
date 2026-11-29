@@ -1,0 +1,17 @@
+# Dependabot opens a pull request when a package (npm) or a GitHub Action the tests
+# use has a new version, so security fixes don't wait for someone to notice. The
+# tests run on each pull request; merge it once they pass.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

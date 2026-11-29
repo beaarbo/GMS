@@ -103,7 +103,7 @@ async function pruneOffsite(config, keep, { fetchImpl = fetch } = {}) {
     const xml = await listed.text();
     const keys = [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)]
       .map((m) => m[1].replace(/&amp;/g, '&'))
-      .filter((key) => key.startsWith(config.prefix) && isBackupName(key.slice(config.prefix.length)))
+      .filter((key) => key.startsWith(config.prefix) && isBackupName(key.slice(config.prefix.length).replace(/\.enc$/, '')))
       .sort()
       .reverse(); // names start with their date and time, so newest first
     const deleted = [];
@@ -128,6 +128,51 @@ function offsiteStatus(db) {
 // email (up to its 7 MB). Records how it went; when it fails, the main admin gets a notice,
 // so a backup that stops leaving the server doesn't go unnoticed. ctx: { db, mailer, publicUrl }.
 // Returns the recorded status.
+// Off-site copies are encrypted when BACKUP_ENCRYPTION_KEY is set (a passphrase of
+// at least 16 characters): AES-256-GCM with a key from scrypt, so a leaked bucket
+// key or mailbox doesn't leak password hashes or athletes' birth dates. File layout:
+// "GMSENC1", 16-byte salt, 12-byte IV, 16-byte tag, then the encrypted database.
+// scripts/decrypt-backup.js turns one back into a .sqlite file for RESTORE_BACKUP.
+const ENCRYPTED_MAGIC = Buffer.from('GMSENC1');
+const encryptionKey = (env = process.env) => {
+  const key = String(env.BACKUP_ENCRYPTION_KEY || '');
+  return key.length >= 16 ? key : null;
+};
+
+function encryptBackup(data, passphrase) {
+  const crypto = require('crypto');
+  const salt = crypto.randomBytes(16);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', crypto.scryptSync(passphrase, salt, 32), iv);
+  const body = Buffer.concat([cipher.update(data), cipher.final()]);
+  return Buffer.concat([ENCRYPTED_MAGIC, salt, iv, cipher.getAuthTag(), body]);
+}
+
+// Throws when the file isn't an encrypted backup or the passphrase is wrong.
+function decryptBackup(data, passphrase) {
+  const crypto = require('crypto');
+  if (!data.subarray(0, ENCRYPTED_MAGIC.length).equals(ENCRYPTED_MAGIC)) throw new Error('This is not an encrypted backup.');
+  let at = ENCRYPTED_MAGIC.length;
+  const take = (n) => data.subarray(at, (at += n));
+  const salt = take(16);
+  const iv = take(12);
+  const tag = take(16);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', crypto.scryptSync(passphrase, salt, 32), iv);
+  decipher.setAuthTag(tag);
+  try {
+    return Buffer.concat([decipher.update(data.subarray(at)), decipher.final()]);
+  } catch (error) {
+    throw new Error('The passphrase is wrong, or the file is damaged.');
+  }
+}
+
+// What goes off-site for a backup: its name and bytes, encrypted when a key is set.
+function offsitePayload(dir, backup, env = process.env) {
+  const data = require('fs').readFileSync(require('path').join(dir, backup.name));
+  const key = encryptionKey(env);
+  return key ? { name: `${backup.name}.enc`, data: encryptBackup(data, key), encrypted: true } : { name: backup.name, data, encrypted: false };
+}
+
 async function sendOffsite(ctx, dir, backup, { config = offsiteConfig(), fetchImpl = fetch } = {}) {
   const fs = require('fs');
   const path = require('path');
@@ -137,8 +182,9 @@ async function sendOffsite(ctx, dir, backup, { config = offsiteConfig(), fetchIm
   const { db } = ctx;
   let status;
   if (config) {
-    const result = await uploadBackup(config, backup.name, fs.readFileSync(path.join(dir, backup.name)), { fetchImpl });
-    status = { via: 'storage', ok: result.ok, error: result.ok ? null : result.error };
+    const payload = offsitePayload(dir, backup);
+    const result = await uploadBackup(config, payload.name, payload.data, { fetchImpl });
+    status = { via: 'storage', ok: result.ok, error: result.ok ? null : result.error, encrypted: payload.encrypted };
     // Only the newest few stay in the storage (Settings, default 3), counting the one just sent.
     if (result.ok) {
       const pruned = await pruneOffsite(config, loadSettings(db).offsiteKeep, { fetchImpl });
@@ -147,7 +193,7 @@ async function sendOffsite(ctx, dir, backup, { config = offsiteConfig(), fetchIm
     }
   } else if (loadSettings(db).offsiteBackupEmail) {
     const result = await emailBackup(ctx, dir, backup);
-    status = { via: 'email', ok: Boolean(result.sent), error: result.sent ? null : result.reason };
+    status = { via: 'email', ok: Boolean(result.sent), error: result.sent ? null : result.reason, encrypted: Boolean(result.encrypted) };
   } else {
     status = { via: null, ok: false, error: 'No off-site copy is set up: add storage (see the README) or an email on the Settings page.' };
   }
@@ -162,4 +208,4 @@ async function sendOffsite(ctx, dir, backup, { config = offsiteConfig(), fetchIm
   return status;
 }
 
-module.exports = { offsiteConfig, signRequest, uploadBackup, pruneOffsite, offsiteStatus, sendOffsite };
+module.exports = { offsiteConfig, signRequest, uploadBackup, pruneOffsite, offsiteStatus, sendOffsite, encryptBackup, decryptBackup, encryptionKey, offsitePayload };

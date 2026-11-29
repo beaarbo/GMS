@@ -158,3 +158,40 @@ test('scheduled backups follow the frequency, and off-site storage keeps only th
   assert.equal(calls.filter((c) => c.startsWith('DELETE')).length, 1);
   fs.rmSync(sendDir, { recursive: true, force: true });
 });
+
+test('with BACKUP_ENCRYPTION_KEY, off-site copies are encrypted, pruned like the rest, and decrypt with the key only', async () => {
+  const { encryptBackup, decryptBackup, pruneOffsite } = require('../src/offsite');
+  const plain = Buffer.from('SQLite format 3\0 every athlete');
+  const sealed = encryptBackup(plain, 'a long enough passphrase');
+  assert.ok(!sealed.includes(plain), 'the database bytes are not readable');
+  assert.deepEqual(decryptBackup(sealed, 'a long enough passphrase'), plain);
+  assert.throws(() => decryptBackup(sealed, 'the wrong passphrase here'), /passphrase is wrong/);
+  assert.throws(() => decryptBackup(plain, 'a long enough passphrase'), /not an encrypted backup/);
+
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const config = offsiteConfig({ OFFSITE_S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com', OFFSITE_S3_BUCKET: 'gms', OFFSITE_S3_ACCESS_KEY_ID: 'key', OFFSITE_S3_SECRET_ACCESS_KEY: 'secret' });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gms-enc-'));
+  const name = 'gms-20270401-060000-daily.sqlite';
+  fs.writeFileSync(path.join(dir, name), plain);
+  const puts = [];
+  const fakeFetch = async (url, options) => {
+    if (options.method === 'PUT') puts.push({ url, body: Buffer.from(options.body) });
+    return { ok: true, status: 200, text: async () => '<ListBucketResult></ListBucketResult>' };
+  };
+  process.env.BACKUP_ENCRYPTION_KEY = 'a long enough passphrase';
+  try {
+    const sent = await sendOffsite({ db, mailer: { configured: true, send: async () => {} }, publicUrl: 'http://localhost' }, dir, { name, size: plain.length }, { config, fetchImpl: fakeFetch });
+    assert.deepEqual([sent.ok, sent.encrypted], [true, true]);
+  } finally {
+    delete process.env.BACKUP_ENCRYPTION_KEY;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  assert.ok(puts[0].url.endsWith(`/gms-backups/${name}.enc`));
+  assert.deepEqual(decryptBackup(puts[0].body, 'a long enough passphrase'), plain);
+
+  // Encrypted copies count towards the newest few kept.
+  const keys = ['gms-20270101-060000-daily.sqlite.enc', 'gms-20270201-060000-daily.sqlite.enc', 'gms-20270301-060000-daily.sqlite'];
+  const listed = async (url, options) => ({ ok: true, status: 200, text: async () => (options.method === 'GET' ? `<ListBucketResult>${keys.map((k) => `<Contents><Key>gms-backups/${k}</Key></Contents>`).join('')}</ListBucketResult>` : '') });
+  assert.deepEqual((await pruneOffsite(config, 2, { fetchImpl: listed })).deleted, ['gms-backups/gms-20270101-060000-daily.sqlite.enc']);
+});

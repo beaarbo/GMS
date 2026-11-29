@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const path = require('path');
+const rateLimit = require('express-rate-limit');
 const express = require('express');
 const helmet = require('helmet');
 const multer = require('multer');
@@ -36,11 +37,14 @@ const { EMAIL_KINDS } = require('./notifications');
 const { AUDIENCES, formatBody, summary } = require('./news');
 
 const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 12;
+const TOUCH_MS = 5 * 60 * 1000;
+const CSRF_COOKIE = 'gms.csrf';
 
 class SqliteSessionStore extends session.Store {
   constructor(db) {
     super();
     this.db = db;
+    this.touched = new Map();
     this.db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
   }
 
@@ -75,8 +79,21 @@ class SqliteSessionStore extends session.Store {
     }
   }
 
+  // Keeping a session alive moves its expiry on every request; writing that each
+  // time costs a database write per page, so it's written at most every TOUCH_MS.
   touch(sid, sess, callback = () => {}) {
-    this.set(sid, sess, callback);
+    try {
+      const now = Date.now();
+      if (now - (this.touched.get(sid) || 0) >= TOUCH_MS) {
+        const expires = sess.cookie && sess.cookie.expires ? new Date(sess.cookie.expires).getTime() : now + SESSION_MAX_AGE_MS;
+        this.db.prepare('UPDATE sessions SET expires_at = ? WHERE sid = ?').run(expires, sid);
+        this.touched.set(sid, now);
+        if (this.touched.size > 10000) this.touched.clear();
+      }
+      callback(null);
+    } catch (error) {
+      callback(error);
+    }
   }
 }
 
@@ -144,7 +161,24 @@ function createApp({
       },
     })
   );
-  app.use(express.static(path.join(__dirname, '..', 'public')));
+  // Links to the main files (app.js, styles.css, theme.js) carry a hash of their
+  // contents (`asset` in templates), so browsers keep them for a year and fetch the
+  // new one after a deploy. Anything else is checked on each use, as before.
+  const publicDir = path.join(__dirname, '..', 'public');
+  const versions = {};
+  app.locals.asset = (file) => {
+    if (!(file in versions)) {
+      try {
+        versions[file] = crypto.createHash('sha256').update(require('fs').readFileSync(path.join(publicDir, file))).digest('hex').slice(0, 10);
+      } catch (error) {
+        versions[file] = '';
+      }
+    }
+    return versions[file] ? `${file}?v=${versions[file]}` : file;
+  };
+  const keptStatic = express.static(publicDir, { maxAge: '365d', immutable: true });
+  app.use((req, res, next) => (req.query.v ? keptStatic(req, res, next) : next()));
+  app.use(express.static(publicDir));
   // The QR decoder for the weigh-in's Scan card, for browsers without BarcodeDetector.
   app.get('/vendor/jsQR.js', (req, res) => res.sendFile(require.resolve('jsqr/dist/jsQR.js'), { maxAge: '7d' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb', parameterLimit: 10000 }));
@@ -228,10 +262,18 @@ function createApp({
     });
   });
 
-  // CSRF: every form carries a per-session token.
+  // CSRF: a random value in its own cookie, and every form carries an HMAC of it
+  // (with the site's secret, and the account once logged in). Visitors need no
+  // session for it, so reading a page never writes to the database.
   app.use((req, res, next) => {
-    if (!req.session.csrf) req.session.csrf = crypto.randomBytes(32).toString('hex');
-    if (req.method === 'POST' && !tokensMatch(req.body && req.body._csrf, req.session.csrf)) {
+    let seed = readCookie(req.headers.cookie, CSRF_COOKIE);
+    if (!/^[a-f0-9]{64}$/.test(seed || '')) {
+      seed = crypto.randomBytes(32).toString('hex');
+      // Like the session cookie: in production only over HTTPS, where a Secure cookie sticks.
+      if (!production || req.secure) res.cookie(CSRF_COOKIE, seed, { httpOnly: true, sameSite: 'lax', secure: production, maxAge: 365 * 24 * 3600 * 1000 });
+    }
+    req.csrfToken = crypto.createHmac('sha256', sessionSecret).update(`${seed}|${req.session.userId || ''}`).digest('hex');
+    if (req.method === 'POST' && !tokensMatch(req.body && req.body._csrf, req.csrfToken)) {
       return res.status(403).render('error', {
         ...baseLocals(req),
         title: 'Form expired',
@@ -255,7 +297,7 @@ function createApp({
       // The site's own address (PUBLIC_URL), for links that must be absolute, like link previews.
       publicUrl: app.locals.notify.publicUrl,
       user: null,
-      csrf: req.session.csrf,
+      csrf: req.csrfToken,
       flash: [],
       BELTS,
       GENDERS,
@@ -427,6 +469,22 @@ function createApp({
     closeExpiredCompetitions(db);
     next();
   });
+
+  // PDFs and spreadsheets take real work to build, so one connection gets 60 a
+  // minute: plenty for a hall of phones on one Wi-Fi, not for a flood. Staff, who
+  // print a lot on competition day, aren't counted.
+  const downloadLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 60,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skip: (req) => Boolean(req.user && ['admin', 'official'].includes(req.user.role)),
+    handler: (req, res) => res.status(429).render('error', {
+      title: 'Too many downloads',
+      message: 'Too many downloads from this connection. Please wait a minute and try again.',
+    }),
+  });
+  app.use((req, res, next) => (/\.(pdf|xlsx|csv)$/.test(req.path) ? downloadLimiter(req, res, next) : next()));
 
   app.use(publicRoutes);
   app.use(authRoutes);

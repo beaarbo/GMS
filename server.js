@@ -5,7 +5,7 @@ const { createApp } = require('./src/app');
 const { createMailer } = require('./src/mailer');
 const { ensureAdmin, cleanUpDocuments } = require('./src/services');
 const { sendDeadlineReminders } = require('./src/notifications');
-const { sendOffsite, offsiteConfig } = require('./src/offsite');
+const { sendOffsite, offsiteConfig, encryptionKey } = require('./src/offsite');
 const { defaultBackupDir, runDailyBackup, restoreBackup, DEFAULT_KEEP } = require('./src/backups');
 const { loadSettings, applyTimeZone, backupKeep } = require('./src/settings');
 
@@ -110,6 +110,7 @@ async function main() {
   }
   const storage = offsiteConfig();
   console.log(storage ? `Scheduled backups are copied to ${storage.endpoint}, bucket ${storage.bucket}.` : 'Off-site backup storage is not set up (OFFSITE_S3_*), so scheduled backups only go off-site by email, if set.');
+  console.log(encryptionKey() ? 'Off-site backup copies are encrypted (BACKUP_ENCRYPTION_KEY).' : 'Off-site backup copies are not encrypted: set BACKUP_ENCRYPTION_KEY to encrypt them.');
 
   const checkBackups = () => {
     runDailyBackup(db, backups.dir, { keep: backupKeep(db, backups.keep), frequency: loadSettings(db).backupFrequency })
@@ -131,6 +132,9 @@ async function main() {
     const days = loadSettings(db).documentRetentionDays;
     const removed = days ? cleanUpDocuments(db, days) : 0;
     if (removed > 0) console.log(`Deleted ${removed} athlete document(s) older than ${days} days.`);
+    // Housekeeping: expired logins, and SQLite's own query planning statistics.
+    db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+    db.pragma('optimize');
   };
   checkReminders();
   setInterval(checkReminders, REMINDER_CHECK_MS).unref();

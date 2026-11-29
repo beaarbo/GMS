@@ -10,8 +10,12 @@ const { writeClubCompetitorsPdf } = require('../clubPdf');
 const { forVisitor, namesMatch } = require('../settings');
 const { sendAttachment } = require('../documents');
 const { notFound } = require('./helpers');
+const { PassThrough } = require('stream');
+const { sharedCopies } = require('../live');
 
 const router = express.Router();
+// How long a visitor's shared bout list PDF is kept when nothing in the competition changes.
+const SHARED_PDF_MS = 60000;
 const HOME_NEWS = 5;
 
 router.get('/', (req, res) => {
@@ -146,10 +150,32 @@ router.get('/competitions/:id(\\d+)/bouts.pdf', (req, res) => {
   if (!competition) return notFound(res);
   const { db } = req.app.locals;
   const { event, clubId } = programmeFilters(req, competition);
-  const parts = forVisitor(req, competitionProgramme(db, competition, { published: true, event, clubId }));
-  if (parts.length === 0) return notFound(res);
-  pdfHeaders(res, 'bout-list', competition);
-  return writeBoutListPdf(res, { competition, divisions: parts, dateLabel: dateLabel(db, competition) });
+  const build = (stream) => {
+    const parts = forVisitor(req, competitionProgramme(db, competition, { published: true, event, clubId }));
+    if (parts.length === 0) return false;
+    pdfHeaders(res, 'bout-list', competition);
+    writeBoutListPdf(stream, { competition, divisions: parts, dateLabel: dateLabel(db, competition) });
+    return true;
+  };
+  if (req.user) return build(res) ? undefined : notFound(res);
+  // Visitors all get the same PDF, so it's built once per change and shared.
+  const pdf = sharedCopies(req.app, competition.id, SHARED_PDF_MS).get(`bouts.pdf|${event || ''}`, (keep) => {
+    const chunks = [];
+    const sink = new PassThrough();
+    sink.on('data', (chunk) => chunks.push(chunk));
+    sink.on('end', () => {
+      const file = Buffer.concat(chunks);
+      keep(file);
+      res.end(file);
+    });
+    if (!build(sink)) notFound(res);
+    return null;
+  });
+  if (pdf) {
+    pdfHeaders(res, 'bout-list', competition);
+    res.end(pdf);
+  }
+  return undefined;
 });
 
 // A coach's own competitors as a PDF, the My club list to print: published

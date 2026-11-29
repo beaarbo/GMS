@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Court <%= court %> poomsae results · <%= competition.name %></title>
-  <script src="/theme.js"></script>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <script src="<%= asset('/theme.js') %>"></script>
+  <link rel="stylesheet" href="<%= asset('/styles.css') %>">
+  <script src="<%= asset('/app.js') %>" defer></script>
 </head>
 <%# Updates live when a score or result is recorded elsewhere, using the poomsae court screen's stream. %>
 <body class="mat" data-live-events="/screens/<%= competition.id %>/poomsae/<%= day %>/<%= court %>/events">

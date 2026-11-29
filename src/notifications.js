@@ -1,8 +1,6 @@
 // Emails sent by the system. `ctx` is { db, mailer, publicUrl }. Each person gets
 // their own message, so recipients never see each other's addresses.
 
-const fs = require('fs');
-const path = require('path');
 const { formatEventDates } = require('./divisions');
 const { getEventDates, addNotifications, adminIds } = require('./services');
 const { loadSettings } = require('./settings');
@@ -274,13 +272,14 @@ async function emailBackup(ctx, dir, backup) {
   if (backup.size > MAX_EMAILED_BACKUP_BYTES) {
     return { sent: false, reason: `The backup is ${Math.round(backup.size / 1024 / 1024)} MB, over the 7 MB an email can carry. Download it from the Backups page instead.` };
   }
+  const payload = require('./offsite').offsitePayload(dir, backup);
   await ctx.mailer.send({
     to,
     subject: `Database backup ${backup.name}`,
     text: `The attached file is a full backup of the database, made ${backup.createdAt}. It holds everyone's personal data and password hashes, so keep it somewhere safe.\n\nTo restore it, see "Restore a backup" in the README.\n\nThis address was set on ${ctx.publicUrl}/admin/settings.`,
-    attachments: [{ filename: backup.name, content: fs.readFileSync(path.join(dir, backup.name)) }],
+    attachments: [{ filename: payload.name, content: payload.data }],
   });
-  return { sent: true };
+  return { sent: true, encrypted: payload.encrypted };
 }
 
 module.exports = {

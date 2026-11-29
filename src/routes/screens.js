@@ -9,7 +9,7 @@ const { listBouts, getEventDates, poomsaeCourtItems, poomsaeCourtQueue, listBout
 const { formatDay } = require('../divisions');
 const { hasPoomsae, sheetTotals } = require('../poomsae');
 const { forVisitor } = require('../settings');
-const { eventStream } = require('../live');
+const { eventStream, sharedCopies } = require('../live');
 const { notFound } = require('./helpers');
 
 const router = express.Router();
@@ -26,27 +26,17 @@ const isStaff = (user) => Boolean(user) && ['admin', 'official'].includes(user.r
 const VISITOR_CACHE_MS = 10000;
 function visitorCache(req, res, next) {
   if (req.user) return next();
-  const { live } = req.app.locals;
-  const store = req.app.locals.screenCache || (req.app.locals.screenCache = new Map());
-  let entry = store.get(req.competition.id);
-  if (!entry) {
-    entry = { pages: new Map(), version: 0 };
-    live.subscribe(req.competition.id, () => { entry.version += 1; entry.pages.clear(); });
-    store.set(req.competition.id, entry);
-  }
-  const key = `${req.lang}|${req.path}`;
-  const hit = entry.pages.get(key);
-  if (hit && Date.now() - hit.at < VISITOR_CACHE_MS) return res.type('html').send(hit.html);
-  const version = entry.version;
-  const render = res.render.bind(res);
-  res.render = (view, locals) => render(view, locals, (error, html) => {
-    if (error) return next(error);
-    // A change during the build makes this copy stale: send it, but don't keep it.
-    // Only a real screen is kept, never a "not found".
-    if (entry.version === version && res.statusCode === 200) entry.pages.set(key, { html, at: Date.now() });
-    return res.send(html);
+  const html = sharedCopies(req.app, req.competition.id, VISITOR_CACHE_MS).get(`screen|${req.lang}|${req.path}`, (keep) => {
+    const render = res.render.bind(res);
+    res.render = (view, locals) => render(view, locals, (error, page) => {
+      if (error) return next(error);
+      // Only a real screen is kept, never a "not found".
+      if (res.statusCode === 200) keep(page);
+      return res.send(page);
+    });
+    return next();
   });
-  return next();
+  if (typeof html === 'string') res.type('html').send(html);
 }
 const kyorugiVisible = (user, c) => isStaff(user) || Boolean(c.bouts_published_at);
 const poomsaeVisible = (user, c) => hasPoomsae(c) && (isStaff(user) || Boolean(c.poomsae_published_at || c.poomsae_brackets_published_at));

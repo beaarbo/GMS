@@ -6,8 +6,8 @@
   <%# With JavaScript the page updates live as results come in. Without it, it reloads itself. %>
   <noscript><meta http-equiv="refresh" content="<%= refreshSeconds %>"></noscript>
   <title><%= t('Court {n}', { n: court }) %> · <%= competition.name %></title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="<%= asset('/styles.css') %>">
+  <script src="<%= asset('/app.js') %>" defer></script>
 </head>
 <%# One court, both events in its running order: kyorugi bouts (no kind), poomsae performers (kind perform) and poomsae bouts (kind bout). %>
 <body class="screen" data-live-events="/screens/<%= competition.id %>/court/<%= day %>/<%= court %>/events">

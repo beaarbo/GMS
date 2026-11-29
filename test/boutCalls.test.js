@@ -104,7 +104,7 @@ test('the main screen\'s calling band shows at most 12, then how many more', asy
     competition: { id: 1, name: 'Cup' }, day: 1, dayLabel: 'Day 1', refreshSeconds: 15, updatedAt: '09:00', free: false, queue: [],
     courts: [{ court: 1, label: 'Court 1', now: null, next: null, done: 0, total: 20 }],
     call: { text: 'bouts 1-20', at: '09:00', bouts, division: null, division_key: null },
-    lang: 'en', t: require('../src/i18n').translator('en'), tLabel: (s) => s,
+    lang: 'en', t: require('../src/i18n').translator('en'), tLabel: (s) => s, asset: (file) => file,
   });
   assert.equal((html.match(/class="screen-number">/g) || []).length, 12);
   assert.match(html, /\+8 more on the call screen/);
@@ -131,4 +131,31 @@ test('visitors share one copy of a screen until the competition changes', async 
   app.locals.live.notify(competition.id);
   assert.doesNotMatch((await request(app).get(screen)).text, /No bouts have been called yet/);
   assert.equal((await request(app).get(`/screens/${competition.id}/calls/9`)).status, 404, 'a missing day is never kept');
+});
+
+test('visitors share one bout list PDF, and downloads are limited per connection', async () => {
+  const request = require('supertest');
+  const { openDb } = require('../src/db');
+  const { createApp } = require('../src/app');
+  const { ensureAdmin } = require('../src/services');
+  const { createDemoCompetition } = require('../src/demo');
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', 'test-password-123');
+  await createDemoCompetition(db);
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: { configured: true, send: async () => {} } });
+  const id = db.prepare('SELECT id FROM competitions').get().id;
+  const pdf = () => request(app).get(`/competitions/${id}/bouts.pdf`).buffer(true).parse((res, done) => {
+    const chunks = [];
+    res.on('data', (c) => chunks.push(c));
+    res.on('end', () => done(null, Buffer.concat(chunks)));
+  });
+  const first = await pdf();
+  assert.equal(first.status, 200);
+  assert.equal(first.headers['content-type'], 'application/pdf');
+  assert.ok(first.body.subarray(0, 5).equals(Buffer.from('%PDF-')));
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  const second = await pdf();
+  assert.ok(second.body.equals(first.body), 'the same shared file, not a new build');
+  for (let i = 0; i < 58; i += 1) await request(app).get(`/competitions/${id}/bouts.pdf?event=kyorugi`);
+  assert.equal((await request(app).get(`/competitions/${id}/bouts.pdf`)).status, 429);
 });

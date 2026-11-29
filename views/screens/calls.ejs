@@ -6,8 +6,8 @@
   <%# With JavaScript the page updates live as bouts are called. Without it, it reloads itself. %>
   <noscript><meta http-equiv="refresh" content="<%= refreshSeconds %>"></noscript>
   <title><%= t('Now calling') %> · <%= competition.name %></title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="<%= asset('/styles.css') %>">
+  <script src="<%= asset('/app.js') %>" defer></script>
 </head>
 <body class="screen" data-live-events="/screens/<%= competition.id %>/calls/<%= day %>/events">
 <% const side = (bout, color) => bout[color] ? bout[color] : { name: tLabel(bout[`${color}Placeholder`] || '') || t('To be decided'), club: '' }; %>

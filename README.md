@@ -270,7 +270,7 @@ The database holds personal data, including children's names and dates of birth,
 
 ### Tests before each deploy
 
-`.github/workflows/test.yml` runs `npm test` on GitHub (Node 22, like the `Dockerfile`) for every push to `main` and every pull request; the result shows as a tick or cross beside the commit. To stop a failing push from reaching the live site, turn on **Wait for CI** in the Railway service's **Settings**: Railway then deploys a push only after the tests pass.
+`.github/workflows/test.yml` runs `npm test` on GitHub (Node 22, like the `Dockerfile`) for every push to `main` and every pull request; the result shows as a tick or cross beside the commit. It also runs `npm audit`, which fails when a package the site runs on has a known high or critical security hole, and Dependabot (`.github/dependabot.yml`) opens a pull request each week when packages or the workflow's actions have updates: merge one once its tests pass. To stop a failing push from reaching the live site, turn on **Wait for CI** in the Railway service's **Settings**: Railway then deploys a push only after the tests pass.
 
 ## Backups
 
@@ -295,6 +295,8 @@ To keep a copy away from the Railway volume, set these variables and each schedu
 
 Storage wins over the off-site email on the Settings page, which only carries backups up to 7 MB. **Backups** shows where the last copy went and has **Send the newest backup off-site now**; when a copy fails, the main admin gets a notice. After each upload the site deletes all but the newest backups in that folder: 3 unless **Settings → Backups → Backups to keep in off-site storage** says otherwise (so monthly backups keep about three months). It only counts and deletes files named like its own backups, so the access key needs permission to list and delete as well as write (R2's **Object Read & Write** has all three). Don't also set a delete-after-days rule on the bucket: with weekly or monthly backups it would delete copies the site means to keep. A backup holds everyone's personal data and password hashes, so keep the bucket private.
 
+**Encrypt the copies.** Set `BACKUP_ENCRYPTION_KEY` to a long passphrase (16 characters or more; a few random words works well) and every off-site copy, in storage or by email, is encrypted with AES-256-GCM and named `….sqlite.enc`. Then someone who gets into the bucket or the mailbox can't read it. Keep the passphrase somewhere safe apart from the site, such as a password manager: without it an encrypted copy can't be restored. **Backups** says whether copies are encrypted. Snapshots on the server itself stay unencrypted, so restoring one of those works as below.
+
 Admins can make a backup and download any of them from **Backups** in the admin menu. Snapshots on the same disk don't survive losing that disk, so **download one regularly**, for example weekly and before each competition, and store it safely. A backup contains everyone's personal data and password hashes.
 
 ### Restore a backup
@@ -306,7 +308,13 @@ Restoring replaces the live database, so anything after the backup is lost.
 3. On start, the server saves the current database as a new backup first, then swaps in the one you named. Its log says what it did.
 4. Remove `RESTORE_BACKUP`. It only restores once, so leaving it set does no harm, but it will log a reminder on each start.
 
-This restores backups still in the backups folder. To restore a copy you downloaded, put it in that folder first, or replace the database file by hand while the service is stopped. To look inside a backup, copy it to `data/gms.sqlite` on your computer and run `npm start`.
+This restores backups still in the backups folder. To restore an encrypted off-site copy (`.sqlite.enc`), first turn it back into a database file on your computer, with the passphrase:
+
+```
+BACKUP_ENCRYPTION_KEY="your passphrase" node scripts/decrypt-backup.js gms-20270108-063000-daily.sqlite.enc
+```
+
+To restore a copy you downloaded or decrypted, put it in that folder first, or replace the database file by hand while the service is stopped. To look inside a backup, copy it to `data/gms.sqlite` on your computer and run `npm start`.
 
 ## Not included yet
 

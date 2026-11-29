@@ -665,5 +665,7 @@
   "1 file ready to save": "保存できるファイル1件",
   "{n} files ready to save": "保存できるファイル{n}件",
   "{n} to check below": "下で確認が必要なもの{n}件",
-  "too many for one save: at most {n} files ({mb} MB), so save some first": "一度に保存するには多すぎます：最大{n}ファイル（{mb} MB）なので、先に一部を保存してください"
+  "too many for one save: at most {n} files ({mb} MB), so save some first": "一度に保存するには多すぎます：最大{n}ファイル（{mb} MB）なので、先に一部を保存してください",
+  "Too many downloads": "ダウンロードが多すぎます",
+  "Too many downloads from this connection. Please wait a minute and try again.": "この接続からのダウンロードが多すぎます。1分待ってからもう一度お試しください。"
 }

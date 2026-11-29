@@ -2003,7 +2003,7 @@ test('court screens get a live change event when a result is recorded', async ()
   const page = (await admin.get(`/screens/${compId}/court/1/1`)).text;
   assert.match(page, new RegExp(`data-live-events="/screens/${compId}/court/1/1/events"`));
   assert.match(page, /<noscript><meta http-equiv="refresh"/, 'without JavaScript it still reloads itself');
-  assert.match(page, /<script src="\/app.js" defer><\/script>/);
+  assert.match(page, /<script src="\/app.js\?v=[a-f0-9]+" defer><\/script>/);
 
   // A logged-in session cookie for the raw stream.
   const visitor = request.agent(app);

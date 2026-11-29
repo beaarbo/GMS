@@ -665,5 +665,7 @@
   "1 file ready to save": "저장할 파일 1개",
   "{n} files ready to save": "저장할 파일 {n}개",
   "{n} to check below": "아래에서 확인할 파일 {n}개",
-  "too many for one save: at most {n} files ({mb} MB), so save some first": "한 번에 저장하기에 너무 많습니다: 최대 {n}개 파일({mb}MB)이니 일부를 먼저 저장하세요"
+  "too many for one save: at most {n} files ({mb} MB), so save some first": "한 번에 저장하기에 너무 많습니다: 최대 {n}개 파일({mb}MB)이니 일부를 먼저 저장하세요",
+  "Too many downloads": "다운로드 횟수 초과",
+  "Too many downloads from this connection. Please wait a minute and try again.": "이 연결에서 다운로드가 너무 많습니다. 1분 후 다시 시도하세요."
 }

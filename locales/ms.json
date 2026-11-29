@@ -665,5 +665,7 @@
   "1 file ready to save": "1 fail sedia untuk disimpan",
   "{n} files ready to save": "{n} fail sedia untuk disimpan",
   "{n} to check below": "{n} untuk disemak di bawah",
-  "too many for one save: at most {n} files ({mb} MB), so save some first": "terlalu banyak untuk satu simpanan: paling banyak {n} fail ({mb} MB), jadi simpan sebahagian dahulu"
+  "too many for one save: at most {n} files ({mb} MB), so save some first": "terlalu banyak untuk satu simpanan: paling banyak {n} fail ({mb} MB), jadi simpan sebahagian dahulu",
+  "Too many downloads": "Terlalu banyak muat turun",
+  "Too many downloads from this connection. Please wait a minute and try again.": "Terlalu banyak muat turun dari sambungan ini. Sila tunggu seminit dan cuba lagi."
 }

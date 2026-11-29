@@ -22,3 +22,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # A known high or critical security hole in a package the site runs on fails the check.
+      - run: npm audit --omit=dev --audit-level=high

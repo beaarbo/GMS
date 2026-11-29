@@ -1117,6 +1117,11 @@ function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
   const db = new Database(file);
   db.pragma('journal_mode = WAL');
+  // With WAL, NORMAL still survives the app crashing (only a power cut can lose the
+  // last moments), and saves a disk flush on every write.
+  db.pragma('synchronous = NORMAL');
+  // A write that meets another waits up to 5 s instead of failing at once.
+  db.pragma('busy_timeout = 5000');
   db.pragma('foreign_keys = ON');
   initialise(db);
   return db;

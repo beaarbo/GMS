@@ -18,9 +18,9 @@
   <% if (previewText) { %><meta property="og:description" content="<%= previewText %>"><meta name="description" content="<%= previewText %>"><% } %>
   <% if (previewImage) { %><meta property="og:image" content="<%= publicUrl %><%= previewImage %>"><% } %>
   <meta name="twitter:card" content="summary">
-  <script src="/theme.js"></script>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <script src="<%= asset('/theme.js') %>"></script>
+  <link rel="stylesheet" href="<%= asset('/styles.css') %>">
+  <script src="<%= asset('/app.js') %>" defer></script>
 </head>
 <body<%- locals.liveEvents ? ` data-live-events="${escapeHtml(liveEvents)}"` : '' %>>
 <header class="topbar">
