@@ -17,29 +17,35 @@ only needed when the app's name, icon, address or package changes.
 | `gms.apk` | yes | the signed app, served to staff at `/official/app/gms.apk` |
 | `assetlinks.json` | yes | served at `/.well-known/assetlinks.json`; proves the app and site belong together, so Android hides the address bar |
 | `gms-release.keystore` | **never** | the signing key. Keep it, and its password, backed up somewhere safe: without them no update can replace the installed app |
+| `signing-key.txt` | **never** | the signing key's password. Back it up with the keystore |
 | Bubblewrap's generated Android project | no | rebuilt from `twa-manifest.json` |
 
 ## Build it
 
-Needs Node, plus a JDK 17 and the Android SDK, which Bubblewrap offers to download the first
-time (about 1 GB). The site must already serve `public/manifest.webmanifest` and the icons.
+On the PC that built version 1, everything is in `C:\Users\User\gms-android-tools`: Bubblewrap
+1.27.0, Temurin JDK 17.0.11 (64-bit) and the Android SDK, with `~/.bubblewrap/config.json`
+pointing at them, and only the Android SDK licence accepted. The site must already serve
+`public/manifest.webmanifest` and the icons, as Bubblewrap reads them from the live site.
+The app needs Android 7.0 or newer (`minSdkVersion` 24, which its browser library requires).
 
+From PowerShell, in this folder:
+
+```powershell
+$env:PATH = "$PWD;C:\Users\User\gms-android-tools\jdk-17.0.11+9\bin;$env:PATH"
+$env:BUBBLEWRAP_KEYSTORE_PASSWORD = "<the password in signing-key.txt>"
+$env:BUBBLEWRAP_KEY_PASSWORD = $env:BUBBLEWRAP_KEYSTORE_PASSWORD
+C:\Users\User\gms-android-tools\node_modules\.bin\bubblewrap.cmd update --skipVersionUpgrade
+C:\Users\User\gms-android-tools\node_modules\.bin\bubblewrap.cmd build --skipPwaValidation
+Copy-Item app-release-signed.apk gms.apk
 ```
-npm install -g @bubblewrap/cli
-cd android
-bubblewrap build
-```
 
-The first build asks for the keystore and key passwords (or set `BUBBLEWRAP_KEYSTORE_PASSWORD`
-and `BUBBLEWRAP_KEY_PASSWORD`). It writes `app-release-signed.apk`: copy it to `gms.apk`. Then
-write `assetlinks.json` with the key's SHA-256 fingerprint:
+The first line lets Windows find `gradlew.bat` here and Java's `jarsigner`. Bubblewrap prints
+the passwords if signing fails, so don't share its output. `signing-key.txt` (gitignored)
+holds the password; `assetlinks.json` holds the key's SHA-256 fingerprint (also in
+`twa-manifest.json` under `fingerprints`), and only changes if the key does.
 
-```
-bubblewrap fingerprint generateAssetLinks
-```
+Commit `gms.apk` (and `assetlinks.json` if it changed) and push. Once Railway has redeployed,
+staff download the app from **Android app** in the site's footer (`/official/app`).
 
-Commit `gms.apk` and `assetlinks.json` and push. Once Railway has redeployed, staff download
-the app from **Android app** in the site's footer (`/official/app`).
-
-For a new version, raise `appVersionCode` (and `appVersionName`) in `twa-manifest.json`,
-then build again with the same keystore.
+For a new version, raise `appVersionCode` (and `appVersion`, the name shown) in
+`twa-manifest.json`, then build again with the same keystore.

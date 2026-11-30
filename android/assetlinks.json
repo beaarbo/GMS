@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.gms.android",
+      "sha256_cert_fingerprints": [
+        "B4:0E:D1:9B:CA:47:33:A2:3C:F2:02:C5:DE:B7:95:61:3F:E5:B6:DB:75:F0:F5:91:4F:08:63:18:72:58:6F:FF"
+      ]
+    }
+  }
+]

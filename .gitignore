@@ -9,6 +9,7 @@ graphify-out/
 # The Android app's signing key and Bubblewrap's generated project (android/README.md)
 android/*.keystore
 android/*.jks
+android/signing-key.txt
 android/app/
 android/gradle/
 android/.gradle/

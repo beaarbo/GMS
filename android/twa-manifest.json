@@ -21,7 +21,7 @@
     "path": "./gms-release.keystore",
     "alias": "gms"
   },
-  "appVersionName": "1",
+  "appVersion": "1",
   "appVersionCode": 1,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
@@ -35,8 +35,10 @@
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "fullScopeUrl": "https://gms-demo-961e.up.railway.app/",
-  "minSdkVersion": 21,
-  "fingerprints": [],
+  "minSdkVersion": 24,
+  "fingerprints": [
+    { "name": "release", "value": "B4:0E:D1:9B:CA:47:33:A2:3C:F2:02:C5:DE:B7:95:61:3F:E5:B6:DB:75:F0:F5:91:4F:08:63:18:72:58:6F:FF" }
+  ],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "protocolHandlers": [],
