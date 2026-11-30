@@ -1,5 +1,7 @@
 // An official's start page: competitions past registration, with their
 // weigh-in, results and court screens.
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const { today, weighInCounts, hasBoutList, courtList, getEventDates } = require('../services');
 const { requireRole, homeFor } = require('./helpers');
@@ -29,6 +31,24 @@ router.get('/', requireRole(['admin', 'official']), (req, res) => {
       return { ...c, weighIn: weighInCounts(db, c.id), hasBouts: hasBoutList(db, c.id), bouts: { total: bouts.total, done: bouts.done || 0 }, days };
     });
   res.render('official/home', { title: 'Competition day', competitions });
+});
+
+// The GMS Android app: an APK that opens this site full screen (android/README.md says how
+// it's built). Staff only, as it's made for officials and the tablets at the mats and screens.
+const APK = path.join(__dirname, '..', '..', 'android', 'gms.apk');
+
+router.get('/app', requireRole(['admin', 'official']), (req, res) => {
+  const stat = fs.statSync(APK, { throwIfNoEntry: false });
+  res.render('official/app', {
+    title: 'GMS Android app',
+    apk: stat ? { megabytes: (stat.size / 1048576).toFixed(1), updated: stat.mtime.toISOString().slice(0, 10) } : null,
+  });
+});
+
+router.get('/app/gms.apk', requireRole(['admin', 'official']), (req, res, next) => {
+  if (!fs.existsSync(APK)) return next();
+  res.type('application/vnd.android.package-archive');
+  return res.download(APK, 'GMS.apk');
 });
 
 module.exports = router;

@@ -192,6 +192,8 @@ html { scroll-padding-top: calc(var(--topbar-height, 72px) + var(--space-3)); }
 /* Page layout */
 
 main { padding-top: var(--space-5); padding-bottom: var(--space-6); }
+/* Inside the installed app (or the Android APK), links that only matter in a browser. */
+@media (display-mode: standalone), (display-mode: fullscreen) { .web-only { display: none; } }
 .footer {
   display: flex;
   flex-wrap: wrap;

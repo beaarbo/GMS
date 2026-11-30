@@ -1,0 +1,35 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>GMS Android app</h1>
+    <p class="sub">The site as an app on Android phones and tablets: full screen, with its own icon. It's the same site, logins and data, so it's always up to date.</p>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Install it</h2>
+  <% if (apk) { %>
+    <p class="stats"><span>Android app <strong>GMS.apk</strong></span><span><strong><%= apk.megabytes %></strong> MB</span><span>Built <strong><%= apk.updated %></strong></span></p>
+    <ol>
+      <li>On the Android phone or tablet, open this page in Chrome and tap <strong>Download the app</strong>.</li>
+      <li>Open the downloaded file. If Android asks, allow Chrome to install apps (it calls this "install unknown apps"), then tap <strong>Install</strong>.</li>
+      <li>Open <strong>GMS</strong> from the home screen and log in, or scan your station's login QR code.</li>
+    </ol>
+    <div class="actions"><a class="btn" href="/official/app/gms.apk" download>Download the app</a></div>
+  <% } else { %>
+    <p class="empty">The app file isn't on the site yet. Until it is, add the site to the home screen instead (below).</p>
+  <% } %>
+</section>
+
+<section class="card">
+  <h2>Without the app file</h2>
+  <p>Chrome can install the site itself: open the site, tap Chrome's <strong>⋮</strong> menu, then <strong>Add to Home screen</strong> and <strong>Install</strong>. It works the same way.</p>
+</section>
+
+<%- include('../partials/how_page', { points: [
+  'The app needs the internet, like the site. Without a connection it shows a "No connection" page until you try again.',
+  'Court screens, mats, judges\' sheets and the weigh-in keep the screen on while they\'re open.',
+  'To keep a tablet on one screen, open it in the app and use Android\'s app pinning: turn it on in Settings › Security (or Security and privacy › More security settings) › App pinning, then open Recent apps, tap the GMS icon and choose Pin. Hold Back and Overview (or swipe up and hold) to unpin.',
+  'A new app file is only needed if the app\'s name, icon or address changes. Site updates reach the app straight away.',
+] }) %>
+<%- include('../partials/bottom') %>

@@ -1030,3 +1030,20 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
     if (pick) pick.value = '';
   });
 }());
+
+// The GMS app (the site installed, or the Android APK): a service worker that shows a
+// "No connection" page when a page can't load. It caches nothing else.
+(function installableApp() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+})();
+
+// Screens, mats, judges' sheets and the weigh-in keep a phone or tablet awake while open,
+// as they're watched or used for long stretches without a touch.
+(function keepAwake() {
+  if (!('wakeLock' in navigator)) return;
+  if (!/^\/screens\/|\/mat\/|\/poomsae\/judge\/|\/weigh-in/.test(window.location.pathname)) return;
+  const ask = () => { if (document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); };
+  // The lock ends whenever the page is hidden, so take it again on coming back.
+  document.addEventListener('visibilitychange', ask);
+  ask();
+})();

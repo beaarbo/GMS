@@ -1,6 +1,6 @@
 </main>
 <footer class="footer">
-  <span><%= site.siteName %><%= site.footerText ? ` · ${site.footerText}` : '' %><% if (site.contactEmail) { %> · <a href="mailto:<%= site.contactEmail %>"><%= site.contactEmail %></a><% } %></span>
+  <span><%= site.siteName %><%= site.footerText ? ` · ${site.footerText}` : '' %><% if (site.contactEmail) { %> · <a href="mailto:<%= site.contactEmail %>"><%= site.contactEmail %></a><% } %><% if (user && ['admin', 'official'].includes(user.role)) { %><span class="web-only"> · <a href="/official/app">Android app</a></span><% } %></span>
   <%# The page language. public/app.js sends it as soon as one is picked; without JavaScript the button does. %>
   <form class="language-form" method="post" action="/language">
     <input type="hidden" name="_csrf" value="<%= csrf %>">

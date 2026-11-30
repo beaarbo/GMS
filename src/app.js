@@ -181,6 +181,10 @@ function createApp({
   app.use(express.static(publicDir));
   // The QR decoder for the weigh-in's Scan card, for browsers without BarcodeDetector.
   app.get('/vendor/jsQR.js', (req, res) => res.sendFile(require.resolve('jsqr/dist/jsQR.js'), { maxAge: '7d' }));
+  // Proves the GMS Android app (android/) belongs to this site, so Android opens it full
+  // screen without an address bar. Made when the app is built; until then there's none.
+  const assetLinks = path.join(__dirname, '..', 'android', 'assetlinks.json');
+  app.get('/.well-known/assetlinks.json', (req, res, next) => (require('fs').existsSync(assetLinks) ? res.type('json').sendFile(assetLinks) : next()));
   app.use(express.urlencoded({ extended: true, limit: '1mb', parameterLimit: 10000 }));
 
   app.use(

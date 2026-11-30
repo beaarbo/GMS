@@ -5,3 +5,20 @@ credentials.txt
 .claude/settings.local.json
 *.log
 graphify-out/
+
+# The Android app's signing key and Bubblewrap's generated project (android/README.md)
+android/*.keystore
+android/*.jks
+android/app/
+android/gradle/
+android/.gradle/
+android/build/
+android/*.gradle
+android/gradlew*
+android/gradle.properties
+android/local.properties
+android/app-release-*.apk
+android/app-release-*.aab
+android/*.idsig
+android/store_icon.png
+android/manifest-checksum.txt

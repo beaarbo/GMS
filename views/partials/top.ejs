@@ -18,6 +18,10 @@
   <% if (previewText) { %><meta property="og:description" content="<%= previewText %>"><meta name="description" content="<%= previewText %>"><% } %>
   <% if (previewImage) { %><meta property="og:image" content="<%= publicUrl %><%= previewImage %>"><% } %>
   <meta name="twitter:card" content="summary">
+  <%# The site installs as the GMS app (public/manifest.webmanifest); the Android APK opens it too. %>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <meta name="theme-color" content="#101828">
   <script src="<%= asset('/theme.js') %>"></script>
   <link rel="stylesheet" href="<%= asset('/styles.css') %>">
   <script src="<%= asset('/app.js') %>" defer></script>

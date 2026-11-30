@@ -141,6 +141,15 @@ Visitors without an account see one page: the upcoming competitions, the latest 
 
 Logged in, on small screens the menu folds behind a **Menu** button, so the pinned top bar stays short. Without JavaScript the full menu shows instead.
 
+## Android app
+
+The site is also the **GMS** app, made for officials and the tablets at the mats and screens. It's the same site, logins and data, so updates reach it at once.
+
+- **Install the site itself:** in Chrome, **⋮** › **Add to Home screen** › **Install**. It opens on the officials' start page, full screen, with the red and blue disc icon (`public/manifest.webmanifest`, `public/icons/`).
+- **Android app file:** admins and officials find **Android app** in the footer (`/official/app`), with the APK to download and install. How it's built and signed is in [android/README.md](android/README.md). The signing key never goes in git.
+- **Offline:** the app needs the internet like the site; without a connection it shows a "No connection" page (`public/sw.js` caches only that).
+- **Screens stay on:** court screens, mats, judges' sheets and the weigh-in keep the device awake while open. To keep a tablet on one screen, use Android's app pinning (the app page says how).
+
 ## Languages
 
 The footer of every page has a language switch: English, 中文, Bahasa Melayu, 한국어 and 日本語. Visitors first see the language their browser asks for. Logged-in users keep their choice on their account, and coaches get their emails and notifications in it. Public pages, live screens, logging in and every coach page are translated; admin and official pages, PDFs and spreadsheets stay in English, and so do names and what organisers type themselves (division and group names, news). The translations are in `locales/` (one file per language, English phrase to translation) and were drafted by machine, so have a native speaker check them.
