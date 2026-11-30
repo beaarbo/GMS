@@ -19,7 +19,7 @@ test('kyorugi and poomsae share Court 1: the event that goes second starts after
   saveSettings(db, { require_document: '0' });
   const clubId = createClub(db, { name: 'Tigers' });
   const id = createCompetition(db, { name: 'Shared Cup', event_date: `${YEAR}-12-01`, registration_deadline: `${YEAR}-11-01`, venue: 'Hall', status: 'open', events: 'both', poomsae_format: 'elimination' });
-  db.prepare("UPDATE competitions SET bout_courts = 1, bout_start = '09:00', bout_minutes = 10, poomsae_courts = 1, poomsae_start = '09:00', poomsae_minutes = 5 WHERE id = ?").run(id);
+  db.prepare("UPDATE competitions SET bout_courts = 1, bout_start = '09:00', bout_minutes = 10, poomsae_courts = 1, poomsae_start = '10:00', poomsae_minutes = 5 WHERE id = ?").run(id);
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const add = (first) => db.prepare('SELECT * FROM fighters WHERE id = ?').get(
     db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
@@ -47,6 +47,7 @@ test('kyorugi and poomsae share Court 1: the event that goes second starts after
   const both = (await admin.get(bouts)).text;
   assert.match(both, /id="draw-both"/);
   assert.equal(both.match(/<h2>Draw and schedule<\/h2>/g).length, 1, 'one card for both events');
+  assert.doesNotMatch(both, /name="p_start"/, "one start time, the first event's");
   for (const tab of ['kyorugi', 'poomsae']) {
     const page = (await admin.get(`${bouts}?event=${tab}`)).text;
     assert.doesNotMatch(page, /name="court_order"/);
@@ -56,7 +57,7 @@ test('kyorugi and poomsae share Court 1: the event that goes second starts after
   const form = (action, order) => admin.post(`/admin/competitions/${id}/bouts/both`).type('form').send({
     _csrf: csrf, action, court_order: order, court_mode: 'fixed',
     courts: '1', start: '09:00', minutes: '10', rest: '0',
-    p_courts: '1', p_start: '09:00', p_minutes: '5', p_rest: '0', judges: '1',
+    p_courts: '1', p_minutes: '5', p_rest: '0', judges: '1',
   });
 
   // Kyorugi first: Draw both events draws the kyorugi bout list and the poomsae bracket,
@@ -72,6 +73,7 @@ test('kyorugi and poomsae share Court 1: the event that goes second starts after
   assert.equal((await setOrder('poomsae')).headers.location, `${bouts}#draw-both`);
   assert.deepEqual(poomsaeBout(), { court: 1, bout_number: 1, start_time: '09:00' });
   assert.deepEqual(kyorugiBout(), { court: 1, bout_number: 2, start_time: '09:05' });
+  assert.deepEqual(db.prepare('SELECT bout_start, poomsae_start FROM competitions WHERE id = ?').get(id), { bout_start: '09:00', poomsae_start: '09:00' }, 'both events get the one start time');
 
   // Back to kyorugi first, then the kyorugi bout list deleted: poomsae no longer waits.
   await setOrder('kyorugi');

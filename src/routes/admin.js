@@ -1275,7 +1275,9 @@ router.post('/competitions/:id(\\d+)/bouts/both', (req, res) => {
   const { db } = req.app.locals;
   const back = `/admin/competitions/${req.competition.id}/bouts#draw-both`;
   const kyorugi = readSchedule(req.body, req.competition);
-  const poomsae = readPoomsaeSchedule(db, req.competition, req.body, 'p_');
+  // One start time on this card, the first event's: both events get it, and the second
+  // still waits on each court for the first to finish there.
+  const poomsae = readPoomsaeSchedule(db, req.competition, { ...req.body, p_start: req.body.start }, 'p_');
   const errors = [...kyorugi.errors, ...poomsae.errors];
   if (!['kyorugi', 'poomsae'].includes(req.body.court_order)) errors.push('Choose which event goes first.');
   const drawing = req.body.action === 'draw';

@@ -44,18 +44,18 @@
           <option value="free"<%= competition.court_mode === 'free' ? ' selected' : '' %>>As courts free up</option>
         </select>
       </div>
+      <%# One start time: the first event's. The second starts on each court once the first has finished there. %>
+      <div class="field"><label for="both-start">Start time each day (first event)</label><input id="both-start" name="start" type="time" value="<%= competition.court_order === 'poomsae' ? competition.poomsae_start : competition.bout_start %>" required></div>
     </div>
     <h3>Kyorugi</h3>
     <div class="form-row">
       <div class="field"><label for="both-courts">Courts</label><input id="both-courts" name="courts" type="number" min="1" max="20" value="<%= competition.bout_courts %>" required></div>
-      <div class="field"><label for="both-start">Start time each day</label><input id="both-start" name="start" type="time" value="<%= competition.bout_start %>" required></div>
       <div class="field"><label for="both-minutes">Minutes per bout</label><input id="both-minutes" name="minutes" type="number" min="1" max="120" value="<%= competition.bout_minutes %>" required></div>
       <div class="field"><label for="both-rest">Minimum rest between bouts (minutes)</label><input id="both-rest" name="rest" type="number" min="0" max="240" value="<%= competition.bout_rest_minutes %>" required></div>
     </div>
     <h3>Poomsae</h3>
     <div class="form-row">
       <div class="field"><label for="both-p-courts">Courts</label><input id="both-p-courts" name="p_courts" type="number" min="1" max="20" value="<%= competition.poomsae_courts %>" required></div>
-      <div class="field"><label for="both-p-start">Start time each day</label><input id="both-p-start" name="p_start" type="time" value="<%= competition.poomsae_start %>" required></div>
       <div class="field"><label for="both-p-minutes">Minutes per bout</label><input id="both-p-minutes" name="p_minutes" type="number" min="1" max="60" value="<%= competition.poomsae_minutes %>" required></div>
       <div class="field"><label for="both-p-rest">Minimum rest between bouts (minutes)</label><input id="both-p-rest" name="p_rest" type="number" min="0" max="120" value="<%= competition.poomsae_rest_minutes %>" required></div>
       <div class="field">
@@ -65,7 +65,7 @@
         </select>
       </div>
     </div>
-    <p class="hint">Both events share Court 1 and up: on each court, the event that goes second starts once the first has finished there, and its bout numbers carry on. Draw both events draws what isn't drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.</p>
+    <p class="hint">Both events share Court 1 and up. The first event starts at the start time; on each court, the event that goes second starts once the first has finished there (or at the start time on a court the first doesn't use), and its bout numbers carry on. Draw both events draws what isn't drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.</p>
     <div class="actions">
       <% if (toDraw) { %><button class="btn" name="action" value="draw" type="submit">Draw both events</button><% } %>
       <button class="btn<%= toDraw ? ' secondary' : '' %>" name="action" value="save" type="submit">Save schedule</button>
