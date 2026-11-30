@@ -466,7 +466,8 @@ document.addEventListener('change', (event) => {
 })();
 
 // Weigh-in "Scan card": reads an athlete card's QR code with a phone camera or a
-// laptop/USB webcam and opens that athlete's weigh-in row. Uses the browser's
+// laptop/USB webcam and opens that athlete's weigh-in row. On the login page
+// (data-scan-kind="login") it reads an official station's login QR card and logs in. Uses the browser's
 // BarcodeDetector where it has one, else jsQR (loaded only when needed). Without
 // a camera the button stays hidden.
 (function scanCard() {
@@ -477,7 +478,10 @@ document.addEventListener('change', (event) => {
   // bout onto this court by posting to data-scan-bout.
   const boutTarget = button.dataset.scanBout || '';
   const unitScan = button.dataset.scanKind === 'unit';
+  const loginScan = button.dataset.scanKind === 'login';
   const what = unitScan ? 'division sheet' : boutTarget ? 'TA sheet' : 'card';
+  // The login page is translated, so it gives its words as data-text-* (English otherwise).
+  const say = (name, english) => button.dataset[`text${name}`] || english;
   const CAMERA_KEY = 'gms-scan-camera';
   button.hidden = false;
 
@@ -529,6 +533,8 @@ document.addEventListener('change', (event) => {
   const readCard = (text) => {
     let url;
     try { url = new URL(text); } catch (error) { return null; }
+    // A login QR: only its path is followed, on this site, whatever host it names.
+    if (loginScan) return /^\/login\/qr\/[A-Za-z0-9_-]+\/?$/.test(url.pathname) ? { login: url.pathname } : null;
     if (unitScan) {
       const sheet = url.pathname.match(/^\/admin\/competitions\/(\d+)\/poomsae\/mat\/unit\/([^/]+)\/?$/);
       if (sheet) return { competitionId: sheet[1], field: 'unit', fighterId: decodeURIComponent(sheet[2]) };
@@ -550,22 +556,22 @@ document.addEventListener('change', (event) => {
 
   button.addEventListener('click', async () => {
     const dialog = element('dialog', 'modal scan-dialog');
-    const heading = element('h2', '', unitScan ? 'Scan a division sheet' : boutTarget ? 'Scan a TA sheet' : 'Scan an athlete card');
+    const heading = element('h2', '', say('Heading', unitScan ? 'Scan a division sheet' : boutTarget ? 'Scan a TA sheet' : 'Scan an athlete card'));
     const video = element('video', 'scan-video');
     video.muted = true;
     video.playsInline = true;
     video.setAttribute('playsinline', '');
     video.setAttribute('aria-hidden', 'true');
-    const status = element('p', 'scan-status', 'Starting the camera…');
+    const status = element('p', 'scan-status', say('Starting', 'Starting the camera…'));
     status.setAttribute('aria-live', 'polite');
     const pickerRow = element('p', 'scan-camera');
     pickerRow.hidden = true;
     const picker = element('select');
     picker.id = 'scan-camera';
-    const pickerLabel = element('label', '', 'Camera');
+    const pickerLabel = element('label', '', say('Camera', 'Camera'));
     pickerLabel.htmlFor = picker.id;
     pickerRow.append(pickerLabel, picker);
-    const close = element('button', 'btn secondary', 'Close');
+    const close = element('button', 'btn secondary', say('Close', 'Close'));
     close.type = 'button';
     dialog.append(heading, video, status, pickerRow, close);
     document.body.append(dialog);
@@ -613,8 +619,8 @@ document.addEventListener('change', (event) => {
     } catch (error) {
       video.hidden = true;
       status.textContent = error && error.name === 'NotAllowedError'
-        ? 'The camera is blocked. Allow it for this site in the browser, or search by name instead.'
-        : 'No camera could be started. Check it isn’t in use by another app, or search by name instead.';
+        ? say('Blocked', 'The camera is blocked. Allow it for this site in the browser, or search by name instead.')
+        : say('Nocamera', 'No camera could be started. Check it isn’t in use by another app, or search by name instead.');
       return;
     }
     if (!running) return;
@@ -631,13 +637,13 @@ document.addEventListener('change', (event) => {
         });
         pickerRow.hidden = false;
         picker.addEventListener('change', async () => {
-          status.textContent = 'Switching camera…';
+          status.textContent = say('Switching', 'Switching camera…');
           try {
             await start(picker.value);
             remember(picker.value);
-            status.textContent = `Hold the ${what}’s QR code in front of the camera.`;
+            status.textContent = say('Hold', `Hold the ${what}’s QR code in front of the camera.`);
           } catch (error) {
-            status.textContent = 'That camera could not be started. Try another one.';
+            status.textContent = say('Othercamera', 'That camera could not be started. Try another one.');
           }
         });
       }
@@ -647,10 +653,10 @@ document.addEventListener('change', (event) => {
     try {
       read = await makeReader();
     } catch (error) {
-      status.textContent = 'The scanner could not load. Check the connection, or search by name instead.';
+      status.textContent = say('Noscanner', 'The scanner could not load. Check the connection, or search by name instead.');
       return;
     }
-    status.textContent = `Hold the ${what}’s QR code in front of the camera.`;
+    status.textContent = say('Hold', `Hold the ${what}’s QR code in front of the camera.`);
 
     let lastWrong = '';
     const tick = async () => {
@@ -660,6 +666,13 @@ document.addEventListener('change', (event) => {
         try { text = await read(video); } catch (error) { text = null; }
       }
       const card = text && readCard(text);
+      if (card && card.login) {
+        running = false;
+        stopStream();
+        status.textContent = say('Found', 'Found. Logging in…');
+        window.location.assign(card.login);
+        return;
+      }
       if (card && card.competitionId === competitionId) {
         running = false;
         stopStream();
@@ -685,7 +698,7 @@ document.addEventListener('change', (event) => {
       }
       if (text && text !== lastWrong) {
         lastWrong = text;
-        status.textContent = card ? `This ${what} is for a different competition.` : `That QR code isn’t ${unitScan ? 'a division sheet or athlete card' : boutTarget ? 'a TA sheet' : 'an athlete card'}.`;
+        status.textContent = card ? `This ${what} is for a different competition.` : say('Wrong', `That QR code isn’t ${unitScan ? 'a division sheet or athlete card' : boutTarget ? 'a TA sheet' : 'an athlete card'}.`);
       }
       setTimeout(tick, 120);
     };

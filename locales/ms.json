@@ -667,5 +667,18 @@
   "{n} to check below": "{n} untuk disemak di bawah",
   "too many for one save: at most {n} files ({mb} MB), so save some first": "terlalu banyak untuk satu simpanan: paling banyak {n} fail ({mb} MB), jadi simpan sebahagian dahulu",
   "Too many downloads": "Terlalu banyak muat turun",
-  "Too many downloads from this connection. Please wait a minute and try again.": "Terlalu banyak muat turun dari sambungan ini. Sila tunggu seminit dan cuba lagi."
+  "Too many downloads from this connection. Please wait a minute and try again.": "Terlalu banyak muat turun dari sambungan ini. Sila tunggu seminit dan cuba lagi.",
+  "Scan login card": "Imbas kad log masuk",
+  "Scan your login card": "Imbas kad log masuk anda",
+  "Starting the camera…": "Menghidupkan kamera…",
+  "Hold the login card’s QR code in front of the camera.": "Halakan kod QR kad log masuk ke kamera.",
+  "Found. Logging in…": "Dijumpai. Sedang log masuk…",
+  "That QR code isn’t a login card.": "Kod QR itu bukan kad log masuk.",
+  "The camera is blocked. Allow it for this site, or log in with your account name and password.": "Kamera disekat. Benarkan kamera untuk laman ini, atau log masuk dengan nama akaun dan kata laluan anda.",
+  "No camera could be started. Check it isn’t in use by another app, or log in with your account name and password.": "Kamera tidak dapat dihidupkan. Pastikan ia tidak digunakan oleh aplikasi lain, atau log masuk dengan nama akaun dan kata laluan anda.",
+  "The scanner could not load. Check the connection, or log in with your account name and password.": "Pengimbas tidak dapat dimuatkan. Semak sambungan, atau log masuk dengan nama akaun dan kata laluan anda.",
+  "Switching camera…": "Menukar kamera…",
+  "That camera could not be started. Try another one.": "Kamera itu tidak dapat dihidupkan. Cuba kamera lain.",
+  "Camera": "Kamera",
+  "Close": "Tutup"
 }

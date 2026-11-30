@@ -667,5 +667,18 @@
   "{n} to check below": "下方有 {n} 个待确认",
   "too many for one save: at most {n} files ({mb} MB), so save some first": "一次保存太多：最多 {n} 个文件（{mb} MB），请先保存一部分",
   "Too many downloads": "下载次数过多",
-  "Too many downloads from this connection. Please wait a minute and try again.": "此连接下载次数过多。请等待一分钟后重试。"
+  "Too many downloads from this connection. Please wait a minute and try again.": "此连接下载次数过多。请等待一分钟后重试。",
+  "Scan login card": "扫描登录卡",
+  "Scan your login card": "扫描您的登录卡",
+  "Starting the camera…": "正在启动相机…",
+  "Hold the login card’s QR code in front of the camera.": "将登录卡上的二维码对准相机。",
+  "Found. Logging in…": "已识别，正在登录…",
+  "That QR code isn’t a login card.": "这个二维码不是登录卡。",
+  "The camera is blocked. Allow it for this site, or log in with your account name and password.": "相机已被阻止。请允许本网站使用相机，或使用账户名和密码登录。",
+  "No camera could be started. Check it isn’t in use by another app, or log in with your account name and password.": "无法启动相机。请确认没有其他应用正在使用它，或使用账户名和密码登录。",
+  "The scanner could not load. Check the connection, or log in with your account name and password.": "扫描器无法加载。请检查网络连接，或使用账户名和密码登录。",
+  "Switching camera…": "正在切换相机…",
+  "That camera could not be started. Try another one.": "无法启动该相机，请换一个试试。",
+  "Camera": "相机",
+  "Close": "关闭"
 }

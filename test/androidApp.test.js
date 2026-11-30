@@ -35,6 +35,11 @@ test('the site installs as the GMS app, and staff get the Android app from the f
   assert.match((await request(app).get('/sw.js')).text, /offline\.html/);
   assert.equal((await request(app).get('/offline.html')).status, 200);
 
+  // The login page offers to scan a station's login QR card (shown only with a camera), in the page's language.
+  const loginPage = (await request(app).get('/login')).text;
+  assert.match(loginPage, /data-scan-kind="login" hidden[^>]*>Scan login card<\/button>/);
+  assert.match((await request(app).get('/login').set('Cookie', 'gms.lang=zh')).text, /data-text-wrong="这个二维码不是登录卡。"/);
+
   // The app page and file are for admins and officials; visitors don't see the link.
   assert.doesNotMatch(home, /\/official\/app/);
   assert.equal((await request(app).get('/official/app')).status, 302);

@@ -148,6 +148,7 @@ The site is also the **GMS** app, made for officials and the tablets at the mats
 - **Install the site itself:** in Chrome, **⋮** › **Add to Home screen** › **Install**. It opens on the officials' start page, full screen, with the red and blue disc icon (`public/manifest.webmanifest`, `public/icons/`).
 - **Android app file:** admins and officials find **Android app** in the footer (`/official/app`), with the APK to download and install. How it's built and signed is in [android/README.md](android/README.md). The signing key never goes in git.
 - **Offline:** the app needs the internet like the site; without a connection it shows a "No connection" page (`public/sw.js` caches only that).
+- **Scan login card:** on the login page, a station account logs in by scanning its login QR card with the device's camera (the button shows only where there's a camera). It works in any browser too.
 - **Screens stay on:** court screens, mats, judges' sheets and the weigh-in keep the device awake while open. To keep a tablet on one screen, use Android's app pinning (the app page says how).
 
 ## Languages

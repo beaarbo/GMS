@@ -15,6 +15,22 @@
     </div>
     <button class="btn" type="submit"><%= t('Log in') %></button>
   </form>
+  <%# Officials' stations log in by scanning their login QR card (public/app.js shows this only with a camera). %>
+  <p class="actions">
+    <button class="btn secondary" type="button" data-scan-card="" data-scan-kind="login" hidden
+      data-text-heading="<%= t('Scan your login card') %>"
+      data-text-starting="<%= t('Starting the camera…') %>"
+      data-text-hold="<%= t('Hold the login card’s QR code in front of the camera.') %>"
+      data-text-found="<%= t('Found. Logging in…') %>"
+      data-text-wrong="<%= t('That QR code isn’t a login card.') %>"
+      data-text-blocked="<%= t('The camera is blocked. Allow it for this site, or log in with your account name and password.') %>"
+      data-text-nocamera="<%= t('No camera could be started. Check it isn’t in use by another app, or log in with your account name and password.') %>"
+      data-text-noscanner="<%= t('The scanner could not load. Check the connection, or log in with your account name and password.') %>"
+      data-text-switching="<%= t('Switching camera…') %>"
+      data-text-othercamera="<%= t('That camera could not be started. Try another one.') %>"
+      data-text-camera="<%= t('Camera') %>"
+      data-text-close="<%= t('Close') %>"><%= t('Scan login card') %></button>
+  </p>
   <p class="sub"><a href="/forgot-password"><%= t('Forgot your password?') %></a></p>
 </div>
 <%- include('partials/bottom') %>

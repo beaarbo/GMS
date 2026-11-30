@@ -667,5 +667,18 @@
   "{n} to check below": "아래에서 확인할 파일 {n}개",
   "too many for one save: at most {n} files ({mb} MB), so save some first": "한 번에 저장하기에 너무 많습니다: 최대 {n}개 파일({mb}MB)이니 일부를 먼저 저장하세요",
   "Too many downloads": "다운로드 횟수 초과",
-  "Too many downloads from this connection. Please wait a minute and try again.": "이 연결에서 다운로드가 너무 많습니다. 1분 후 다시 시도하세요."
+  "Too many downloads from this connection. Please wait a minute and try again.": "이 연결에서 다운로드가 너무 많습니다. 1분 후 다시 시도하세요.",
+  "Scan login card": "로그인 카드 스캔",
+  "Scan your login card": "로그인 카드를 스캔하세요",
+  "Starting the camera…": "카메라를 켜는 중…",
+  "Hold the login card’s QR code in front of the camera.": "로그인 카드의 QR 코드를 카메라에 비춰 주세요.",
+  "Found. Logging in…": "확인되었습니다. 로그인하는 중…",
+  "That QR code isn’t a login card.": "이 QR 코드는 로그인 카드가 아닙니다.",
+  "The camera is blocked. Allow it for this site, or log in with your account name and password.": "카메라가 차단되었습니다. 이 사이트에서 카메라를 허용하거나 계정 이름과 비밀번호로 로그인하세요.",
+  "No camera could be started. Check it isn’t in use by another app, or log in with your account name and password.": "카메라를 켤 수 없습니다. 다른 앱이 사용 중이지 않은지 확인하거나 계정 이름과 비밀번호로 로그인하세요.",
+  "The scanner could not load. Check the connection, or log in with your account name and password.": "스캐너를 불러올 수 없습니다. 연결을 확인하거나 계정 이름과 비밀번호로 로그인하세요.",
+  "Switching camera…": "카메라를 바꾸는 중…",
+  "That camera could not be started. Try another one.": "그 카메라를 켤 수 없습니다. 다른 카메라를 사용해 보세요.",
+  "Camera": "카메라",
+  "Close": "닫기"
 }

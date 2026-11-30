@@ -667,5 +667,18 @@
   "{n} to check below": "下で確認が必要なもの{n}件",
   "too many for one save: at most {n} files ({mb} MB), so save some first": "一度に保存するには多すぎます：最大{n}ファイル（{mb} MB）なので、先に一部を保存してください",
   "Too many downloads": "ダウンロードが多すぎます",
-  "Too many downloads from this connection. Please wait a minute and try again.": "この接続からのダウンロードが多すぎます。1分待ってからもう一度お試しください。"
+  "Too many downloads from this connection. Please wait a minute and try again.": "この接続からのダウンロードが多すぎます。1分待ってからもう一度お試しください。",
+  "Scan login card": "ログインカードをスキャン",
+  "Scan your login card": "ログインカードをスキャン",
+  "Starting the camera…": "カメラを起動しています…",
+  "Hold the login card’s QR code in front of the camera.": "ログインカードのQRコードをカメラにかざしてください。",
+  "Found. Logging in…": "読み取りました。ログインしています…",
+  "That QR code isn’t a login card.": "このQRコードはログインカードではありません。",
+  "The camera is blocked. Allow it for this site, or log in with your account name and password.": "カメラがブロックされています。このサイトでカメラを許可するか、アカウント名とパスワードでログインしてください。",
+  "No camera could be started. Check it isn’t in use by another app, or log in with your account name and password.": "カメラを起動できません。ほかのアプリで使用中でないか確認するか、アカウント名とパスワードでログインしてください。",
+  "The scanner could not load. Check the connection, or log in with your account name and password.": "スキャナーを読み込めません。接続を確認するか、アカウント名とパスワードでログインしてください。",
+  "Switching camera…": "カメラを切り替えています…",
+  "That camera could not be started. Try another one.": "そのカメラは起動できません。別のカメラをお試しください。",
+  "Camera": "カメラ",
+  "Close": "閉じる"
 }
