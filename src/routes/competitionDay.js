@@ -840,13 +840,16 @@ function sharedPageReturn(req, anchor = 'poomsae') {
     : `${resultsPath(req.competition, null, null, 'poomsae')}#poomsae`;
 }
 
+// A division whose bracket can be drawn now.
+const bracketReady = (d) => d.mode !== 'score' && !d.bouts && !d.drawProblem && d.pending === 0;
+
 // What the shared Bout list page needs about poomsae: its divisions and what's ready.
 function poomsaeDrawSummary(db, competition) {
   const { entries, divisions } = poomsaeOverview(db, competition);
   return {
     divisions,
     pending: entries.filter((e) => e.status === 'pending').length,
-    drawable: divisions.filter((d) => d.mode !== 'score' && !d.bouts && !d.drawProblem && d.pending === 0).length,
+    drawable: divisions.filter(bracketReady).length,
     orderable: divisions.filter((d) => d.canOrder && d.order.length === 0).length,
   };
 }
@@ -859,27 +862,57 @@ function poomsaeOverview(db, competition) {
   };
 }
 
-// The poomsae courts and timings, then every bracket is timed again.
-router.post('/competitions/:id(\\d+)/poomsae/schedule', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals;
+// The poomsae courts, timings and judges from a form; prefix names the fields ("p_" on the Both events card).
+function readPoomsaeSchedule(db, competition, body, prefix = '') {
   const number = (value) => (/^\d{1,3}$/.test(clean(value, 3)) ? Number(clean(value, 3)) : NaN);
   const values = {
-    courts: number(req.body.courts),
-    start: clean(req.body.start, 5),
-    minutes: number(req.body.minutes),
-    rest: number(req.body.rest),
+    courts: number(body[prefix + 'courts']),
+    start: clean(body[prefix + 'start'], 5),
+    minutes: number(body[prefix + 'minutes']),
+    rest: number(body[prefix + 'rest']),
     // Left out of the form: keep the current number of judges.
-    judges: req.body.judges === undefined ? req.competition.poomsae_judges : number(req.body.judges),
+    judges: body.judges === undefined ? competition.poomsae_judges : number(body.judges),
   };
   const errors = [];
   if (!JUDGE_COUNTS.includes(values.judges)) errors.push('Choose 1, 3, 5 or 7 judges.');
-  else if (values.judges !== req.competition.poomsae_judges && hasPoomsaeScores(db, req.competition.id)) {
+  else if (values.judges !== competition.poomsae_judges && hasPoomsaeScores(db, competition.id)) {
     errors.push('Poomsae already has scores, so the number of judges stays as it is. Clear the scores to change it.');
   }
   if (!(values.courts >= 1 && values.courts <= 20)) errors.push('Enter from 1 to 20 courts for poomsae.');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.start)) errors.push('Enter a valid start time.');
-  if (!(values.minutes >= 1 && values.minutes <= 60)) errors.push('Enter from 1 to 60 minutes per bout.');
-  if (!(values.rest >= 0 && values.rest <= 120)) errors.push('Enter a rest from 0 to 120 minutes.');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.start)) errors.push('Enter a valid poomsae start time.');
+  if (!(values.minutes >= 1 && values.minutes <= 60)) errors.push('Enter from 1 to 60 minutes per poomsae bout.');
+  if (!(values.rest >= 0 && values.rest <= 120)) errors.push('Enter a poomsae rest from 0 to 120 minutes.');
+  return { values, errors };
+}
+
+// Makes every performance list and draws every bracket that's ready, logging each.
+// Returns how many of each, for the flash message.
+function drawReadyPoomsae(req) {
+  const { db } = req.app.locals;
+  const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(req.competition.id);
+  const made = { lists: 0, brackets: 0 };
+  const { divisions } = poomsaeOverview(db, competition);
+  if (divisions.some((d) => d.canOrder && d.order.length === 0)) {
+    const result = generatePoomsaeOrder(db, competition, 'all');
+    if (result.ok) {
+      made.lists = result.titles.length;
+      result.titles.forEach((title) => req.logActivity('poomsae.order', `Drew the poomsae performance order for ${title}: ${competition.name}`, competition.id));
+    }
+  }
+  divisions.filter(bracketReady).forEach((d) => {
+    const result = drawPoomsaeBracket(db, competition, d.key);
+    if (result.ok) {
+      made.brackets += 1;
+      req.logActivity('poomsae.bracket_drawn', `Drew the poomsae bracket for ${result.title} (${result.entrants} entries): ${competition.name}`, competition.id);
+    } else req.flash('error', result.error);
+  });
+  return made;
+}
+
+// The poomsae courts and timings, then every bracket is timed again.
+router.post('/competitions/:id(\\d+)/poomsae/schedule', requireRole('admin'), (req, res) => {
+  const { db } = req.app.locals;
+  const { values, errors } = readPoomsaeSchedule(db, req.competition, req.body);
   // The same court mode as the kyorugi schedule; saving below times everything again.
   if (errors.length === 0) {
     const modeError = setCourtMode(db, req.competition, req.body.court_mode);
@@ -1073,7 +1106,7 @@ router.post('/competitions/:id(\\d+)/poomsae/draw', requireRole('admin'), (req, 
   const key = clean(req.body.division, 60);
   const { divisions } = poomsaeOverview(db, competition);
   const targets = key === 'all'
-    ? divisions.filter((d) => d.mode !== 'score' && !d.bouts && !d.drawProblem && d.pending === 0).map((d) => d.key)
+    ? divisions.filter(bracketReady).map((d) => d.key)
     : [key];
   let drawn = 0;
   targets.forEach((target) => {
@@ -1260,4 +1293,4 @@ function poomsaeMatReturn(req) {
   return ok ? `/admin/competitions/${req.competition.id}/poomsae/mat/${req.body.day}/${req.body.court}` : null;
 }
 
-module.exports = { router, resultsPath, poomsaeDrawSummary };
+module.exports = { router, resultsPath, poomsaeDrawSummary, readPoomsaeSchedule, drawReadyPoomsae };

@@ -34,31 +34,42 @@ test('kyorugi and poomsae share Court 1: the event that goes second starts after
   db.prepare("UPDATE registrations SET status = 'approved'").run();
   db.prepare("UPDATE poomsae_entries SET status = 'approved'").run();
   db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(id);
-  const closed = () => db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
-  const entry = db.prepare('SELECT * FROM poomsae_entries').get();
-  const key = [entry.event, entry.gender, entry.age_group_id, entry.belt_group_id].join('-');
   const kyorugiBout = () => db.prepare('SELECT court, bout_number, start_time FROM bouts WHERE competition_id = ? AND is_bye = 0').get(id);
   const poomsaeBout = () => db.prepare('SELECT court, bout_number, start_time FROM poomsae_bouts WHERE competition_id = ? AND is_bye = 0').get(id);
 
-  // Kyorugi first (the default): poomsae waits for the kyorugi bout on Court 1, and is bout 2.
-  generateBoutList(db, id);
-  assert.ok(drawPoomsaeBracket(db, closed(), key).ok);
-  assert.deepEqual(kyorugiBout(), { court: 1, bout_number: 1, start_time: '09:00' });
-  assert.deepEqual(poomsaeBout(), { court: 1, bout_number: 2, start_time: '09:10' });
-
-  // The order is chosen on the Bout list's Both events tab only, not in either event's tab.
+  // Both events are set up and drawn from one card on the Bout list's Both events tab;
+  // the Kyorugi and Poomsae tabs keep their own cards, without the court order.
   const app = createApp({ db, sessionSecret: 'test-secret', mailer: { configured: true, send: async () => {} } });
   const admin = request.agent(app);
   const loginCsrf = (await admin.get('/login')).text.match(/name="_csrf" value="([^"]+)"/)[1];
   await admin.post('/login').type('form').send({ _csrf: loginCsrf, email: 'admin@test.test', password: PASSWORD });
   const bouts = `/admin/competitions/${id}/bouts`;
   const both = (await admin.get(bouts)).text;
-  assert.match(both, /id="court-order"/);
-  for (const tab of ['kyorugi', 'poomsae']) assert.doesNotMatch((await admin.get(`${bouts}?event=${tab}`)).text, /name="court_order"/);
-  const setOrder = (order) => admin.post(`/admin/competitions/${id}/court-order`).type('form').send({ _csrf: both.match(/name="_csrf" value="([^"]+)"/)[1], court_order: order });
+  assert.match(both, /id="draw-both"/);
+  assert.equal(both.match(/<h2>Draw and schedule<\/h2>/g).length, 1, 'one card for both events');
+  for (const tab of ['kyorugi', 'poomsae']) {
+    const page = (await admin.get(`${bouts}?event=${tab}`)).text;
+    assert.doesNotMatch(page, /name="court_order"/);
+    assert.match(page, /<h2>Draw and schedule<\/h2>/);
+  }
+  const csrf = both.match(/name="_csrf" value="([^"]+)"/)[1];
+  const form = (action, order) => admin.post(`/admin/competitions/${id}/bouts/both`).type('form').send({
+    _csrf: csrf, action, court_order: order, court_mode: 'fixed',
+    courts: '1', start: '09:00', minutes: '10', rest: '0',
+    p_courts: '1', p_start: '09:00', p_minutes: '5', p_rest: '0', judges: '1',
+  });
+
+  // Kyorugi first: Draw both events draws the kyorugi bout list and the poomsae bracket,
+  // and poomsae waits for the kyorugi bout on Court 1, as bout 2.
+  assert.equal((await form('draw', 'kyorugi')).headers.location, `${bouts}#draw-both`);
+  assert.deepEqual(kyorugiBout(), { court: 1, bout_number: 1, start_time: '09:00' });
+  assert.deepEqual(poomsaeBout(), { court: 1, bout_number: 2, start_time: '09:10' });
+  assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'poomsae.bracket_drawn'").get());
+  assert.doesNotMatch((await admin.get(bouts)).text, />Draw both events</, 'nothing left to draw');
+  const setOrder = (order) => form('save', order);
 
   // Poomsae first: the poomsae bout opens the day, and kyorugi follows it as bout 2.
-  assert.equal((await setOrder('poomsae')).headers.location, `${bouts}#court-order`);
+  assert.equal((await setOrder('poomsae')).headers.location, `${bouts}#draw-both`);
   assert.deepEqual(poomsaeBout(), { court: 1, bout_number: 1, start_time: '09:00' });
   assert.deepEqual(kyorugiBout(), { court: 1, bout_number: 2, start_time: '09:05' });
 

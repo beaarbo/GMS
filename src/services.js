@@ -1797,14 +1797,6 @@ function savePoomsaeSchedule(db, competitionId, { courts, start, minutes, rest, 
   })();
 }
 
-// Which event runs first on each shared court each day ('kyorugi' or 'poomsae'), then everything is timed again.
-function saveCourtOrder(db, competitionId, order) {
-  db.transaction(() => {
-    db.prepare('UPDATE competitions SET court_order = ? WHERE id = ?').run(order, competitionId);
-    applyAllSchedules(db, competitionId);
-  })();
-}
-
 // The day each poomsae division competes on, from the Bout list's Division
 // days: key -> day number, or null for any day. Only divisions with entries are
 // changed, and everything is timed again. Returns how many changed.
@@ -3292,7 +3284,6 @@ function cleanUpDocuments(db, days) {
 }
 
 module.exports = {
-  saveCourtOrder,
   OFFICIAL_PERMISSIONS,
   readStation,
   stationLabel,

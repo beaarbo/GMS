@@ -9,24 +9,69 @@
 
 <% if (bothEvents) { %><nav class="card programme-nav" aria-label="Bout list by event"><%- include('../partials/event_tabs', { page: 'bouts' }) %></nav><% } %>
 
-<% if (bothEvents && !event) { %>
-<section class="card" id="court-order">
-  <h2>Courts each day</h2>
-  <form method="post" action="/admin/competitions/<%= competition.id %>/court-order">
+<%# Both events tab: one Draw and schedule card for both events. The Kyorugi and Poomsae tabs keep their own, with Redraw. %>
+<% const showBoth = bothEvents && !event; %>
+<% if (showBoth) { %>
+<% const toDraw = competition.status === 'closed' && (divisions.length === 0 || poomsae.orderable > 0 || poomsae.drawable > 0); %>
+<details class="card fold" id="draw-both"<%= toDraw || divisions.length === 0 ? ' open' : '' %>>
+  <summary><h2>Draw and schedule</h2></summary>
+  <% if (competition.status !== 'closed') { %>
+    <p class="sub">Registration is still open. You can set the schedule now; close registration in <a href="/admin/competitions/<%= competition.id %>/edit#open-registration">Setup</a> to draw.</p>
+  <% } else { %>
+    <p class="stats">
+      <span><strong><%= divisions.length > 0 ? 'Drawn' : 'Not drawn' %></strong> kyorugi bout list</span>
+      <span><strong><%= poomsae.orderable %></strong> poomsae list<%= poomsae.orderable === 1 ? '' : 's' %> to make</span>
+      <span><strong><%= poomsae.drawable %></strong> poomsae bracket<%= poomsae.drawable === 1 ? '' : 's' %> to draw</span>
+    </p>
+    <% if (counts.pending > 0 || poomsae.pending > 0) { %>
+      <div class="notice info"><%= counts.pending + poomsae.pending %> pending entr<%= counts.pending + poomsae.pending === 1 ? 'y is' : 'ies are' %> not included. <a href="/admin/competitions/<%= competition.id %>/registrations?status=pending">Review them first</a>.</div>
+    <% } %>
+  <% } %>
+  <form method="post" action="/admin/competitions/<%= competition.id %>/bouts/both">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-row">
       <div class="field">
-        <label for="court-order-select">Which event goes first</label>
-        <select id="court-order-select" name="court_order">
+        <label for="both-order">Which event goes first on each court</label>
+        <select id="both-order" name="court_order">
           <option value="kyorugi" <%= competition.court_order === 'kyorugi' ? 'selected' : '' %>>Kyorugi first, then poomsae</option>
           <option value="poomsae" <%= competition.court_order === 'poomsae' ? 'selected' : '' %>>Poomsae first, then kyorugi</option>
         </select>
       </div>
+      <div class="field">
+        <label for="both-mode">How bouts and divisions get a court</label>
+        <select id="both-mode" name="court_mode">
+          <option value="fixed"<%= competition.court_mode === 'free' ? '' : ' selected' %>>Fixed in the draw</option>
+          <option value="free"<%= competition.court_mode === 'free' ? ' selected' : '' %>>As courts free up</option>
+        </select>
+      </div>
     </div>
-    <p class="hint">On each court, the event that goes second starts once the first has finished there, and its bout numbers carry on. Saving times every bout and bracket again.</p>
-    <div class="actions"><button class="btn secondary" type="submit">Save court order</button></div>
+    <h3>Kyorugi</h3>
+    <div class="form-row">
+      <div class="field"><label for="both-courts">Courts</label><input id="both-courts" name="courts" type="number" min="1" max="20" value="<%= competition.bout_courts %>" required></div>
+      <div class="field"><label for="both-start">Start time each day</label><input id="both-start" name="start" type="time" value="<%= competition.bout_start %>" required></div>
+      <div class="field"><label for="both-minutes">Minutes per bout</label><input id="both-minutes" name="minutes" type="number" min="1" max="120" value="<%= competition.bout_minutes %>" required></div>
+      <div class="field"><label for="both-rest">Minimum rest between bouts (minutes)</label><input id="both-rest" name="rest" type="number" min="0" max="240" value="<%= competition.bout_rest_minutes %>" required></div>
+    </div>
+    <h3>Poomsae</h3>
+    <div class="form-row">
+      <div class="field"><label for="both-p-courts">Courts</label><input id="both-p-courts" name="p_courts" type="number" min="1" max="20" value="<%= competition.poomsae_courts %>" required></div>
+      <div class="field"><label for="both-p-start">Start time each day</label><input id="both-p-start" name="p_start" type="time" value="<%= competition.poomsae_start %>" required></div>
+      <div class="field"><label for="both-p-minutes">Minutes per bout</label><input id="both-p-minutes" name="p_minutes" type="number" min="1" max="60" value="<%= competition.poomsae_minutes %>" required></div>
+      <div class="field"><label for="both-p-rest">Minimum rest between bouts (minutes)</label><input id="both-p-rest" name="p_rest" type="number" min="0" max="120" value="<%= competition.poomsae_rest_minutes %>" required></div>
+      <div class="field">
+        <label for="both-judges">Judges</label>
+        <select id="both-judges" name="judges">
+          <% JUDGE_COUNTS.forEach((n) => { %><option value="<%= n %>" <%= competition.poomsae_judges === n ? 'selected' : '' %>><%= n === 1 ? '1: enter the final score' : `${n} judges` %></option><% }) %>
+        </select>
+      </div>
+    </div>
+    <p class="hint">Both events share Court 1 and up: on each court, the event that goes second starts once the first has finished there, and its bout numbers carry on. Draw both events draws what isn't drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.</p>
+    <div class="actions">
+      <% if (toDraw) { %><button class="btn" name="action" value="draw" type="submit">Draw both events</button><% } %>
+      <button class="btn<%= toDraw ? ' secondary' : '' %>" name="action" value="save" type="submit">Save schedule</button>
+    </div>
   </form>
-</section>
+</details>
 <% } %>
 
 <%# Kyorugi first, then poomsae, laid out the same way: a heading with publishing, Draw and schedule, then one card per division. %>
@@ -73,7 +118,7 @@
     <h2>Registration is still open</h2>
     <p class="empty">Close registration in <a href="/admin/competitions/<%= competition.id %>/edit#open-registration">Setup</a> to draw the bout list.</p>
   </section>
-<% } else { %>
+<% } else if (!showBoth) { %>
   <details class="card fold"<%= divisions.length === 0 ? ' open' : '' %>>
     <summary><h2>Draw and schedule</h2></summary>
     <% if (divisions.length > 0) { %><p class="stats"><span><strong><%= divisions.length %></strong> division<%= divisions.length === 1 ? '' : 's' %></span><span><strong><%= totalBouts %></strong> bout<%= totalBouts === 1 ? '' : 's' %></span></p><% } %>

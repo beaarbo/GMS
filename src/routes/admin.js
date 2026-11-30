@@ -27,7 +27,7 @@ const {
   loadDivisionCourts,
   saveDivisionCourts,
   saveDivisionDays,
-  saveCourtOrder,
+  savePoomsaeSchedule,
   loadBoutList,
   hasResults,
   setCourtMode,
@@ -92,7 +92,7 @@ const { entriesSheets, placingsSheets, sendXlsx } = require('../exports');
 const { cardAthletes, cardClubs, writeAthleteCards } = require('../athleteCards');
 const { clean, toArray, requireRole, requireOwner, notFound, wrap, passwordError, readSetup, readPoomsaeAges } = require('./helpers');
 const { createDemoCompetition, removeDemoData, loadDemo } = require('../demo');
-const { resultsPath, poomsaeDrawSummary } = require('./competitionDay');
+const { resultsPath, poomsaeDrawSummary, readPoomsaeSchedule, drawReadyPoomsae } = require('./competitionDay');
 const { createBackup, pruneBackups, listBackups } = require('../backups');
 const { readMapLocation } = require('../maps');
 const { EVENT_TYPES, POOMSAE_FORMATS, MAX_CUT, hasKyorugi, hasPoomsae, validatePoomsaeAgeGroups } = require('../poomsae');
@@ -1268,16 +1268,44 @@ router.post('/competitions/:id(\\d+)/bouts/schedule', (req, res) => {
   return res.redirect(boutListPath(req.competition, req.body.event));
 });
 
-// Which event goes first on each court each day, from the Bout list's Both events tab.
-router.post('/competitions/:id(\\d+)/court-order', (req, res) => {
-  const order = req.body.court_order;
-  if (!['kyorugi', 'poomsae'].includes(order)) req.flash('error', 'Choose which event goes first.');
-  else {
-    saveCourtOrder(req.app.locals.db, req.competition.id, order);
-    req.logActivity('schedule.court_order', `Set ${order} to go first on each court for ${req.competition.name}`, req.competition.id);
-    req.flash('success', 'Court order saved. Every bout has been timed again.');
+// The Both events tab's Draw and schedule card: both events' settings and which goes first
+// on each court, saved together; "draw" then draws whatever isn't drawn yet: the kyorugi bout
+// list and every ready poomsae performance list and bracket.
+router.post('/competitions/:id(\\d+)/bouts/both', (req, res) => {
+  const { db } = req.app.locals;
+  const back = `/admin/competitions/${req.competition.id}/bouts#draw-both`;
+  const kyorugi = readSchedule(req.body, req.competition);
+  const poomsae = readPoomsaeSchedule(db, req.competition, req.body, 'p_');
+  const errors = [...kyorugi.errors, ...poomsae.errors];
+  if (!['kyorugi', 'poomsae'].includes(req.body.court_order)) errors.push('Choose which event goes first.');
+  const drawing = req.body.action === 'draw';
+  if (drawing && req.competition.status !== 'closed') errors.push('Close registration before drawing.');
+  if (errors.length > 0) {
+    errors.forEach((error) => req.flash('error', error));
+    return res.redirect(back);
   }
-  return res.redirect(`/admin/competitions/${req.competition.id}/bouts#court-order`);
+  // Kyorugi's values and the court mode (it flashes its own error, such as a mode that can't change now).
+  if (!saveSchedule(req, res)) return res.redirect(back);
+  savePoomsaeSchedule(db, req.competition.id, { ...poomsae.values, courtOrder: req.body.court_order });
+  req.logActivity('schedule.both', `Set the schedule for both events of ${req.competition.name}: ${req.body.court_order} first on each court`, req.competition.id);
+  if (!drawing) {
+    req.flash('success', 'Schedule saved for both events. Everything drawn has been timed again.');
+    return res.redirect(back);
+  }
+  let fighters = 0;
+  if (!hasBoutList(db, req.competition.id)) {
+    fighters = generateBoutList(db, req.competition.id);
+    if (fighters > 0) req.logActivity('bouts.generated', `Generated the bout list for ${req.competition.name} (${fighters} athletes)`, req.competition.id);
+  }
+  const made = drawReadyPoomsae(req);
+  const done = [
+    fighters > 0 && `a kyorugi bout list for ${fighters} athlete${fighters === 1 ? '' : 's'}`,
+    made.lists > 0 && `${made.lists} poomsae performance list${made.lists === 1 ? '' : 's'}`,
+    made.brackets > 0 && `${made.brackets} poomsae bracket${made.brackets === 1 ? '' : 's'}`,
+  ].filter(Boolean);
+  if (done.length === 0) req.flash('error', 'Nothing was ready to draw.');
+  else req.flash('success', `Drew ${done.join(', ')}. Publish them when you're ready for coaches to see them.`);
+  return res.redirect(back);
 });
 
 // Pins divisions to event days, then reschedules. The draw stays the same.
