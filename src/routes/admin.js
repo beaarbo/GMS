@@ -61,6 +61,8 @@ const {
   cancelLoginQr,
   createCoachAccount,
   createSubAdmin,
+  copyCompetitionSetup,
+  officialExpired,
   removeSubAdmin,
   removeOfficial,
   today,
@@ -269,15 +271,24 @@ router.post('/demo/remove', requireOwner, (req, res) => {
   return res.redirect('/admin/competitions');
 });
 
+// The form's own fields a new draft takes from the competition it starts from (?from=).
+const STARTING_FIELDS = ['venue', 'description', 'age_basis', 'max_per_club_division', 'events', 'poomsae_format', 'poomsae_cut', 'map_query', 'registration_deadline_time'];
+const startingPoint = (db, id) => (/^\d+$/.test(String(id || '')) ? db.prepare('SELECT * FROM competitions WHERE id = ?').get(Number(id)) || null : null);
+const pastCompetitions = (db) => db.prepare('SELECT id, name, event_date FROM competitions ORDER BY event_date DESC, id DESC').all();
+
 router.get('/competitions/new', (req, res) => {
   const { age_basis, max_per_club_division, poomsae_format, poomsae_cut } = req.site.defaults.competition;
+  // Starting from a past competition: its details, never its name or dates.
+  const from = startingPoint(req.app.locals.db, req.query.from);
   res.render('admin/comp_form', {
     title: 'New competition',
     // The Settings page's defaults; courts, times and age groups follow on creation.
-    competition: { age_basis, max_per_club_division, poomsae_format, poomsae_cut },
+    competition: from ? Object.fromEntries(STARTING_FIELDS.map((f) => [f, from[f]])) : { age_basis, max_per_club_division, poomsae_format, poomsae_cut },
     errors: [],
     action: '/admin/competitions',
     locked: false,
+    from,
+    pastCompetitions: pastCompetitions(req.app.locals.db),
   });
 });
 
@@ -329,6 +340,7 @@ router.post('/competitions', (req, res) => {
   const { values, errors } = readCompetition(req.body || {});
   const uploads = readNewCompetitionFiles(req);
   const allErrors = [...errors, ...uploads.errors];
+  const from = startingPoint(db, req.body.copy_from);
   if (allErrors.length > 0) {
     // Browsers can't refill file fields, so the admin has to choose them again.
     if (uploads.anyChosen) allErrors.push('Nothing was saved, so choose the logo and files again.');
@@ -338,16 +350,19 @@ router.post('/competitions', (req, res) => {
       errors: allErrors,
       action: '/admin/competitions',
       locked: false,
+      from,
+      pastCompetitions: pastCompetitions(db),
     });
   }
   const id = db.transaction(() => {
     const newId = createCompetition(db, values);
     if (uploads.logo) saveCompetitionLogo(db, newId, uploads.logo);
+    if (from) copyCompetitionSetup(db, from.id, newId);
     uploads.attachments.forEach((file) => addCompetitionFile(db, newId, { ...file, userId: req.user.id }));
     uploads.photos.forEach((photo) => addCompetitionPhoto(db, newId, { ...photo, userId: req.user.id }));
     return newId;
   })();
-  req.logActivity('competition.created', `Created competition ${values.name}`, id);
+  req.logActivity('competition.created', `Created competition ${values.name}${from ? ` from the setup of ${from.name}` : ''}`, id);
   if (uploads.logo) req.logActivity('competition.logo', `Updated the logo for ${values.name}`, id);
   uploads.attachments.forEach((file) => req.logActivity('competition.file_added', `Attached ${file.title} to ${values.name}`, id));
   if (uploads.photos.length > 0) req.logActivity('competition.photos', `Added ${uploads.photos.length} photo${uploads.photos.length === 1 ? '' : 's'} to ${values.name}`, id);
@@ -355,7 +370,7 @@ router.post('/competitions', (req, res) => {
   const added = [uploads.logo && 'the logo', uploads.attachments.length > 0 && `${uploads.attachments.length} file${uploads.attachments.length === 1 ? '' : 's'}`, uploads.photos.length > 0 && `${uploads.photos.length} photo${uploads.photos.length === 1 ? '' : 's'}`].filter(Boolean);
   req.flash(
     'success',
-    `Competition created as a draft${added.length > 0 ? ` with ${added.join(' and ')}` : ''}. ${uploads.logo ? 'Check the files and divisions' : 'Upload its logo, check the divisions'}, then publish it.`
+    `Competition created as a draft${from ? ` from the setup of ${from.name}` : ''}${added.length > 0 ? ` with ${added.join(' and ')}` : ''}. ${uploads.logo || from ? 'Check the files and divisions' : 'Upload its logo, check the divisions'}, then publish it.`
   );
   return res.redirect(`/admin/competitions/${id}/files`);
 });
@@ -1652,7 +1667,7 @@ router.get('/accounts', (req, res) => {
   }
   const accounts = db
     .prepare(
-      `SELECT u.id, u.email, u.account_name, u.official_permissions, u.official_station, u.full_name, u.phone, u.role, u.club_id, u.created_at, c.name AS club, u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password,
+      `SELECT u.id, u.email, u.account_name, u.official_permissions, u.official_competitions, u.official_station, u.full_name, u.phone, u.role, u.club_id, u.created_at, c.name AS club, u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password,
          (SELECT pc.name FROM club_applications a JOIN clubs pc ON pc.id = a.club_id
           WHERE a.user_id = u.id AND a.status = 'pending') AS pending_club
        FROM users u LEFT JOIN clubs c ON c.id = u.club_id
@@ -1660,7 +1675,7 @@ router.get('/accounts', (req, res) => {
        ORDER BY u.created_at DESC, u.id DESC`
     )
     .all(params)
-    .map((row) => ({ ...row, type: accountType(row) }));
+    .map((row) => ({ ...row, type: accountType(row), expired: officialExpired(db, row) }));
   const counts = Object.fromEntries(
     Object.entries(ACCOUNT_TYPES).map(([key, { where: clause }]) => [
       key,

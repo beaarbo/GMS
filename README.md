@@ -36,7 +36,7 @@ npm test
 ## The admin side
 
 - **Dashboard** is an overview: a **Needs attention** list (coach applications and registrations to review, competitions ready to draw or publish, drafts missing a logo or description, email or backup problems), totals for competitions, clubs, athletes, officials and news, what's coming up, recent activity and the latest news.
-- **Competitions** is where competitions are created and run: **New competition**, and a card per competition with its registrations, divisions, weigh-in, bout list, results, settings, files and delete. The public list of competitions is still at the site's home page.
+- **Competitions** is where competitions are created and run: **New competition** (its **Start from** picker fills the form from a past competition and copies its age and weight classes, poomsae age groups, schedule settings and logo; only the name and dates are new), and a card per competition with its registrations, divisions, weigh-in, bout list, results, settings, files and delete. The public list of competitions is still at the site's home page.
 - **Map location** on the competition form (optional) puts the venue on a small Google map on the competition page, with an **Open in Google Maps** link. Type the address or place name, or paste a full Google Maps link from a computer's address bar; short share links (maps.app.goo.gl) don't work, so type the address instead. No Google API key is needed.
 
 ## How divisions work
@@ -87,7 +87,7 @@ The site emails people about:
 - **Password reset:** a link that works once and expires in 1 hour.
 - **Coach applications:** admins hear about new ones, and coaches hear the decision or if they're removed.
 - **Registration decisions:** each club gets one summary per review action, with rejection reasons.
-- **Deadline reminders:** every approved coach gets one when a deadline is within 3 days. Moving the deadline allows another.
+- **Deadline reminders:** every approved coach gets one when a deadline is within 3 days. Moving the deadline allows another. With documents required, each coach's reminder also names their own club's athletes who have no card yet (they can't be entered until it's uploaded) and any whose entry there was rejected over their card.
 - **Bout lists:** coaches with athletes in the draw hear when it's published.
 - **News:** every coach, when the admin ticks **Email this post to every coach** while publishing or editing a post.
 - **Division moves:** an athlete's coaches, when the admin moves them into another division.
@@ -149,6 +149,7 @@ The site is also the **GMS** app, made for officials and the tablets at the mats
 - **Install the site itself:** in Chrome, **⋮** › **Add to Home screen** › **Install**. It opens on the officials' start page, full screen, with the red and blue disc icon (`public/manifest.webmanifest`, `public/icons/`).
 - **Android app file:** admins and officials find **Android app** in the footer (`/official/app`), with the APK to download and install. How it's built and signed is in [android/README.md](android/README.md). The signing key never goes in git.
 - **Offline:** the app needs the internet like the site; without a connection it shows a "No connection" page (`public/sw.js` caches only that).
+- **Accounts that expire:** an official account set to particular competitions stops working the day after the last of them ends: its sessions end, logging in is refused, and Accounts marks it **Expired**. Adding a competition still to come renews it; accounts for all competitions never expire.
 - **Scan login card:** on the login page, a station account logs in by scanning its login QR card with the device's camera (the button shows only where there's a camera). It works in any browser too.
 - **Screens stay on:** court screens, mats, judges' sheets and the weigh-in keep the device awake while open. To keep a tablet on one screen, use Android's app pinning (the app page says how).
 
@@ -206,9 +207,9 @@ A competition's link pasted into WhatsApp, Facebook, Telegram and similar apps s
 
 ### Clubs and their accounts
 
-An admin creates a club on **Clubs and coaches** with its name, **affiliate email** and **WhatsApp number** (with its country code), plus an optional logo and country. That also makes the club's own account, named like **Acme Admin 1**: it logs in with the affiliate email, gets a one-time password there, and must choose its own password straight away. If email isn't set up on the site, the admin is shown the one-time password once instead. **Send a new password** on the club's card emails a fresh one-time password (the old password stops working).
+An admin creates a club on **Clubs and coaches** with its name, **affiliate email** and **WhatsApp number** (with its country code), plus an optional logo and country. That also makes the club's own account, named like **Acme Admin 1**: it logs in with the affiliate email, gets a one-time password there, and must choose its own password straight away. If email isn't set up on the site, the admin is shown the one-time password once instead. **Send a new password** on the club's card emails a fresh one-time password (the old password stops working). A club account still on its one-time password 3 days after it was sent gets one reminder email, pointing to **Forgot password** if the first email is lost. A club with more than one manager can have more accounts: **Add another club account** on its card makes Acme Admin 2 (and so on) with its own email and one-time password.
 
-The club account is a coach of its club, so it can add athletes and enter them, and it also has a **Coaches** page: coaches who apply to join the club are listed there (it gets an email and a notice for each), to approve or reject with a reason, and the club's coaches can be removed (their athletes stay with the club). Admins can still approve and remove any club's coaches. The club account can't leave its club or be removed from it. The WhatsApp number is shown to admins only, as a tap-to-chat link.
+The club account is a coach of its club, so it can add athletes and enter them, and it also has a **Coaches** page: coaches who apply to join the club are listed there (it gets an email and a notice for each), to approve or reject with a reason, and the club's coaches can be removed (their athletes stay with the club). Admins can still approve and remove any club's coaches. The club account can't leave its club or be removed from it. Its **Club details** card (on Coaches) changes the club's WhatsApp number, and its affiliate email with the account's password: the club's main account logs in with that email, so its login moves too, and the old address is told. The WhatsApp number is shown to the club's accounts and admins only (to admins as a tap-to-chat link).
 
 Clubs made before this have no affiliate email: they keep working as before, with admins approving their coaches, until an admin adds the email and WhatsApp number under **Edit club**, which makes the club's account then.
 

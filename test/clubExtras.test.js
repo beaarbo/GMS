@@ -1,0 +1,141 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const request = require('supertest');
+const { openDb } = require('../src/db');
+const { createApp } = require('../src/app');
+const S = require('../src/services');
+const { sendClubAccountReminders, sendDeadlineReminders } = require('../src/notifications');
+const { saveSettings } = require('../src/settings');
+const { png } = require('../src/demo');
+
+const PASSWORD = 'test-password-123';
+const YEAR = new Date().getFullYear() + 1;
+
+async function login(app, email, password = PASSWORD) {
+  const agent = request.agent(app);
+  const csrf = (await agent.get('/login')).text.match(/name="_csrf" value="([^"]+)"/)[1];
+  const res = await agent.post('/login').type('form').send({ _csrf: csrf, email, password });
+  return Object.assign(agent, { loginRes: res });
+}
+const csrfOf = async (agent, path) => (await agent.get(path)).text.match(/name="_csrf" value="([^"]+)"/)[1];
+const mailer = () => { const sent = []; return { sent, configured: true, send: async (m) => { sent.push(m); } }; };
+
+test('club accounts keep their contact details, more can be added, and an unused one is reminded once', async () => {
+  const db = openDb(':memory:');
+  await S.ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const mail = mailer();
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: mail, publicUrl: 'https://gms.test' });
+  const clubId = S.createClub(db, { name: 'Acme', affiliate_email: 'acme@club.test', whatsapp: '+6591234567' });
+  const first = await S.createClubAdmin(db, clubId);
+  db.prepare('UPDATE users SET must_change_password = 0 WHERE id = ?').run(first.id);
+  const acme = await login(app, 'acme@club.test', first.password);
+
+  // WhatsApp changes freely; a new affiliate email needs the password and moves the main login.
+  const save = async (fields) => acme.post('/club/details').type('form').send({ _csrf: await csrfOf(acme, '/club/coaches'), ...fields });
+  await save({ affiliate_email: 'acme@club.test', whatsapp: '+65 8123 4567' });
+  assert.equal(db.prepare('SELECT whatsapp FROM clubs WHERE id = ?').get(clubId).whatsapp, '+6581234567');
+  await save({ affiliate_email: 'office@acme.test', whatsapp: '+6581234567', current_password: 'wrong' });
+  assert.equal(db.prepare('SELECT affiliate_email FROM clubs WHERE id = ?').get(clubId).affiliate_email, 'acme@club.test', 'refused without the password');
+  mail.sent.length = 0;
+  await save({ affiliate_email: 'office@acme.test', whatsapp: '+6581234567', current_password: first.password });
+  assert.equal(db.prepare('SELECT affiliate_email FROM clubs WHERE id = ?').get(clubId).affiliate_email, 'office@acme.test');
+  assert.equal(db.prepare('SELECT email FROM users WHERE id = ?').get(first.id).email, 'office@acme.test');
+  assert.deepEqual(mail.sent.map((m) => m.to), ['acme@club.test'], 'the old address is told');
+
+  // An admin adds a second account with its own email, and resets either one's password.
+  const admin = await login(app, 'admin@test.test');
+  mail.sent.length = 0;
+  await admin.post(`/admin/clubs/${clubId}/accounts`).type('form').send({ _csrf: await csrfOf(admin, '/admin/clubs'), email: 'second@acme.test' });
+  const second = db.prepare("SELECT * FROM users WHERE email = 'second@acme.test'").get();
+  assert.deepEqual([second.full_name, second.club_admin, second.club_id, second.must_change_password], ['Acme Admin 2', 1, clubId, 1]);
+  assert.match(mail.sent[0].text, /One-time password: \S+/);
+  await admin.post(`/admin/clubs/${clubId}/accounts`).type('form').send({ _csrf: await csrfOf(admin, '/admin/clubs'), email: 'office@acme.test' });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE club_admin = 1").get().n, 2, 'a taken email is refused');
+  // A new affiliate email from the admin moves only the main account's login.
+  await admin.post(`/admin/clubs/${clubId}`).type('form').send({ _csrf: await csrfOf(admin, '/admin/clubs'), name: 'Acme', affiliate_email: 'hq@acme.test', whatsapp: '+6581234567' });
+  assert.deepEqual(db.prepare('SELECT email FROM users WHERE club_admin = 1 ORDER BY id').all().map((u) => u.email), ['hq@acme.test', 'second@acme.test']);
+
+  // Reminders: once, three days after the invite, only while the one-time password is unused.
+  mail.sent.length = 0;
+  assert.equal(await sendClubAccountReminders({ db, mailer: mail, publicUrl: 'https://gms.test' }), 0, 'too soon');
+  db.prepare("UPDATE users SET invited_at = datetime('now', '-4 days') WHERE id = ?").run(second.id);
+  assert.equal(await sendClubAccountReminders({ db, mailer: mail, publicUrl: 'https://gms.test' }), 1);
+  assert.equal(mail.sent[0].to, 'second@acme.test');
+  assert.match(mail.sent[0].text, /hasn't been used yet[\s\S]*\/forgot-password/);
+  assert.equal(await sendClubAccountReminders({ db, mailer: mail, publicUrl: 'https://gms.test' }), 0, 'only once');
+  // A new password starts the wait again.
+  await admin.post(`/admin/clubs/${clubId}/accounts/${second.id}/password`).type('form').send({ _csrf: await csrfOf(admin, '/admin/clubs') });
+  assert.equal(db.prepare('SELECT invite_reminded_at FROM users WHERE id = ?').get(second.id).invite_reminded_at, null);
+});
+
+test('a new draft can start from a past competition, and deadline reminders name athletes held up by a card', async () => {
+  const db = openDb(':memory:');
+  await S.ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const mail = mailer();
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: mail, publicUrl: 'https://gms.test' });
+  const pastId = S.createCompetition(db, { name: 'Spring Open', event_date: `${YEAR}-04-01`, registration_deadline: `${YEAR}-03-01`, venue: 'Big Hall', description: 'Our yearly open.', events: 'both' });
+  db.prepare("UPDATE competitions SET bout_courts = 5, bout_minutes = 7, court_order = 'poomsae' WHERE id = ?").run(pastId);
+  db.prepare("UPDATE age_groups SET name = 'Little Tigers' WHERE competition_id = ? AND min_age = (SELECT MIN(min_age) FROM age_groups WHERE competition_id = ?)").run(pastId, pastId);
+  S.saveCompetitionLogo(db, pastId, { data: png(64, () => [9, 9, 9, 255]), contentType: 'image/png' });
+
+  const admin = await login(app, 'admin@test.test');
+  const form = (await admin.get(`/admin/competitions/new?from=${pastId}`)).text;
+  assert.match(form, /Starting from Spring Open/);
+  assert.match(form, /value="Big Hall"/);
+  assert.match(form, new RegExp(`name="copy_from" value="${pastId}"`));
+  const created = await admin.post('/admin/competitions').field('_csrf', await csrfOf(admin, '/admin/competitions/new')).field('copy_from', String(pastId))
+    .field('name', 'Autumn Open').field('event_dates', `${YEAR}-10-01`).field('registration_deadline', `${YEAR}-09-01`).field('registration_deadline_time', '23:59')
+    .field('venue', 'Big Hall').field('description', 'Our yearly open.').field('age_basis', 'event').field('events', 'both').field('poomsae_format', 'score').field('poomsae_cut', '8');
+  const newId = Number(created.headers.location.match(/competitions\/(\d+)\/files/)[1]);
+  const fresh = db.prepare('SELECT * FROM competitions WHERE id = ?').get(newId);
+  assert.deepEqual([fresh.status, fresh.bout_courts, fresh.bout_minutes, fresh.court_order], ['draft', 5, 7, 'poomsae']);
+  const setupOf = (id) => S.loadDivisionSetup(db, id);
+  assert.ok(setupOf(newId).ageGroups.some((g) => g.name === 'Little Tigers'));
+  assert.deepEqual(setupOf(newId).weightClasses.map((w) => [w.gender, w.label]), setupOf(pastId).weightClasses.map((w) => [w.gender, w.label]));
+  assert.equal(setupOf(newId).poomsaeAgeGroups.length, setupOf(pastId).poomsaeAgeGroups.length);
+  assert.ok(S.getCompetitionLogo(db, newId), 'logo copied');
+
+  // Reminders: each coach's email names their own club's athletes still held up by a card.
+  saveSettings(db, { require_document: '1' });
+  const tigers = S.createClub(db, { name: 'Tigers' });
+  const lions = S.createClub(db, { name: 'Lions' });
+  const coachOf = async (email, clubId) => { const id = await S.createCoachAccount(db, { full_name: email, phone: '', email, password: PASSWORD }); db.prepare('UPDATE users SET club_id = ? WHERE id = ?').run(clubId, id); };
+  await coachOf('tiger@test.test', tigers);
+  await coachOf('lion@test.test', lions);
+  db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Nia', 'Cardless', 'F', '2012-05-01', 1)").run(tigers);
+  const soon = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  db.prepare("UPDATE competitions SET status = 'open', registration_deadline = ?, registration_deadline_time = '23:59' WHERE id = ?").run(soon, newId);
+  mail.sent.length = 0;
+  await sendDeadlineReminders({ db, mailer: mail, publicUrl: 'https://gms.test' });
+  const to = (email) => mail.sent.find((m) => m.to === email).text;
+  assert.match(to('tiger@test.test'), /no card yet[\s\S]*- Nia Cardless[\s\S]*\/club\/fighters\/upload/);
+  assert.doesNotMatch(to('lion@test.test'), /Cardless|no card yet/);
+});
+
+test('an official account made for particular competitions expires after the last of them', async () => {
+  const db = openDb(':memory:');
+  await S.ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: mailer() });
+  const id = S.createCompetition(db, { name: 'Now Cup', event_date: S.today(), registration_deadline: S.today(), venue: 'Hall' });
+  const official = await S.createOfficialAccount(db, { account_name: 'Mat 1 station', password: PASSWORD, competitions: [id] });
+  await S.createOfficialAccount(db, { account_name: 'Every station', password: PASSWORD });
+  const ref = await login(app, 'Mat 1 station');
+  assert.equal(ref.loginRes.status, 302, 'works on its competition day');
+  assert.equal((await ref.get('/official')).status, 200);
+
+  // The day after its last day, its session ends and logging in again is refused.
+  db.prepare("UPDATE competition_dates SET event_date = date('now', '-1 day') WHERE competition_id = ?").run(id);
+  const after = await ref.get('/official');
+  assert.equal(after.status, 302);
+  assert.match((await ref.get('/login')).text, /This account has expired/);
+  const again = await login(app, 'Mat 1 station');
+  assert.equal(again.loginRes.status, 403);
+  // Accounts for all competitions never expire; Accounts shows which one did.
+  assert.equal((await login(app, 'Every station')).loginRes.status, 302);
+  const admin = await login(app, 'admin@test.test');
+  assert.match((await admin.get('/admin/accounts?type=official')).text, /Mat 1 station[\s\S]*?Expired<\/span>/);
+  // A competition still to come renews it.
+  const next = S.createCompetition(db, { name: 'Next Cup', event_date: `${YEAR}-01-10`, registration_deadline: `${YEAR}-01-01`, venue: 'Hall' });
+  db.prepare('UPDATE users SET official_competitions = ? WHERE id = ?').run(JSON.stringify([id, next]), official);
+  assert.equal((await login(app, 'Mat 1 station')).loginRes.status, 302);
+});

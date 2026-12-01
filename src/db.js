@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS users (
   -- A club's own account (v38): a coach of its club who also approves, rejects and removes
   -- that club's coaches. It can't leave the club or be removed from it.
   club_admin INTEGER NOT NULL DEFAULT 0,
+  -- When a club account's one-time password was last sent, and when it was reminded to log in (v39).
+  invited_at TEXT,
+  invite_reminded_at TEXT,
   -- Officials: a shared station account's login name ("Weigh-in station"), unique ignoring
   -- case; what it may do (JSON list of OFFICIAL_PERMISSIONS keys); which competitions (JSON
   -- list of ids, NULL for all); where it lands (a station, see officialStations); and the
@@ -1084,6 +1087,17 @@ function migrateClubAccounts(db) {
   })();
 }
 
+// v39: when each club account was invited and reminded, for the "still hasn't logged in" reminder.
+// Club accounts still on their one-time password count from when they were made.
+function migrateClubInvites(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'users', 'invited_at', 'TEXT');
+    addColumnIfMissing(db, 'users', 'invite_reminded_at', 'TEXT');
+    db.prepare('UPDATE users SET invited_at = created_at WHERE club_admin = 1 AND must_change_password = 1 AND invited_at IS NULL').run();
+    db.pragma('user_version = 39');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1123,6 +1137,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 36) migrateCardHashes(db);
   if (db.pragma('user_version', { simple: true }) < 37) migrateLanguage(db);
   if (db.pragma('user_version', { simple: true }) < 38) migrateClubAccounts(db);
+  if (db.pragma('user_version', { simple: true }) < 39) migrateClubInvites(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

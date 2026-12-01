@@ -37,11 +37,12 @@ const {
   REGISTRATION_SELECT,
 } = require('../services');
 const { POOMSAE_EVENTS, hasKyorugi, hasPoomsae, placeEntry, entryResult } = require('../poomsae');
-const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved } = require('../notifications');
+const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved, notifyAccountChange } = require('../notifications');
 const { documentLabel, documentTypeFor, acceptedDocument, acceptedDocumentText, cardPictureProblem, detectIconType, detectPhotoType, sendDocument, sendPhoto, MAX_ICON_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES } = require('../documents');
 const { sheet, sendXlsx } = require('../exports');
 const { writeBoutListPdf } = require('../boutlistPdf');
-const { clean, toArray, requireRole, notFound, wrap } = require('./helpers');
+const bcrypt = require('bcryptjs');
+const { clean, toArray, requireRole, notFound, wrap, readWhatsapp } = require('./helpers');
 const { COLUMNS, MAX_IMPORT_ROWS, ImportError, readRows, previewImport, templateXlsx, templateCsv } = require('../athleteImport');
 
 const router = express.Router();
@@ -166,8 +167,40 @@ router.get('/coaches', clubAdminOnly, (req, res) => {
        WHERE a.status = 'pending' AND a.club_id = ? ORDER BY a.id`
     ).all(req.user.club_id),
     coaches: db.prepare("SELECT id, full_name, email, phone, club_admin FROM users WHERE role = 'coach' AND club_id = ? ORDER BY club_admin DESC, full_name").all(req.user.club_id),
+    club: db.prepare('SELECT affiliate_email, whatsapp FROM clubs WHERE id = ?').get(req.user.club_id),
   });
 });
+
+// The club's contact details. A new affiliate email moves the club's main account's login
+// with it, so it needs this account's password, and the old address is told.
+router.post('/details', clubAdminOnly, wrap(async (req, res) => {
+  const { db, notify } = req.app.locals;
+  const back = '/club/coaches#club-details';
+  const club = db.prepare('SELECT * FROM clubs WHERE id = ?').get(req.user.club_id);
+  const email = clean(req.body.affiliate_email, 254).toLowerCase();
+  const whatsapp = readWhatsapp(req.body.whatsapp);
+  const fail = (message) => { req.flash('error', message); return res.redirect(back); };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Enter a valid affiliate email.');
+  if (!whatsapp) return fail('Enter the WhatsApp number with its country code, for example +65 9123 4567.');
+  const emailChanged = email !== club.affiliate_email;
+  if (emailChanged) {
+    const me = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+    if (!(await bcrypt.compare(String(req.body.current_password || ''), me.password_hash))) return fail('Enter your current password to change the affiliate email.');
+    const main = db.prepare('SELECT id FROM users WHERE club_admin = 1 AND club_id = ? AND email = ?').get(club.id, club.affiliate_email);
+    if (db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(email, main ? main.id : 0)) return fail('That affiliate email already has an account on the site. Use another email for the club account.');
+    db.transaction(() => {
+      db.prepare('UPDATE clubs SET affiliate_email = ?, whatsapp = ? WHERE id = ?').run(email, whatsapp, club.id);
+      if (main) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, main.id);
+    })();
+    if (club.affiliate_email) notifyAccountChange(notify, club.affiliate_email, (t) => t('The affiliate email of {club} was changed to {email}, and its club account now logs in with it.', { club: club.name, email }));
+  } else {
+    db.prepare('UPDATE clubs SET whatsapp = ? WHERE id = ?').run(whatsapp, club.id);
+  }
+  const changed = [emailChanged ? `affiliate email to ${email}` : '', whatsapp !== club.whatsapp ? 'WhatsApp number' : ''].filter(Boolean);
+  if (changed.length > 0) req.logActivity('club.updated', `Changed ${club.name}: ${changed.join(', ')}`);
+  req.flash('success', emailChanged ? 'Club details saved. The club account now logs in with the new affiliate email.' : 'Club details saved.');
+  return res.redirect(back);
+}));
 
 // A pending application to this club, or null.
 const ownApplication = (req) => req.app.locals.db.prepare(

@@ -40,8 +40,23 @@
   <%- include('../partials/errors') %>
   <% if (locked) { %><div class="notice info">Clubs have registered, so the events, first event day and age rule are locked. You can still add or remove later days.</div><% } %>
   <% const creating = action === '/admin/competitions'; %>
+  <% if (creating && locals.pastCompetitions && pastCompetitions.length > 0) { %>
+    <%# Start a new draft from a past one: this fills the form below; saving copies the rest of its setup. %>
+    <form class="filters start-from" method="get" action="/admin/competitions/new">
+      <div>
+        <label for="start-from">Start from</label>
+        <select id="start-from" name="from">
+          <option value="">A blank competition (the Settings defaults)</option>
+          <% pastCompetitions.forEach((p) => { %><option value="<%= p.id %>"<%= locals.from && from.id === p.id ? ' selected' : '' %>><%= p.name %> (<%= p.event_date %>)</option><% }) %>
+        </select>
+      </div>
+      <div class="actions"><button class="btn secondary" type="submit">Use its setup</button></div>
+    </form>
+    <% if (locals.from) { %><div class="notice info">Starting from <%= from.name %>: its details are filled in below, and saving also copies its age and weight classes, poomsae age groups, schedule settings and logo. Give it a new name and dates.</div><% } %>
+  <% } %>
   <form method="post" action="<%= action %>"<%- creating ? ' enctype="multipart/form-data"' : '' %>>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <% if (creating && locals.from) { %><input type="hidden" name="copy_from" value="<%= from.id %>"><% } %>
     <div class="field">
       <label for="name">Competition name</label>
       <input id="name" name="name" value="<%= competition.name || '' %>" required>

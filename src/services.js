@@ -246,6 +246,31 @@ function saveDivisionSetup(db, competitionId, { ageGroups, beltGroups }) {
   })();
 }
 
+// What a new draft takes from a past competition besides its form: the schedule settings.
+const COPIED_SETTINGS = ['bout_courts', 'bout_start', 'bout_minutes', 'bout_rest_minutes', 'poomsae_courts', 'poomsae_start', 'poomsae_minutes', 'poomsae_rest_minutes', 'poomsae_judges', 'court_order', 'court_mode'];
+
+// Starts a new draft from a past competition: its age groups and weight classes, belt
+// groups, poomsae age groups (with their designated poomsae), schedule settings and,
+// unless the draft has its own, its logo. Entries, draws, files and photos stay behind.
+// Only for a draft without entries, as saveDivisionSetup requires.
+function copyCompetitionSetup(db, fromId, toId) {
+  const from = loadDivisionSetup(db, fromId);
+  const limits = (ageGroupId, gender) => from.weightClasses
+    .filter((w) => w.age_group_id === ageGroupId && w.gender === gender)
+    .map((w) => w.label.replace(/\s*kg$/, '')).join(',');
+  db.transaction(() => {
+    saveDivisionSetup(db, toId, {
+      ageGroups: from.ageGroups.map((g) => ({ name: g.name, min_age: g.min_age, max_age: g.max_age, male: limits(g.id, 'M'), female: limits(g.id, 'F') })),
+      beltGroups: from.beltGroups.map(({ name, min_rank, max_rank }) => ({ name, min_rank, max_rank })),
+    });
+    savePoomsaeAgeGroups(db, toId, from.poomsaeAgeGroups.map((g) => ({ name: g.name, min_age: g.min_age, max_age: g.max_age, family: g.family, designated: JSON.parse(g.designated || '[]') })));
+    const source = db.prepare(`SELECT ${COPIED_SETTINGS.join(', ')} FROM competitions WHERE id = ?`).get(fromId);
+    db.prepare(`UPDATE competitions SET ${COPIED_SETTINGS.map((c) => `${c} = @${c}`).join(', ')} WHERE id = @id`).run({ ...source, id: toId });
+    const logo = getCompetitionLogo(db, fromId);
+    if (logo && !getCompetitionLogo(db, toId)) saveCompetitionLogo(db, toId, { data: logo.data, contentType: logo.content_type });
+  })();
+}
+
 // Replaces a competition's poomsae age groups. Validate first. Locked, like the
 // kyorugi setup, once entries exist.
 function savePoomsaeAgeGroups(db, competitionId, groups) {
@@ -3012,17 +3037,21 @@ function createClub(db, { name, city = '', country = '', affiliate_email = '', w
 // A club's own account: a coach of the club that also manages its coaches. It logs in with
 // the club's affiliate email and an emailed one-time password, which it must replace at
 // once. Named after the club, numbered in case a club ever has more ("Acme Admin 1").
-// Returns { id, name, password }, or null when the club has no affiliate email.
-async function createClubAdmin(db, clubId) {
+// The first logs in with the club's affiliate email; an admin can add more, each with its own
+// email (email). Returns { id, name, password }, or null when there's no email to use.
+async function createClubAdmin(db, clubId, email = null) {
   const club = db.prepare('SELECT id, name, affiliate_email FROM clubs WHERE id = ?').get(clubId);
-  if (!club || !club.affiliate_email) return null;
+  const login = email || (club && club.affiliate_email);
+  if (!club || !login) return null;
   const password = oneTimePassword();
   const hash = await bcrypt.hash(password, PASSWORD_COST);
-  const number = db.prepare('SELECT COUNT(*) AS n FROM users WHERE club_admin = 1 AND club_id = ?').get(clubId).n + 1;
+  // Numbered past the highest so far, so a removed Admin 2 never leaves two Admin 3s.
+  const number = db.prepare("SELECT full_name FROM users WHERE club_admin = 1 AND club_id = ?").all(clubId)
+    .reduce((most, u) => Math.max(most, Number((u.full_name.match(/ Admin (\d+)$/) || [])[1] || 0)), 0) + 1;
   const name = `${club.name} Admin ${number}`;
   const id = Number(db.prepare(
-    "INSERT INTO users (email, password_hash, role, full_name, club_id, club_admin, must_change_password) VALUES (?, ?, 'coach', ?, ?, 1, 1)"
-  ).run(club.affiliate_email, hash, name, clubId).lastInsertRowid);
+    "INSERT INTO users (email, password_hash, role, full_name, club_id, club_admin, must_change_password, invited_at) VALUES (?, ?, 'coach', ?, ?, 1, 1, datetime('now'))"
+  ).run(login, hash, name, clubId).lastInsertRowid);
   return { id, name, password };
 }
 
@@ -3034,7 +3063,7 @@ async function resetClubAdminPassword(db, userId) {
   const password = oneTimePassword();
   const hash = await bcrypt.hash(password, PASSWORD_COST);
   db.transaction(() => {
-    db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?').run(hash, account.id);
+    db.prepare("UPDATE users SET password_hash = ?, must_change_password = 1, invited_at = datetime('now'), invite_reminded_at = NULL WHERE id = ?").run(hash, account.id);
     db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(account.id);
   })();
   return { name: account.full_name, email: account.email, password };
@@ -3095,6 +3124,19 @@ function officialAccess(user) {
   try { permissions = JSON.parse(user.official_permissions || '[]'); } catch (error) { permissions = []; }
   try { competitions = user.official_competitions ? JSON.parse(user.official_competitions) : null; } catch (error) { competitions = []; }
   return { permissions: new Set(permissions.filter((p) => OFFICIAL_PERMISSIONS[p])), competitions: competitions ? new Set(competitions.map(Number)) : null };
+}
+
+// An official account made for particular competitions expires the day after the last day
+// of the last of them (or when none of them is left). Accounts for all competitions, and
+// admins and coaches, never do. Adding a competition still to come renews it.
+function officialExpired(db, user) {
+  if (!user || user.role !== 'official' || !user.official_competitions) return false;
+  const { competitions } = officialAccess(user);
+  if (!competitions) return false;
+  const ids = [...competitions];
+  if (ids.length === 0) return false;
+  const last = db.prepare(`SELECT MAX(event_date) AS day FROM competition_dates WHERE competition_id IN (${ids.map(() => '?').join(',')})`).get(...ids).day;
+  return !last || last < today();
 }
 
 // Checks an official account's form: { values, errors }. account_name is how the station
@@ -3331,6 +3373,8 @@ function cleanUpDocuments(db, days) {
 }
 
 module.exports = {
+  officialExpired,
+  copyCompetitionSetup,
   liveDayOf,
   OFFICIAL_PERMISSIONS,
   readStation,

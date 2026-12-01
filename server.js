@@ -4,7 +4,7 @@ const { openDb } = require('./src/db');
 const { createApp } = require('./src/app');
 const { createMailer } = require('./src/mailer');
 const { ensureAdmin, cleanUpDocuments } = require('./src/services');
-const { sendDeadlineReminders } = require('./src/notifications');
+const { sendDeadlineReminders, sendClubAccountReminders } = require('./src/notifications');
 const { sendOffsite, offsiteConfig, encryptionKey } = require('./src/offsite');
 const { defaultBackupDir, runDailyBackup, restoreBackup, DEFAULT_KEEP } = require('./src/backups');
 const { loadSettings, applyTimeZone, backupKeep } = require('./src/settings');
@@ -128,6 +128,7 @@ async function main() {
 
   const checkReminders = () => {
     sendDeadlineReminders({ db, mailer, publicUrl }).catch((error) => console.error('Deadline reminders failed:', error.message));
+    sendClubAccountReminders({ db, mailer, publicUrl }).catch((error) => console.error('Club account reminders failed:', error.message));
     // Old athlete documents go once the Settings page sets how long to keep them.
     const days = loadSettings(db).documentRetentionDays;
     const removed = days ? cleanUpDocuments(db, days) : 0;

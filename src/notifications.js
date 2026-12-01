@@ -238,8 +238,26 @@ function notifyBoutListPublished(ctx, competition) {
   }));
 }
 
+// A club's athletes still held up by their card before a deadline: those with no card yet
+// (they can't be entered while documents are required) and those whose entry here was
+// rejected over their card. Names only, at most 30 of each.
+function cardHoldUps(db, competitionId, clubId) {
+  const names = (rows) => rows.map((r) => `${r.first_name} ${r.last_name}`);
+  const missing = loadSettings(db).requireDocument
+    ? names(db.prepare('SELECT first_name, last_name FROM fighters f WHERE f.club_id = ? AND NOT EXISTS (SELECT 1 FROM fighter_documents d WHERE d.fighter_id = f.id) ORDER BY last_name, first_name LIMIT 30').all(clubId))
+    : [];
+  const refused = names(db.prepare(
+    `SELECT DISTINCT f.first_name, f.last_name FROM fighters f WHERE f.club_id = ? AND (
+       f.id IN (SELECT fighter_id FROM registrations WHERE competition_id = ? AND status = 'rejected' AND card_problem = 1)
+       OR f.id IN (SELECT m.fighter_id FROM poomsae_members m JOIN poomsae_entries e ON e.id = m.entry_id WHERE e.competition_id = ? AND e.status = 'rejected' AND e.card_problem = 1))
+     ORDER BY f.last_name, f.first_name LIMIT 30`
+  ).all(clubId, competitionId, competitionId));
+  return { missing, refused };
+}
+
 // Reminds every approved coach once, when a deadline is within the days set on
-// the Settings page (3 unless changed).
+// the Settings page (3 unless changed). Each coach's email also names their own club's
+// athletes still held up by a card (cardHoldUps).
 async function sendDeadlineReminders(ctx, now = Date.now()) {
   const { db } = ctx;
   const window = loadSettings(db).reminderDays * DAY_MS;
@@ -251,18 +269,53 @@ async function sendDeadlineReminders(ctx, now = Date.now()) {
   if (due.length === 0) return 0;
   const coachIds = db.prepare("SELECT id FROM users WHERE role = 'coach' AND club_id IS NOT NULL").all().map((u) => u.id);
 
-  const coaches = db.prepare(`SELECT u.email, u.language FROM users u WHERE u.role = 'coach' AND u.club_id IS NOT NULL AND ${wants('reminders')}`).all();
+  const coaches = db.prepare(`SELECT u.email, u.language, u.club_id FROM users u WHERE u.role = 'coach' AND u.club_id IS NOT NULL AND ${wants('reminders')}`).all();
   await Promise.all(
     due.map((competition) => {
       db.prepare("UPDATE competitions SET reminder_sent_at = datetime('now') WHERE id = ?").run(competition.id);
       const closes = (t) => t('Registration for {competition} closes on {deadline}.', { competition: competition.name, deadline: deadlineText(competition, t) });
       addNotifications(db, coachIds, closes, `/club/competitions/${competition.id}`);
-      return sendEach(ctx, coaches, (t) => ({
-        subject: t('Registration closes soon: {competition}', { competition: competition.name }),
-        text: `${closes(t)}\n\n${t('Register your athletes here:')} ${ctx.publicUrl}/club/competitions/${competition.id}`,
-      }));
+      const holdUps = new Map();
+      const holdUpsOf = (clubId) => (holdUps.has(clubId) ? holdUps.get(clubId) : holdUps.set(clubId, cardHoldUps(db, competition.id, clubId)).get(clubId));
+      return Promise.all(coaches.map((coach) => sendEach(ctx, [coach], (t) => {
+        const { missing, refused } = holdUpsOf(coach.club_id);
+        const list = (names) => names.map((n) => `- ${n}`).join('\n');
+        const cards = [
+          missing.length > 0 ? `${t("These athletes have no card yet, so they can't be entered until it's uploaded:")}\n${list(missing)}` : '',
+          refused.length > 0 ? `${t("These athletes' entries were rejected over their card. A new card puts them back for review:")}\n${list(refused)}` : '',
+          missing.length + refused.length > 0 ? `${t('Upload cards here:')} ${ctx.publicUrl}/club/fighters/upload` : '',
+        ].filter(Boolean);
+        return {
+          subject: t('Registration closes soon: {competition}', { competition: competition.name }),
+          text: [`${closes(t)}\n\n${t('Register your athletes here:')} ${ctx.publicUrl}/club/competitions/${competition.id}`, ...cards].join('\n\n'),
+        };
+      })));
     })
   );
+  return due.length;
+}
+
+// A club account still on its one-time password a few days after it was sent gets one
+// reminder. The password itself can't be sent again (only its hash is kept), so the email
+// points to Forgot password. A new password from an admin starts the wait again.
+const CLUB_INVITE_REMINDER_DAYS = 3;
+async function sendClubAccountReminders(ctx) {
+  const { db } = ctx;
+  const due = db.prepare(
+    `SELECT u.id, u.email, u.language, u.full_name, u.invited_at, c.name AS club FROM users u JOIN clubs c ON c.id = u.club_id
+     WHERE u.club_admin = 1 AND u.must_change_password = 1 AND u.invite_reminded_at IS NULL AND u.invited_at <= datetime('now', ?)`
+  ).all(`-${CLUB_INVITE_REMINDER_DAYS} days`);
+  for (const account of due) {
+    db.prepare("UPDATE users SET invite_reminded_at = datetime('now') WHERE id = ?").run(account.id);
+    await sendEach(ctx, [account], (t) => ({
+      subject: t('Your club account for {club} is waiting', { club: account.club }),
+      text: [
+        t("{name}, the club account for {club}, hasn't been used yet.", { name: account.full_name, club: account.club }),
+        t('Log in at {link} with this email and the one-time password sent on {date}.', { link: `${ctx.publicUrl}/login`, date: account.invited_at.slice(0, 10) }),
+        t("Can't find it? Choose a new password here: {link}", { link: `${ctx.publicUrl}/forgot-password` }),
+      ].join('\n\n'),
+    }));
+  }
   return due.length;
 }
 
@@ -331,4 +384,6 @@ module.exports = {
   notifyPoomsaePublished,
   notifyBoutListPublished,
   sendDeadlineReminders,
+  sendClubAccountReminders,
+  CLUB_INVITE_REMINDER_DAYS,
 };

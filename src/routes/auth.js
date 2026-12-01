@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
-const { createCoachAccount, createPasswordReset, findPasswordReset, completePasswordReset, PASSWORD_COST, loginQrUser, stationPath } = require('../services');
+const { officialExpired, createCoachAccount, createPasswordReset, findPasswordReset, completePasswordReset, PASSWORD_COST, loginQrUser, stationPath } = require('../services');
 const { sendPasswordReset } = require('../notifications');
 const { logActivity } = require('../activity');
 const { clean, wrap, homeFor, afterLogin, passwordError } = require('./helpers');
@@ -30,6 +30,8 @@ const authLimiter = rateLimit({
     });
   },
 });
+
+const EXPIRED = 'This account has expired: the competitions it was made for have ended. Ask the organiser to renew it.';
 
 function startSession(req, userId, callback) {
   const { returnTo } = req.session;
@@ -61,6 +63,9 @@ router.post(
     if (!user || !valid) {
       return res.status(401).render('login', { title: 'Log in', email: clean(req.body.email, 200), error: 'Incorrect email, account name or password.' });
     }
+    if (officialExpired(req.app.locals.db, user)) {
+      return res.status(403).render('login', { title: 'Log in', email: clean(req.body.email, 200), error: EXPIRED });
+    }
     if (user.totp_secret) {
       // Not logged in yet: the code page finishes it.
       const { returnTo } = req.session;
@@ -80,6 +85,7 @@ router.post(
 router.get('/login/qr/:token', (req, res, next) => {
   const { db } = req.app.locals;
   const user = loginQrUser(db, req.params.token);
+  if (user && officialExpired(db, user)) return res.status(403).render('login', { title: 'Log in', email: '', error: EXPIRED });
   if (!user) {
     return res.status(401).render('login', {
       title: 'Log in',

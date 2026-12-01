@@ -2,19 +2,12 @@
 const express = require('express');
 const { createClub, createClubAdmin, resetClubAdminPassword, saveClubIcon, approveApplication, rejectApplication, removeCoach } = require('../services');
 const { notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved, sendClubAccountInvite } = require('../notifications');
-const { clean, requireRole, notFound, wrap } = require('./helpers');
+const { clean, requireRole, notFound, wrap, readWhatsapp } = require('./helpers');
 const { COUNTRY_OPTIONS, readCountry } = require('../countries');
 const { detectIconType } = require('../documents');
 
 const router = express.Router();
 router.use(requireRole('admin'));
-
-// A WhatsApp number with its country code, kept as "+6591234567". Spaces, dashes,
-// dots and brackets are dropped; a leading 00 counts as +.
-function readWhatsapp(value) {
-  const digits = clean(value, 40).replace(/[\s().-]/g, '').replace(/^00/, '+');
-  return /^\+?\d{8,15}$/.test(digits) ? `+${digits.replace(/^\+/, '')}` : null;
-}
 
 // The club form. A new club needs its affiliate email and WhatsApp number; a club made
 // before them (requireContact false) may leave them blank until an admin fills them in.
@@ -38,13 +31,15 @@ function emailTaken(db, email, exceptUserId = 0) {
 
 // Makes the club's own account and emails its one-time password to the affiliate email.
 // Without email set up, the admin is shown the password once instead, so it isn't lost.
-async function openClubAccount(req, clubId) {
-  const { db, notify } = req.app.locals;
-  const account = await createClubAdmin(db, clubId);
+// email: for another account beyond the first, which uses the affiliate email.
+async function openClubAccount(req, clubId, email = null) {
+  const { db } = req.app.locals;
+  const account = await createClubAdmin(db, clubId, email);
   if (!account) return;
   const club = db.prepare('SELECT name, affiliate_email FROM clubs WHERE id = ?').get(clubId);
-  req.logActivity('club.account_created', `Created ${account.name}, the club account for ${club.name} (${club.affiliate_email})`);
-  await deliverPassword(req, { email: club.affiliate_email, name: account.name, club: club.name, password: account.password });
+  const login = email || club.affiliate_email;
+  req.logActivity('club.account_created', `Created ${account.name}, a club account for ${club.name} (${login})`);
+  await deliverPassword(req, { email: login, name: account.name, club: club.name, password: account.password });
 }
 
 async function deliverPassword(req, { email, name, club, password }) {
@@ -114,9 +109,11 @@ router.post('/:id(\\d+)', wrap(async (req, res) => {
   if (!club) return notFound(res);
   // A club made before affiliate emails may stay without them; once it has them, they stay.
   const { values, errors } = readClub(req.body, { requireContact: Boolean(club.affiliate_email) });
-  const account = db.prepare('SELECT id FROM users WHERE club_admin = 1 AND club_id = ? ORDER BY id').get(id);
+  // The club's main account logs in with the affiliate email; any others keep their own.
+  const main = club.affiliate_email ? db.prepare('SELECT id FROM users WHERE club_admin = 1 AND club_id = ? AND email = ?').get(id, club.affiliate_email) : null;
+  const hasAccount = Boolean(db.prepare('SELECT 1 FROM users WHERE club_admin = 1 AND club_id = ?').get(id));
   if (nameTaken(db, values.name, id)) errors.push('A club with this name already exists.');
-  if (values.affiliate_email !== club.affiliate_email && emailTaken(db, values.affiliate_email, account ? account.id : 0)) {
+  if (values.affiliate_email !== club.affiliate_email && emailTaken(db, values.affiliate_email, main ? main.id : 0)) {
     errors.push('That affiliate email already has an account on the site. Use another email for the club account.');
   }
   if (errors.length > 0) {
@@ -126,8 +123,8 @@ router.post('/:id(\\d+)', wrap(async (req, res) => {
   db.transaction(() => {
     db.prepare('UPDATE clubs SET name = ?, country = ?, affiliate_email = ?, whatsapp = ? WHERE id = ?')
       .run(values.name, values.country, values.affiliate_email, values.whatsapp, id);
-    // The club account logs in with the club's affiliate email, so it follows a change.
-    if (account && values.affiliate_email !== club.affiliate_email) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(values.affiliate_email, account.id);
+    // The main club account logs in with the club's affiliate email, so it follows a change.
+    if (main && values.affiliate_email !== club.affiliate_email) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(values.affiliate_email, main.id);
   })();
   const changes = [
     values.name !== club.name || values.country !== club.country ? `${club.name}${club.country ? ` (${club.country})` : ''} to ${values.name}${values.country ? ` (${values.country})` : ''}` : '',
@@ -136,16 +133,28 @@ router.post('/:id(\\d+)', wrap(async (req, res) => {
   ].filter(Boolean);
   if (changes.length > 0) req.logActivity('club.updated', `Changed club ${club.name}: ${changes.join(', ')}`);
   req.flash('success', 'Club updated.');
-  if (!account && values.affiliate_email) await openClubAccount(req, id);
+  if (!hasAccount && values.affiliate_email) await openClubAccount(req, id);
   return res.redirect('/admin/clubs');
 }));
 
-// A new one-time password for the club account, emailed to the affiliate email.
-router.post('/:id(\\d+)/account/password', wrap(async (req, res) => {
+// Another club account for a club that needs more than one, with its own email.
+router.post('/:id(\\d+)/accounts', wrap(async (req, res) => {
   const { db } = req.app.locals;
   const club = db.prepare('SELECT * FROM clubs WHERE id = ?').get(Number(req.params.id));
   if (!club) return notFound(res);
-  const account = db.prepare('SELECT id FROM users WHERE club_admin = 1 AND club_id = ? ORDER BY id').get(club.id);
+  const email = clean(req.body.email, 254).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) req.flash('error', 'Enter a valid email for the new club account.');
+  else if (emailTaken(db, email)) req.flash('error', 'That email already has an account on the site. Use another email for the club account.');
+  else await openClubAccount(req, club.id, email);
+  return res.redirect('/admin/clubs');
+}));
+
+// A new one-time password for one club account, emailed to its own address.
+router.post('/:id(\\d+)/accounts/:userId(\\d+)/password', wrap(async (req, res) => {
+  const { db } = req.app.locals;
+  const club = db.prepare('SELECT * FROM clubs WHERE id = ?').get(Number(req.params.id));
+  if (!club) return notFound(res);
+  const account = db.prepare('SELECT id FROM users WHERE id = ? AND club_admin = 1 AND club_id = ?').get(Number(req.params.userId), club.id);
   const reset = account && await resetClubAdminPassword(db, account.id);
   if (!reset) return notFound(res);
   req.logActivity('club.account_password', `Sent ${reset.name} a new one-time password`);

@@ -103,7 +103,7 @@ test('a new club gets its own account, which logs in, sets its password and appr
 
   // A new one-time password from the admin: the old one stops working and it must change it again.
   sent.length = 0;
-  await admin.post(`/admin/clubs/${club.id}/account/password`).type('form').send({ _csrf: await csrfOf(admin, '/admin/clubs') });
+  await admin.post(`/admin/clubs/${club.id}/accounts/${account.id}/password`).type('form').send({ _csrf: await csrfOf(admin, '/admin/clubs') });
   const fresh = sent[0].text.match(/One-time password: (\S+)/)[1];
   assert.equal((await login(app, 'acme@club.test', 'acme-own-password-1')).res.headers.location, undefined, 'old password refused');
   assert.equal(db.prepare('SELECT must_change_password FROM users WHERE id = ?').get(account.id).must_change_password, 1);

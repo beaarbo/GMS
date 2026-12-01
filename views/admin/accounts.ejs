@@ -123,7 +123,7 @@
                       <button class="btn danger small" type="submit">Remove</button>
                     </form>
                   <% } %>
-                <% } else if (a.type === 'official') { %><span class="badge open">Official</span>
+                <% } else if (a.type === 'official') { %><span class="badge open">Official</span><% if (a.expired) { %> <span class="badge rejected" title="Its competitions have ended. Add one still to come under Edit to renew it.">Expired</span><% } %>
                   <a class="btn secondary small" href="/admin/accounts/officials/<%= a.id %>">Edit</a>
                   <form class="inline-form" method="post" action="/admin/accounts/officials/<%= a.id %>/remove" data-confirm="Remove <%= a.full_name %>'s official account? They'll be logged out.">
                     <input type="hidden" name="_csrf" value="<%= csrf %>">

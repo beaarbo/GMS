@@ -106,7 +106,7 @@
                 <td><%= coach.email %><br><span class="hint"><%= coach.club_admin && coach.must_change_password ? 'Hasn’t chosen its own password yet' : coach.phone %></span></td>
                 <td>
                   <% if (coach.club_admin) { %>
-                    <form method="post" action="/admin/clubs/<%= club.id %>/account/password" data-confirm="Email <%= coach.full_name %> a new one-time password? Its current password stops working.">
+                    <form method="post" action="/admin/clubs/<%= club.id %>/accounts/<%= coach.id %>/password" data-confirm="Email <%= coach.full_name %> a new one-time password? Its current password stops working.">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
                       <button class="btn secondary small" type="submit">Send a new password</button>
                     </form>
@@ -122,6 +122,17 @@
           </tbody>
         </table>
       </div>
+    <% } %>
+    <% if (club.affiliate_email) { %>
+      <details class="division-edit">
+        <summary>Add another club account</summary>
+        <form class="actions" method="post" action="/admin/clubs/<%= club.id %>/accounts">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input class="note-field" name="email" type="email" placeholder="Their email" aria-label="Email of the new club account for <%= club.name %>" required>
+          <button class="btn secondary small" type="submit">Add club account</button>
+        </form>
+        <p class="hint">For a club with more than one manager. It's named <%= club.name %> Admin and the next number, logs in with this email, and gets its own one-time password there.</p>
+      </details>
     <% } %>
     <details class="division-edit">
       <summary>Edit club</summary>

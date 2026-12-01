@@ -112,4 +112,11 @@ function readPoomsaeAges(body) {
     .map((g) => ({ ...g, min_age: g.minRaw === '' ? NaN : Number(g.minRaw), max_age: g.maxRaw === '' ? NaN : Number(g.maxRaw) }));
 }
 
-module.exports = { clean, toArray, requireRole, requireOwner, homeFor, afterLogin, passwordError, notFound, wrap, readSetup, readPoomsaeAges };
+// A WhatsApp number with its country code, kept as "+6591234567". Spaces, dashes,
+// dots and brackets are dropped; a leading 00 counts as +. null when it isn't one.
+function readWhatsapp(value) {
+  const digits = clean(value, 40).replace(/[\s().-]/g, '').replace(/^00/, '+');
+  return /^\+?\d{8,15}$/.test(digits) ? `+${digits.replace(/^\+/, '')}` : null;
+}
+
+module.exports = { readWhatsapp, clean, toArray, requireRole, requireOwner, homeFor, afterLogin, passwordError, notFound, wrap, readSetup, readPoomsaeAges };

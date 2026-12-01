@@ -68,9 +68,23 @@
   </div>
 </section>
 
+<section class="card" id="club-details">
+  <h2><%= t('Club details') %></h2>
+  <form method="post" action="/club/details">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-row">
+      <div class="field"><label for="club-email"><%= t('Affiliate email') %></label><input id="club-email" name="affiliate_email" type="email" value="<%= club.affiliate_email %>" required></div>
+      <div class="field"><label for="club-whatsapp"><%= t('WhatsApp number') %></label><input id="club-whatsapp" name="whatsapp" type="tel" value="<%= club.whatsapp %>" placeholder="+65 9123 4567" required></div>
+      <div class="field"><label for="club-password"><%= t('Your current password') %> <span class="hint"><%= t('(only to change the email)') %></span></label><input id="club-password" name="current_password" type="password" autocomplete="current-password"></div>
+    </div>
+    <div class="actions"><button class="btn secondary" type="submit"><%= t('Save') %></button></div>
+  </form>
+</section>
+
 <%- include('../partials/how_page', { points: [
   'Coaches sign up on the site, then apply to join the club. You get an email and a notice when one does.',
   'An approved coach can add the club\'s athletes and enter them into competitions. Athletes belong to the club, so they stay when a coach is removed.',
   'Admins can approve and remove the club\'s coaches too.',
+  'The club\'s main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club\'s accounts and admins see the WhatsApp number.',
 ] }) %>
 <%- include('../partials/bottom') %>

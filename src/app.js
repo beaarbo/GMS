@@ -14,7 +14,7 @@ const { logActivity } = require('./activity');
 const { createLiveUpdates } = require('./live');
 const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
 const { MAX_IMPORT_BYTES } = require('./athleteImport');
-const { officialAccess, competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
+const { officialAccess, officialExpired, competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
 const { LANGUAGES, LANGUAGE_COOKIE, isLanguage, localeOf, translator, labelTranslator, pickLanguage, readCookie } = require('./i18n');
 const publicRoutes = require('./routes/public');
 const authRoutes = require('./routes/auth');
@@ -356,7 +356,7 @@ function createApp({
   app.use((req, res, next) => {
     Object.assign(res.locals, baseLocals(req));
     if (req.session.userId) {
-      const user = db
+      let user = db
         .prepare(
           `SELECT u.id, u.email, u.role, u.full_name, u.club_id, c.name AS club_name, u.theme, u.language,
              u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password, u.club_admin,
@@ -366,6 +366,14 @@ function createApp({
            FROM users u LEFT JOIN clubs c ON c.id = u.club_id WHERE u.id = ?`
         )
         .get(req.session.userId);
+      // An official whose competitions have all ended is logged out here, and told why.
+      if (user && user.role === 'official' && officialExpired(db, user)) {
+        delete req.session.userId;
+        req.session.flash = [...(req.session.flash || []), { type: 'error', text: 'This account has expired: the competitions it was made for have ended. Ask the organiser to renew it.' }];
+        // Straight to the login page, where the notice shows (any other page would use it up).
+        if (req.path !== '/login') return res.redirect('/login');
+        user = null;
+      }
       if (user) {
         // What this account may do on competition day, and where (officials only: admins
         // have every permission and competition, coaches none of it matters to).
