@@ -43,20 +43,19 @@
         <span><strong><%= c.poomsae_approved %></strong> approved</span>
       </p>
     <% } %>
-    <%# One button: the competition's next step (competitionStage), or Open when there is none.
-        Its tabs reach every page inside, so the card only adds what the tabs don't: status changes,
-        athlete cards and delete, in the menu. %>
+    <%# One button, View more, into the competition (its tabs reach every page inside, and its
+        next-step bar names what to do). The card names that next step (competitionStage) as text,
+        and its menu only adds what the tabs don't: status changes, athlete cards and delete. %>
     <% const base = `/admin/competitions/${c.id}`; %>
     <% const home = `${base}/${c.status === 'draft' ? 'edit' : c.status === 'open' ? 'registrations' : 'results'}`; %>
     <% const stage = stageOf(c); %>
-    <% const open = stage.next || { href: home, label: 'Open' }; %>
     <% const entries = (c.pending || 0) + (c.approved || 0) + (c.rejected || 0) + c.poomsae_count; %>
+    <% if (stage.next) { %><p class="hint">Next: <%= stage.next.label %></p><% } %>
     <div class="actions">
-      <a class="btn small" href="<%= open.href %>"><%= open.label %></a>
+      <a class="btn small" href="<%= home %>" aria-label="View more about <%= c.name %>">View more</a>
       <details class="menu">
         <summary class="btn secondary small" aria-label="More for <%= c.name %>">⋯</summary>
         <div class="menu-list">
-          <% if (stage.next && stage.next.href.split(/[?#]/)[0] !== home) { %><a href="<%= home %>">Open the competition</a><% } %>
           <% if (c.status !== 'draft') { %>
             <form method="post" action="<%= base %>/status">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -85,7 +84,7 @@
   <section class="card" id="demo">
     <h2>Demo competition</h2>
     <% if (demo) { %>
-      <p class="sub">The demo competition, its three clubs, their coaches and athletes are on the site. Remove them when you've finished showing the site; nothing else is touched.</p>
+      <p class="sub">The demo competition, its clubs, their coaches and athletes are on the site. Remove them when you've finished showing the site; nothing else is touched.</p>
       <form method="post" action="/admin/demo/remove" data-confirm="Remove the demo competition with its clubs, coaches and athletes? This cannot be undone.">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <button class="btn danger" type="submit">Remove demo data</button>

@@ -2158,7 +2158,7 @@ test('the admin dashboard gives an overview, and competitions are managed on the
   // The Competitions page has the cards and New competition, and the menu points there.
   const list = (await admin.get('/admin/competitions')).text;
   assert.match(list, /<a class="btn" href="\/admin\/competitions\/new">New competition<\/a>/);
-  assert.match(list, new RegExp(`id="competition-${compId}"[\\s\\S]*?<a class="btn small" href="/admin/competitions/${compId}/weigh-in">`), 'one button: the next step');
+  assert.match(list, new RegExp(`id="competition-${compId}"[\\s\\S]*?<p class="hint">Next: [^<]+</p>[\\s\\S]*?<a class="btn small" href="/admin/competitions/${compId}/results"[^>]*>View more</a>`), 'one button, View more, with the next step named');
   assert.match(list, /<a href="\/admin\/competitions" aria-current="page">Competitions<\/a>/);
   // A competition's own pages lead back to it.
   assert.match((await admin.get(`/admin/competitions/${compId}/registrations`)).text, /class="breadcrumb"><a href="\/admin\/competitions">Competitions<\/a>/);
