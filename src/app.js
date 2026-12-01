@@ -361,7 +361,8 @@ function createApp({
           `SELECT u.id, u.email, u.role, u.full_name, u.club_id, c.name AS club_name, u.theme, u.language,
              u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password, u.club_admin,
              u.account_name, u.official_permissions, u.official_competitions, u.official_station,
-             (SELECT COUNT(*) FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL) AS unread
+             (SELECT COUNT(*) FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL) AS unread,
+             CASE WHEN u.club_admin = 1 THEN (SELECT COUNT(*) FROM club_applications a WHERE a.club_id = u.club_id AND a.status = 'pending') ELSE 0 END AS waiting_coaches
            FROM users u LEFT JOIN clubs c ON c.id = u.club_id WHERE u.id = ?`
         )
         .get(req.session.userId);

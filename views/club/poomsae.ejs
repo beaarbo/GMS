@@ -20,7 +20,7 @@
   <section class="card">
     <h2><%= t(POOMSAE_EVENTS[single].label) %></h2>
     <% if (athletes.length === 0) { %>
-      <p class="empty"><%= t("You haven't added any athletes yet.") %> <a href="/club/fighters/new"><%= t('Add an athlete') %></a>.</p>
+      <p class="empty"><%= t("You haven't added any athletes yet.") %> <a href="/club/fighters/new?back=<%= encodeURIComponent(`/club/competitions/${competition.id}/poomsae`) %>"><%= t('Add an athlete') %></a>.</p>
     <% } else { %>
       <p class="sub"><%= POOMSAE_EVENTS[single].freestyle ? `${t('Performed once to music and scored on the World Taekwondo freestyle sheet.')} ` : '' %><%= t('Tick each athlete. The system places them by gender, age and belt, and the host then approves the entry.') %></p>
       <form method="post" action="/club/competitions/<%= competition.id %>/poomsae/enter">

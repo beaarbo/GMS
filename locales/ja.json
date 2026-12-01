@@ -715,5 +715,9 @@
   "This is {club}'s own account, so it stays with the club.": "これは{club}専用のアカウントなので、クラブに残ります。",
   "Your request to move to {club} is waiting for the club or an admin.": "{club}への移籍の申請は、クラブまたは管理者の確認待ちです。",
   "Your request to join {club} is waiting for the club or an admin.": "{club}への加入の申請は、クラブまたは管理者の確認待ちです。",
-  "Leave {club}? You'll need an approval to join a club again.": "{club}を離れますか？再びクラブに加入するには承認が必要です。"
+  "Leave {club}? You'll need an approval to join a club again.": "{club}を離れますか？再びクラブに加入するには承認が必要です。",
+  "waiting": "保留中",
+  "1 coach is waiting for your approval.": "1人のコーチがあなたの承認を待っています。",
+  "{n} coaches are waiting for your approval.": "{n}人のコーチがあなたの承認を待っています。",
+  "Review coaches": "コーチを確認"
 }

@@ -9,6 +9,14 @@
   </div>
 </div>
 
+<% if (user.club_admin && user.waiting_coaches > 0) { %>
+  <%# The club account's own to-do: coaches waiting for it to approve them. %>
+  <section class="card athletes-summary">
+    <p><%= user.waiting_coaches === 1 ? t('1 coach is waiting for your approval.') : t('{n} coaches are waiting for your approval.', { n: user.waiting_coaches }) %></p>
+    <div class="actions"><a class="btn" href="/club/coaches"><%= t('Review coaches') %></a></div>
+  </section>
+<% } %>
+
 <% if (!user.club_id) { %>
   <%- include('../partials/empty', { message: t('The club or an admin must approve you before you can enter athletes.'), href: '/coach', label: t('Join a club') }) %>
 <% } else if (athletes) { %>

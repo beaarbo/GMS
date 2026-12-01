@@ -18,7 +18,7 @@
   <% if (!open) { %>
     <p class="empty"><%= t('Registration for this competition closed. The deadline was {date}.', { date: deadlineText(competition) }) %></p>
   <% } else if (available.length === 0) { %>
-    <p class="empty"><%= t("All your athletes are entered, or you haven't added any yet.") %> <a href="/club/fighters/new"><%= t('Add an athlete') %></a>.</p>
+    <p class="empty"><%= t("All your athletes are entered, or you haven't added any yet.") %> <a href="/club/fighters/new?back=<%= encodeURIComponent(`/club/competitions/${competition.id}`) %>"><%= t('Add an athlete') %></a>.</p>
   <% } else { %>
     <p class="sub"><%= t('Tick each athlete and choose their weight class. The system works out their age and belt division, and the host then approves it.') %></p>
     <form method="post" action="/club/competitions/<%= competition.id %>/enter">
@@ -51,7 +51,10 @@
           </tbody>
         </table>
       </div>
-      <button class="btn" type="submit"><%= t('Submit for approval') %></button>
+      <div class="actions">
+        <button class="btn" type="submit"><%= t('Submit for approval') %></button>
+        <a href="/club/fighters/new?back=<%= encodeURIComponent(`/club/competitions/${competition.id}`) %>"><%= t('Add an athlete') %></a>
+      </div>
     </form>
   <% } %>
 </section>

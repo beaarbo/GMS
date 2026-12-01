@@ -99,14 +99,15 @@ router.get('/', (req, res) => {
   });
 });
 
+// From an entry page (?back=), the new athlete's card upload returns there.
 router.get('/fighters/new', (req, res) => {
-  res.render('club/fighter_form', { title: 'Add athlete', fighter: {}, errors: [], action: '/club/fighters' });
+  res.render('club/fighter_form', { title: 'Add athlete', fighter: {}, errors: [], action: '/club/fighters', back: entryPageBack(req.query.back) });
 });
 
 router.post('/fighters', (req, res) => {
   const { values, errors } = readFighter(req.body);
   if (errors.length > 0) {
-    return res.status(400).render('club/fighter_form', { title: 'Add athlete', fighter: values, errors, action: '/club/fighters' });
+    return res.status(400).render('club/fighter_form', { title: 'Add athlete', fighter: values, errors, action: '/club/fighters', back: entryPageBack(req.body.back) });
   }
   const { lastInsertRowid: fighterId } = req.app.locals.db
     .prepare(
@@ -117,7 +118,8 @@ router.post('/fighters', (req, res) => {
   req.logActivity('athlete.added', `Added ${values.first_name} ${values.last_name} to ${req.user.club_name}`);
   const label = documentLabel(documentTypeFor(values.belt_rank));
   req.flash('success', req.t('{name} added. Now upload their {document}, which they need to enter competitions.', { name: `${values.first_name} ${values.last_name}`, document: req.t(label) }));
-  return res.redirect(`/club/fighters/${fighterId}/document`);
+  const back = entryPageBack(req.body.back);
+  return res.redirect(`/club/fighters/${fighterId}/document${back ? `?back=${encodeURIComponent(back)}` : ''}`);
 });
 
 function iconPage(req, res, status = 200, error = null) {

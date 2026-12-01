@@ -715,5 +715,9 @@
   "This is {club}'s own account, so it stays with the club.": "Ini akaun {club} sendiri, jadi ia kekal dengan kelab.",
   "Your request to move to {club} is waiting for the club or an admin.": "Permintaan anda untuk berpindah ke {club} sedang menunggu kelab atau pentadbir.",
   "Your request to join {club} is waiting for the club or an admin.": "Permintaan anda untuk menyertai {club} sedang menunggu kelab atau pentadbir.",
-  "Leave {club}? You'll need an approval to join a club again.": "Tinggalkan {club}? Anda perlukan kelulusan untuk menyertai kelab sekali lagi."
+  "Leave {club}? You'll need an approval to join a club again.": "Tinggalkan {club}? Anda perlukan kelulusan untuk menyertai kelab sekali lagi.",
+  "waiting": "menunggu",
+  "1 coach is waiting for your approval.": "1 jurulatih sedang menunggu kelulusan anda.",
+  "{n} coaches are waiting for your approval.": "{n} jurulatih sedang menunggu kelulusan anda.",
+  "Review coaches": "Semak jurulatih"
 }

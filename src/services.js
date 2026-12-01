@@ -1543,6 +1543,14 @@ function poomsaeCourtQueue(db, competition, day, court, options = {}) {
 // first), then start time. published keeps only what visitors may see; event
 // ('kyorugi' or 'poomsae') and clubId (divisions that club is in) narrow it.
 // Each part has what its card and the PDF draw, plus anchor and courtLabel.
+// The day number of today when it's a day of this competition and something is published,
+// for Live courts (the bout screen of that day); 0 otherwise. Cheap when it isn't a competition day.
+function liveDayOf(db, competition) {
+  if (competition.status !== 'closed') return 0;
+  const day = getEventDates(db, competition.id).indexOf(today()) + 1;
+  return day > 0 && competitionProgramme(db, competition, { published: true }).length > 0 ? day : 0;
+}
+
 function competitionProgramme(db, competition, { published = false, event = null, clubId = null } = {}) {
   const parts = [];
   if (event !== 'poomsae' && hasKyorugi(competition) && (!published || competition.bouts_published_at)) {
@@ -3323,6 +3331,7 @@ function cleanUpDocuments(db, days) {
 }
 
 module.exports = {
+  liveDayOf,
   OFFICIAL_PERMISSIONS,
   readStation,
   stationLabel,

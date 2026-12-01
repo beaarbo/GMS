@@ -715,5 +715,9 @@
   "This is {club}'s own account, so it stays with the club.": "{club}의 전용 계정이므로 클럽에 계속 남습니다.",
   "Your request to move to {club} is waiting for the club or an admin.": "{club}(으)로 옮기려는 요청이 클럽이나 관리자의 검토를 기다리고 있습니다.",
   "Your request to join {club} is waiting for the club or an admin.": "{club} 가입 요청이 클럽이나 관리자의 검토를 기다리고 있습니다.",
-  "Leave {club}? You'll need an approval to join a club again.": "{club}을(를) 떠날까요? 다시 클럽에 가입하려면 승인이 필요합니다."
+  "Leave {club}? You'll need an approval to join a club again.": "{club}을(를) 떠날까요? 다시 클럽에 가입하려면 승인이 필요합니다.",
+  "waiting": "대기 중",
+  "1 coach is waiting for your approval.": "코치 1명이 승인을 기다리고 있습니다.",
+  "{n} coaches are waiting for your approval.": "코치 {n}명이 승인을 기다리고 있습니다.",
+  "Review coaches": "코치 검토"
 }

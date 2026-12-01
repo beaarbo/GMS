@@ -715,5 +715,9 @@
   "This is {club}'s own account, so it stays with the club.": "这是{club}自己的账户，因此会一直留在该俱乐部。",
   "Your request to move to {club} is waiting for the club or an admin.": "您转到{club}的申请正在等待俱乐部或管理员处理。",
   "Your request to join {club} is waiting for the club or an admin.": "您加入{club}的申请正在等待俱乐部或管理员处理。",
-  "Leave {club}? You'll need an approval to join a club again.": "要离开{club}吗？再次加入俱乐部需要经过批准。"
+  "Leave {club}? You'll need an approval to join a club again.": "要离开{club}吗？再次加入俱乐部需要经过批准。",
+  "waiting": "待处理",
+  "1 coach is waiting for your approval.": "有 1 位教练正在等待您的批准。",
+  "{n} coaches are waiting for your approval.": "有 {n} 位教练正在等待您的批准。",
+  "Review coaches": "审核教练"
 }

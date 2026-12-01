@@ -5,6 +5,7 @@
   <%- include('../partials/errors') %>
   <form method="post" action="<%= action %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <% if (locals.back) { %><input type="hidden" name="back" value="<%= back %>"><% } %>
     <div class="form-row">
       <div class="field">
         <label for="first_name"><%= t('First name') %></label>

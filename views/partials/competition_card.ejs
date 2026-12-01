@@ -1,5 +1,5 @@
 <%# One competition as a card, used on the Competitions page and the coach Home page. Pass c; c.entries
-    (the club's counts), c.finished and c.hasResults are optional. One main button for where the
+    (the club's counts), c.finished, c.hasResults and c.liveDay (today's day number, for Live courts) are optional. One main button for where the
     competition is: enter athletes, the bout list, or the results. Its name opens its page. %>
 <% const cardOpen = isRegistrationOpen(c); %>
 <% const clubCoach = user && user.club_id; %>
@@ -41,6 +41,7 @@
     : published ? [mine ? t('Our bouts') : t('Bout list'), `/competitions/${c.id}/bouts${mine}`]
     : clubCoach && entered > 0 ? entriesLink : null; %>
   <% const more = [
+    c.liveDay ? [t('Live courts'), `/screens/${c.id}/main/${c.liveDay}`] : null,
     clubCoach && entered > 0 && main !== entriesLink && !(cardOpen && !c.finished) ? entriesLink : null,
     !c.finished && c.hasResults ? [t('Results'), `/competitions/${c.id}/results${mine}`] : null,
   ].filter(Boolean); %>

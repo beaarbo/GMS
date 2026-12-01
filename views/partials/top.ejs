@@ -64,7 +64,7 @@
       <% } else { %>
         <%- link('/home', 'Home') %>
         <%- user.club_id ? link('/club', 'Athletes') : link('/coach', 'Join a club') %>
-        <% if (user.club_admin && user.club_id) { %><%- link('/club/coaches', 'Coaches') %><% } %>
+        <% if (user.club_admin && user.club_id) { %><a href="/club/coaches"<%- current('/club/coaches') ? ' aria-current="page"' : '' %>><%= t('Coaches') %><% if (user.waiting_coaches > 0) { %><span class="nav-count"><%= user.waiting_coaches %><span class="visually-hidden"> <%= t('waiting') %></span></span><% } %></a><% } %>
       <% } %>
       <%# Admins manage competitions; coaches see the public list. Officials only need Competition day. %>
       <% if (user.role !== 'official') { %>

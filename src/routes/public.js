@@ -1,7 +1,7 @@
 const express = require('express');
 const {
   loadDivisionSetup, listNews, getNews, today, listCompetitionPhotos, getCompetitionPhoto, clubCompetitors, getCompetitionLogo, listCompetitionFiles, getCompetitionFile,
-  getEventDates, competitionResults, competitionProgramme,
+  getEventDates, competitionResults, competitionProgramme, liveDayOf,
 } = require('../services');
 const { formatEventDates } = require('../divisions');
 const { hasKyorugi, hasPoomsae } = require('../poomsae');
@@ -25,7 +25,7 @@ router.get('/', (req, res) => {
   const competitions = db
     .prepare(`SELECT c.* FROM competitions c WHERE c.status IN ('open', 'closed') AND ${lastDay} >= ? ORDER BY c.event_date, c.id`)
     .all(today())
-    .map((c) => ({ ...c, photos: listCompetitionPhotos(db, c.id), hasResults: competitionResults(db, c, { published: true }).divisions.length > 0 }));
+    .map((c) => ({ ...c, photos: listCompetitionPhotos(db, c.id), hasResults: competitionResults(db, c, { published: true }).divisions.length > 0, liveDay: liveDayOf(db, c) }));
   // Finished ones, newest first, each with a link to its results once any are published.
   const past = db
     .prepare(`SELECT c.* FROM competitions c WHERE c.status IN ('open', 'closed') AND ${lastDay} < ? ORDER BY ${lastDay} DESC, c.id DESC`)
@@ -64,7 +64,7 @@ router.get('/competitions/:id(\\d+)', (req, res) => {
   if (!competition) return notFound(res);
   // On a competition day with something published, the bout screen for that day (Live courts).
   const hasBoutList = competitionProgramme(db, competition, { published: true }).length > 0;
-  const liveDay = competition.status === 'closed' && hasBoutList ? getEventDates(db, competition.id).indexOf(today()) + 1 : 0;
+  const liveDay = liveDayOf(db, competition);
   return res.render('competition', {
     title: competition.name,
     competition,

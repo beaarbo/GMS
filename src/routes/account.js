@@ -6,7 +6,7 @@ const rateLimit = require('express-rate-limit');
 const { applyToClub, PASSWORD_COST } = require('../services');
 const { notifyAdminsOfApplication, notifyAccountChange, EMAIL_KINDS } = require('../notifications');
 const { newSecret, verifyCode, otpauthUrl, groupSecret, newRecoveryCodes, hashRecoveryCode } = require('../totp');
-const { clean, passwordError, wrap } = require('./helpers');
+const { clean, passwordError, wrap, homeFor } = require('./helpers');
 
 const router = express.Router();
 
@@ -143,7 +143,8 @@ router.post(
     req.logActivity('account.password_changed', 'Changed their password');
     notifyAccountChange(notify, req.user.email, 'The password for your account was changed.');
     req.flash('success', 'Password changed. Any other devices have been logged out.');
-    return res.redirect('/account');
+    // A first password (after a one-time one) goes straight on to the account's own start page.
+    return res.redirect(req.user.must_change_password ? homeFor(req.user) : '/account');
   })
 );
 
