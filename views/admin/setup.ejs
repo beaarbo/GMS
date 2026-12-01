@@ -41,4 +41,37 @@
     </div>
   <% } %>
 </form>
+
+<% if (pss.length > 0) { %>
+<section class="card" id="pss">
+  <h2>TA sheet: hit level and PSS size</h2>
+  <p class="sub">Each weight class's PSS hit level and trunk protector (PSS) size, printed on its TA sheets; a blank prints blank. They depend on your scoring system, so check them against its table. These stay editable after clubs enter.</p>
+  <form method="post" action="/admin/competitions/<%= competition.id %>/pss">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <% pss.forEach((group) => { %>
+      <h3><%= group.title %></h3>
+      <div class="table-wrap">
+        <table class="pss-table">
+          <thead><tr><th>Weight class</th><th>Hit level</th><th>PSS size</th><th>WT reference</th></tr></thead>
+          <tbody>
+            <% group.classes.forEach((c) => { %>
+              <tr>
+                <td><strong><%= c.label %></strong></td>
+                <td><input name="hit_<%= c.id %>" value="<%= c.hit_level %>" inputmode="numeric" maxlength="2" aria-label="Hit level, <%= group.title %> <%= c.label %>"></td>
+                <td><input name="size_<%= c.id %>" value="<%= c.pss_size %>" maxlength="5" aria-label="PSS size, <%= group.title %> <%= c.label %>"></td>
+                <td class="hint"><%= c.reference ? `Level ${c.reference.hitLevel} · size ${c.reference.size}` : '–' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% }) %>
+    <div class="actions">
+      <button class="btn" type="submit">Save hit levels and sizes</button>
+      <button class="btn secondary" type="submit" name="action" value="wt">Fill blanks from WT reference</button>
+    </div>
+    <p class="hint">WT reference: <%= pssSource %>, for senior classes with the same limit. It's the only chart World Taekwondo has published, and today's scoring systems use their own scales, so treat it as a starting point.</p>
+  </form>
+</section>
+<% } %>
 <%- include('../partials/bottom') %>

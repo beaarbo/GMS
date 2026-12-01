@@ -228,6 +228,8 @@ function saveDivisionSetup(db, competitionId, { ageGroups, beltGroups }) {
     if (countRegistrations(db, competitionId) > 0) {
       throw new Error('Division setup is locked once registrations exist.');
     }
+    // Hit levels and PSS sizes stay with classes that are still there after the save.
+    const kept = pssValues(db, competitionId);
     db.prepare('DELETE FROM weight_classes WHERE competition_id = ?').run(competitionId);
     db.prepare('DELETE FROM age_groups WHERE competition_id = ?').run(competitionId);
     db.prepare('DELETE FROM belt_groups WHERE competition_id = ?').run(competitionId);
@@ -243,7 +245,33 @@ function saveDivisionSetup(db, competitionId, { ageGroups, beltGroups }) {
     beltGroups.forEach((group) => {
       insertBelt.run(competitionId, group.name, group.min_rank, group.max_rank);
     });
+    applyPssValues(db, competitionId, kept);
   })();
+}
+
+// Each weight class's hit level and PSS size, by age group name, gender and label, so they
+// survive a setup save (classes are made afresh) and a copy into a new draft.
+function pssValues(db, competitionId) {
+  return new Map(db.prepare(
+    `SELECT a.name AS age_group, w.gender, w.label, w.hit_level, w.pss_size FROM weight_classes w JOIN age_groups a ON a.id = w.age_group_id
+     WHERE w.competition_id = ? AND (w.hit_level != '' OR w.pss_size != '')`
+  ).all(competitionId).map((w) => [`${w.age_group}|${w.gender}|${w.label}`, w]));
+}
+function applyPssValues(db, competitionId, values) {
+  if (values.size === 0) return;
+  const update = db.prepare('UPDATE weight_classes SET hit_level = ?, pss_size = ? WHERE id = ?');
+  db.prepare('SELECT w.id, a.name AS age_group, w.gender, w.label FROM weight_classes w JOIN age_groups a ON a.id = w.age_group_id WHERE w.competition_id = ?')
+    .all(competitionId).forEach((w) => {
+      const found = values.get(`${w.age_group}|${w.gender}|${w.label}`);
+      if (found) update.run(found.hit_level, found.pss_size, w.id);
+    });
+}
+
+// Saves hit levels and PSS sizes: { [weightClassId]: { hitLevel, size } }, this
+// competition's classes only. Allowed at any time: entries don't depend on them.
+function savePssSettings(db, competitionId, values) {
+  const update = db.prepare('UPDATE weight_classes SET hit_level = ?, pss_size = ? WHERE id = ? AND competition_id = ?');
+  db.transaction(() => Object.entries(values).forEach(([id, v]) => update.run(v.hitLevel, v.size, Number(id), competitionId)))();
 }
 
 // What a new draft takes from a past competition besides its form: the schedule settings.
@@ -263,6 +291,7 @@ function copyCompetitionSetup(db, fromId, toId) {
       ageGroups: from.ageGroups.map((g) => ({ name: g.name, min_age: g.min_age, max_age: g.max_age, male: limits(g.id, 'M'), female: limits(g.id, 'F') })),
       beltGroups: from.beltGroups.map(({ name, min_rank, max_rank }) => ({ name, min_rank, max_rank })),
     });
+    applyPssValues(db, toId, pssValues(db, fromId));
     savePoomsaeAgeGroups(db, toId, from.poomsaeAgeGroups.map((g) => ({ name: g.name, min_age: g.min_age, max_age: g.max_age, family: g.family, designated: JSON.parse(g.designated || '[]') })));
     const source = db.prepare(`SELECT ${COPIED_SETTINGS.join(', ')} FROM competitions WHERE id = ?`).get(fromId);
     db.prepare(`UPDATE competitions SET ${COPIED_SETTINGS.map((c) => `${c} = @${c}`).join(', ')} WHERE id = @id`).run({ ...source, id: toId });
@@ -2288,7 +2317,7 @@ function taSheetBouts(db, competition, { boutIds = null } = {}) {
   return db
     .prepare(
       `SELECT b.id, b.day, b.court, b.bout_number, b.start_time, b.ta_printed_at, b.gender, b.loaded_at IS NOT NULL AS loaded,
-         a.name AS age_group, w.label AS weight_class,
+         a.name AS age_group, w.label AS weight_class, w.hit_level, w.pss_size,
          fb.first_name AS blue_first, fb.last_name AS blue_last, cb.name AS blue_club, cb.country AS blue_country,
          fr.first_name AS red_first, fr.last_name AS red_last, cr.name AS red_club, cr.country AS red_country,
          b.blue_registration_id, b.red_registration_id
@@ -3373,6 +3402,7 @@ function cleanUpDocuments(db, days) {
 }
 
 module.exports = {
+  savePssSettings,
   officialExpired,
   copyCompetitionSetup,
   liveDayOf,

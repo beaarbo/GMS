@@ -3,7 +3,7 @@
 // organiser's own form (assets/ta-sheet.pdf, A4) is the template; this writes the
 // bout's details into its blanks and leaves the rest for the officials by hand.
 // The NOC box shows the athlete's club, with its country code in brackets.
-// Hit Level and PSS Size stay blank for now.
+// Hit Level and PSS Size come from the bout's weight class (Setup › Age and weight classes); blank stays blank.
 const fs = require('fs');
 const path = require('path');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
@@ -24,6 +24,9 @@ const SPOTS = {
   match: { x: 112, y: 695, size: 12, width: 100 },
   weight: { right: 362, y: 695, size: 12 },
   division: { x: 223, y: 681, size: 9, width: 155 },
+  // The value cells after "Hit Level:" (to about 462) and "PSS Size:" (to about 546).
+  hitLevel: { x: 431, y: 695, size: 12, width: 30 },
+  pssSize: { x: 509, y: 695, size: 12, width: 36 },
   blue: { centre: 197.5, y: 625, size: 11, width: 181 },
   red: { centre: 450.5, y: 625, size: 11, width: 177 },
   blueNoc: { centre: 197.5, y: 602, size: 10, width: 181 },
@@ -94,6 +97,8 @@ async function writeTaSheets(competition, bouts, { publicUrl = '' } = {}) {
     put(page, bold, String(bout.bout_number), SPOTS.match);
     put(page, bold, String(bout.weight_class).replace(/\s*kg$/i, ''), SPOTS.weight);
     put(page, regular, bout.division, SPOTS.division);
+    if (bout.hit_level) put(page, bold, String(bout.hit_level), SPOTS.hitLevel);
+    if (bout.pss_size) put(page, bold, String(bout.pss_size), SPOTS.pssSize);
     put(page, bold, bout.blue, SPOTS.blue);
     put(page, bold, bout.red, SPOTS.red);
     put(page, regular, bout.blueNoc, SPOTS.blueNoc);

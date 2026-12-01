@@ -24,6 +24,32 @@ function wtGroupFor(row) {
     && String(g.max_age) === String(row.max_age) && g.male === row.male && g.female === row.female) || null;
 }
 
+// World Taekwondo's published PSS hit level and chest protector size chart: the only
+// official one found, for the London 2012 Olympic categories (WTF, June 27, 2012). Shown
+// as a reference beside senior weight classes with the same limit; each event sets its
+// own values, as hit levels depend on the scoring system and its generation.
+const WT_PSS_REFERENCE = {
+  source: 'WT PSS Hit Level & Chest Protector Size Chart, London 2012 Olympic Games',
+  M: { '-58': ['30', '3'], '-68': ['32', '3'], '-80': ['34', '4'], '+80': ['36', '4/5'] },
+  F: { '-49': ['25', '2'], '-57': ['27', '3'], '-67': ['30', '3'], '+67': ['32', '3/4'] },
+};
+// The reference for one weight class, { hitLevel, size }, or null: senior groups only.
+function wtPssReference(ageGroup, gender, label) {
+  if (!ageGroup || ageGroup.min_age < 17) return null;
+  const found = (WT_PSS_REFERENCE[gender] || {})[String(label).replace(/\s*kg$/i, '').trim()];
+  return found ? { hitLevel: found[0], size: found[1] } : null;
+}
+// A size as events write it: "3", "4/5", "#3" (the # dropped). null when it isn't one.
+function readPssSize(value) {
+  const size = String(value || '').trim().replace(/^#\s*/, '');
+  return size === '' || /^\d{1,2}(\/\d{1,2})?$/.test(size) ? size : null;
+}
+// A hit level: a whole number from 1 to 99, or blank. null when it isn't one.
+function readHitLevel(value) {
+  const level = String(value || '').trim();
+  return level === '' || (/^\d{1,2}$/.test(level) && Number(level) > 0) ? level : null;
+}
+
 // Default template applied to each new competition. Admins can edit it per
 // competition, except belt groups, which are fixed. WT has no kids categories,
 // so the Kids limits are placeholders.
@@ -247,6 +273,10 @@ function validateSetup({ ageGroups, beltGroups }) {
 }
 
 module.exports = {
+  WT_PSS_REFERENCE,
+  wtPssReference,
+  readPssSize,
+  readHitLevel,
   checkWeight,
   BELTS,
   GENDERS,

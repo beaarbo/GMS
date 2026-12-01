@@ -1,5 +1,5 @@
 const express = require('express');
-const {
+const { WT_PSS_REFERENCE, wtPssReference, readPssSize, readHitLevel,
   beltName,
   GENDERS,
   isValidDate,
@@ -62,6 +62,7 @@ const {
   createCoachAccount,
   createSubAdmin,
   copyCompetitionSetup,
+  savePssSettings,
   officialExpired,
   removeSubAdmin,
   removeOfficial,
@@ -655,9 +656,52 @@ function setupRowsForForm(setup) {
   });
 }
 
-function setupPage(res, competition, { status = 200, ageRows, poomsaeRows, beltRows, errors = [], locked = false }) {
-  return res.status(status).render('admin/setup', { title: 'Division setup', competition, ageRows, poomsaeRows, beltRows, errors, locked });
+// Every weight class with its hit level, PSS size and the WT reference, for the TA sheet card.
+function pssRows(db, competitionId) {
+  const setup = loadDivisionSetup(db, competitionId);
+  return setup.ageGroups.flatMap((group) => ['M', 'F'].map((gender) => ({
+    title: `${group.name} · ${gender === 'M' ? 'Male' : 'Female'}`,
+    classes: setup.weightClasses.filter((c) => c.age_group_id === group.id && c.gender === gender)
+      .map((c) => ({ ...c, reference: wtPssReference(group, gender, c.label) })),
+  }))).filter((g) => g.classes.length > 0);
 }
+
+function setupPage(res, competition, { status = 200, ageRows, poomsaeRows, beltRows, errors = [], locked = false }) {
+  const { db } = res.app.locals;
+  return res.status(status).render('admin/setup', {
+    title: 'Division setup', competition, ageRows, poomsaeRows, beltRows, errors, locked,
+    pss: hasKyorugi(competition) ? pssRows(db, competition.id) : [], pssSource: WT_PSS_REFERENCE.source,
+  });
+}
+
+// Each weight class's PSS hit level and protector size, printed on its TA sheets. Editable
+// at any time. "Fill from WT reference" puts the reference into the blank ones first.
+router.post('/competitions/:id(\\d+)/pss', (req, res) => {
+  const { db } = req.app.locals;
+  const back = `/admin/competitions/${req.competition.id}/setup#pss`;
+  const fillFromWt = req.body.action === 'wt';
+  const values = {};
+  const errors = [];
+  pssRows(db, req.competition.id).forEach((group) => group.classes.forEach((c) => {
+    let hitLevel = readHitLevel(req.body[`hit_${c.id}`]);
+    let size = readPssSize(req.body[`size_${c.id}`]);
+    if (hitLevel === null) errors.push(`${group.title} ${c.label}: the hit level must be a whole number from 1 to 99.`);
+    if (size === null) errors.push(`${group.title} ${c.label}: write the PSS size as a number, or two like 4/5.`);
+    if (fillFromWt && c.reference) {
+      if (!hitLevel) hitLevel = c.reference.hitLevel;
+      if (!size) size = c.reference.size;
+    }
+    values[c.id] = { hitLevel: hitLevel || '', size: size || '' };
+  }));
+  if (errors.length > 0) {
+    errors.slice(0, 5).forEach((error) => req.flash('error', error));
+    return res.redirect(back);
+  }
+  savePssSettings(db, req.competition.id, values);
+  req.logActivity('competition.pss', `Set the hit levels and PSS sizes for ${req.competition.name}${fillFromWt ? ', filling blanks from the WT reference' : ''}`, req.competition.id);
+  req.flash('success', fillFromWt ? 'Saved. Blank classes with a WT reference were filled from it.' : 'Hit levels and PSS sizes saved. TA sheets print them from now on.');
+  return res.redirect(back);
+});
 
 // Entry numbers for planning and reports: totals, clubs, and each event by gender, age and belt.
 router.get('/competitions/:id(\\d+)/stats', (req, res) => {

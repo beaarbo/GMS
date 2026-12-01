@@ -654,7 +654,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 39);
+  assert.equal(db.pragma('user_version', { simple: true }), 40);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -819,7 +819,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 39);
+  assert.equal(db.pragma('user_version', { simple: true }), 40);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -993,7 +993,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 39);
+  assert.equal(db.pragma('user_version', { simple: true }), 40);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1333,7 +1333,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 39);
+  assert.equal(db.pragma('user_version', { simple: true }), 40);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1983,7 +1983,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 39);
+  assert.equal(db.pragma('user_version', { simple: true }), 40);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2479,7 +2479,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 39);
+  assert.equal(db.pragma('user_version', { simple: true }), 40);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -3442,6 +3442,11 @@ test('the weigh-in prints a bout\'s TA sheet once both athletes made weight and 
   assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'ta_sheet.downloaded'").get());
   assert.match((await admin.get(weighIn)).text, /Print TA sheet<\/button>[\s\S]*?name="download" value="1"[\s\S]*?>Download<\/button>/);
 
+  // The bout's weight class has a hit level and PSS size from Setup, printed in their boxes.
+  const classId = db.prepare('SELECT weight_class_id FROM bouts WHERE id = ?').get(bout.id).weight_class_id;
+  await post(admin, `/admin/competitions/${compId}/pss`, { [`hit_${classId}`]: '37', [`size_${classId}`]: '#4/5' }, `/admin/competitions/${compId}/setup`);
+  assert.deepEqual(db.prepare('SELECT hit_level, pss_size FROM weight_classes WHERE id = ?').get(classId), { hit_level: '37', pss_size: '4/5' });
+
   // An official prints it: one A4 page with the bout's details, marked printed and logged.
   assert.ok(await createOfficialAccount(db, { full_name: 'Olive', email: 'olive@test.test', password: PASSWORD }));
   const official = await login(app, 'olive@test.test');
@@ -3450,7 +3455,7 @@ test('the weigh-in prints a bout\'s TA sheet once both athletes made weight and 
   assert.equal(printed.status, 200);
   assert.match(printed.headers['content-type'], /application\/pdf/);
   const text = pdfText(printed.body);
-  ['ALPHA Ana', 'BRAVO Ana', 'Tigers (SGP)', 'Dragons', 'Open', String(bout.bout_number), '1 Dec'].forEach((part) => assert.ok(text.includes(part), `the sheet shows ${part}`));
+  ['ALPHA Ana', 'BRAVO Ana', 'Tigers (SGP)', 'Dragons', 'Open', String(bout.bout_number), '1 Dec', '37', '4/5'].forEach((part) => assert.ok(text.includes(part), `the sheet shows ${part}`));
   assert.ok(db.prepare('SELECT ta_printed_at FROM bouts WHERE id = ?').get(bout.id).ta_printed_at);
   assert.match(db.prepare("SELECT summary FROM activity_log WHERE action = 'ta_sheet.printed'").get().summary, new RegExp(`bout ${bout.bout_number} \\(Court ${bout.court}\\)`));
 

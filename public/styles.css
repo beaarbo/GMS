@@ -588,6 +588,7 @@ tbody tr:target { scroll-margin-top: var(--space-6); }
 .division-edit summary { cursor: pointer; font-weight: 600; color: var(--chung); font-size: var(--text-sm); }
 .division-edit form { margin-top: var(--space-3); }
 /* A club's affiliate email and WhatsApp link, on Clubs and coaches. */
+.pss-table input { width: 6rem; }
 .club-contact { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); }
 .division-edit-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-3); }
 .division-edit-row label { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }

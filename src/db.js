@@ -1098,6 +1098,16 @@ function migrateClubInvites(db) {
   })();
 }
 
+// v40: each weight class's PSS hit level and trunk protector (PSS) size, for the TA sheet.
+// Text, as events write sizes like "4/5". Blank prints blank.
+function migratePssSettings(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'weight_classes', 'hit_level', "TEXT NOT NULL DEFAULT ''");
+    addColumnIfMissing(db, 'weight_classes', 'pss_size', "TEXT NOT NULL DEFAULT ''");
+    db.pragma('user_version = 40');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1138,6 +1148,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 37) migrateLanguage(db);
   if (db.pragma('user_version', { simple: true }) < 38) migrateClubAccounts(db);
   if (db.pragma('user_version', { simple: true }) < 39) migrateClubInvites(db);
+  if (db.pragma('user_version', { simple: true }) < 40) migratePssSettings(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.
