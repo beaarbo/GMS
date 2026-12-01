@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS clubs (
   city TEXT NOT NULL,
   -- Three-letter code from src/countries.js (SGP, MAS…), shown with its athletes. Blank: none.
   country TEXT NOT NULL DEFAULT '',
+  -- Who to reach about the club (v38): the club account logs in with affiliate_email, and
+  -- whatsapp ("+6591234567") is for admins only. Blank on clubs made before v38.
+  affiliate_email TEXT NOT NULL DEFAULT '',
+  whatsapp TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -35,6 +39,9 @@ CREATE TABLE IF NOT EXISTS users (
   owner INTEGER NOT NULL DEFAULT 0,
   -- Set for a new sub-admin, whose emailed one-time password must be replaced at first login.
   must_change_password INTEGER NOT NULL DEFAULT 0,
+  -- A club's own account (v38): a coach of its club who also approves, rejects and removes
+  -- that club's coaches. It can't leave the club or be removed from it.
+  club_admin INTEGER NOT NULL DEFAULT 0,
   -- Officials: a shared station account's login name ("Weigh-in station"), unique ignoring
   -- case; what it may do (JSON list of OFFICIAL_PERMISSIONS keys); which competitions (JSON
   -- list of ids, NULL for all); where it lands (a station, see officialStations); and the
@@ -1067,6 +1074,16 @@ function migrateLanguage(db) {
   })();
 }
 
+// v38: clubs' affiliate email and WhatsApp number, and each club's own account.
+function migrateClubAccounts(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'clubs', 'affiliate_email', "TEXT NOT NULL DEFAULT ''");
+    addColumnIfMissing(db, 'clubs', 'whatsapp', "TEXT NOT NULL DEFAULT ''");
+    addColumnIfMissing(db, 'users', 'club_admin', 'INTEGER NOT NULL DEFAULT 0');
+    db.pragma('user_version = 38');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1105,6 +1122,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 35) migrateCardChecks(db);
   if (db.pragma('user_version', { simple: true }) < 36) migrateCardHashes(db);
   if (db.pragma('user_version', { simple: true }) < 37) migrateLanguage(db);
+  if (db.pragma('user_version', { simple: true }) < 38) migrateClubAccounts(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

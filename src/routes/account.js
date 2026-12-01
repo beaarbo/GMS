@@ -221,7 +221,7 @@ router.post('/club', requireCoach, (req, res) => {
     req.user.club_id ? `Asked to move from ${req.user.club_name} to ${club.name}` : `Applied to join ${club.name}`
   );
   notifyAdminsOfApplication(notify, req.user.id, clubId);
-  req.flash('success', `${req.t('Request sent. An admin will review it.')}${req.user.club_id ? ` ${req.t('You stay in {club} until then.', { club: req.user.club_name })}` : ''}`);
+  req.flash('success', `${req.t('Request sent. The club or an admin will review it.')}${req.user.club_id ? ` ${req.t('You stay in {club} until then.', { club: req.user.club_name })}` : ''}`);
   return res.redirect('/account');
 });
 
@@ -239,7 +239,7 @@ router.post('/club/withdraw', requireCoach, (req, res) => {
 // The club keeps its athletes and registrations.
 router.post('/club/leave', requireCoach, (req, res) => {
   const { db } = req.app.locals;
-  if (!req.user.club_id) return res.redirect('/account');
+  if (!req.user.club_id || req.user.club_admin) return res.redirect('/account');
   db.transaction(() => {
     db.prepare('UPDATE users SET club_id = NULL WHERE id = ?').run(req.user.id);
     db.prepare(

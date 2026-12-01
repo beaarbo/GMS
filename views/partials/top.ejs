@@ -39,6 +39,8 @@
         if (href === '/admin') return currentPath === '/admin';
         if (href === '/admin/competitions') return currentPath.startsWith('/admin/competitions') || currentPath.startsWith('/admin/fighters') || currentPath.startsWith('/competitions');
         if (href === '/official') return currentPath === '/official' || currentPath.startsWith('/admin/competitions') || currentPath.startsWith('/screens');
+        // A club account's Coaches page is its own tab, not part of Athletes.
+        if (href === '/club') return (currentPath === '/club' || currentPath.startsWith('/club/')) && !currentPath.startsWith('/club/coaches');
         return currentPath === href || currentPath.startsWith(`${href}/`);
       };
       const link = (href, label) => `<a href="${href}"${current(href) ? ' aria-current="page"' : ''}>${escapeHtml(t(label))}</a>`;
@@ -62,6 +64,7 @@
       <% } else { %>
         <%- link('/home', 'Home') %>
         <%- user.club_id ? link('/club', 'Athletes') : link('/coach', 'Join a club') %>
+        <% if (user.club_admin && user.club_id) { %><%- link('/club/coaches', 'Coaches') %><% } %>
       <% } %>
       <%# Admins manage competitions; coaches see the public list. Officials only need Competition day. %>
       <% if (user.role !== 'official') { %>

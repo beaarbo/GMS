@@ -654,13 +654,13 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 37);
+  assert.equal(db.pragma('user_version', { simple: true }), 38);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
   const { db, app } = await setup();
   const admin = await login(app, 'admin@test.test');
-  await post(admin, '/admin/clubs', { name: 'Tigers', city: 'Manila' }, '/admin/clubs');
+  await post(admin, '/admin/clubs', { name: 'Tigers', affiliate_email: 'tigers@club.test', whatsapp: '+63 917 123 4567' }, '/admin/clubs');
   const club = db.prepare("SELECT id FROM clubs WHERE name = 'Tigers'").get();
   assert.ok(club);
 
@@ -819,7 +819,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 37);
+  assert.equal(db.pragma('user_version', { simple: true }), 38);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -993,7 +993,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 37);
+  assert.equal(db.pragma('user_version', { simple: true }), 38);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1333,7 +1333,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 37);
+  assert.equal(db.pragma('user_version', { simple: true }), 38);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1525,8 +1525,9 @@ test('results, draws and automatic closing are logged', async () => {
 test('club, coach and account actions are logged', async () => {
   const { db, app, mailer } = await setup();
   const admin = await login(app, 'admin@test.test');
-  await post(admin, '/admin/clubs', { name: 'Tigers', city: 'Manila' }, '/admin/clubs');
-  assert.equal(lastLog(db).action, 'club.created');
+  await post(admin, '/admin/clubs', { name: 'Tigers', affiliate_email: 'tigers@club.test', whatsapp: '+63 917 123 4567' }, '/admin/clubs');
+  // The club, then its own account (logged without its password).
+  assert.deepEqual(db.prepare('SELECT action FROM activity_log ORDER BY id DESC LIMIT 2').all().map((r) => r.action), ['club.account_created', 'club.created']);
 
   const coach = await signUpCoach(app, 'coach@test.test');
   assert.equal(lastLog(db).action, 'account.created');
@@ -1682,7 +1683,7 @@ test('a coach can only change club through admin approval', async () => {
   assert.equal((await post(coach, '/account/club', { club_id: String(tigers) }, '/account')).status, 400, 'not your own club');
   await post(coach, '/account/club', { club_id: String(dragons) }, '/account');
   assert.equal(clubOf(), tigers, 'still in Tigers until approved');
-  assert.match((await coach.get('/account')).text, /waiting for an admin/);
+  assert.match((await coach.get('/account')).text, /waiting for the club or an admin/);
   assert.match(mailer.sent[mailer.sent.length - 1].text, /move from Tigers to Dragons/);
   assert.match(lastLog(db).summary, /Asked to move from Tigers to Dragons/);
 
@@ -1982,7 +1983,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 37);
+  assert.equal(db.pragma('user_version', { simple: true }), 38);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2478,7 +2479,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 37);
+  assert.equal(db.pragma('user_version', { simple: true }), 38);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);

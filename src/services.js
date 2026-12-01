@@ -2996,8 +2996,45 @@ async function ensureAdmin(db, email, password) {
 }
 
 // city is no longer asked for; the column stays for clubs that have one.
-function createClub(db, { name, city = '', country = '' }) {
-  return Number(db.prepare('INSERT INTO clubs (name, city, country) VALUES (?, ?, ?)').run(name, city, country).lastInsertRowid);
+function createClub(db, { name, city = '', country = '', affiliate_email = '', whatsapp = '' }) {
+  return Number(db.prepare('INSERT INTO clubs (name, city, country, affiliate_email, whatsapp) VALUES (?, ?, ?, ?, ?)')
+    .run(name, city, country, affiliate_email, whatsapp).lastInsertRowid);
+}
+
+// A club's own account: a coach of the club that also manages its coaches. It logs in with
+// the club's affiliate email and an emailed one-time password, which it must replace at
+// once. Named after the club, numbered in case a club ever has more ("Acme Admin 1").
+// Returns { id, name, password }, or null when the club has no affiliate email.
+async function createClubAdmin(db, clubId) {
+  const club = db.prepare('SELECT id, name, affiliate_email FROM clubs WHERE id = ?').get(clubId);
+  if (!club || !club.affiliate_email) return null;
+  const password = oneTimePassword();
+  const hash = await bcrypt.hash(password, PASSWORD_COST);
+  const number = db.prepare('SELECT COUNT(*) AS n FROM users WHERE club_admin = 1 AND club_id = ?').get(clubId).n + 1;
+  const name = `${club.name} Admin ${number}`;
+  const id = Number(db.prepare(
+    "INSERT INTO users (email, password_hash, role, full_name, club_id, club_admin, must_change_password) VALUES (?, ?, 'coach', ?, ?, 1, 1)"
+  ).run(club.affiliate_email, hash, name, clubId).lastInsertRowid);
+  return { id, name, password };
+}
+
+// A new one-time password for a club account that has lost its own: it must choose its own
+// again at its next login, and is logged out everywhere. Returns { name, email, password }, or null.
+async function resetClubAdminPassword(db, userId) {
+  const account = db.prepare('SELECT id, full_name, email FROM users WHERE id = ? AND club_admin = 1').get(userId);
+  if (!account) return null;
+  const password = oneTimePassword();
+  const hash = await bcrypt.hash(password, PASSWORD_COST);
+  db.transaction(() => {
+    db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?').run(hash, account.id);
+    db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(account.id);
+  })();
+  return { name: account.full_name, email: account.email, password };
+}
+
+// The accounts that manage a club's coaches.
+function clubAdmins(db, clubId) {
+  return db.prepare("SELECT id, full_name, email, language FROM users WHERE club_admin = 1 AND role = 'coach' AND club_id = ? ORDER BY id").all(clubId);
 }
 
 async function createCoachAccount(db, { full_name, phone, email, password }) {
@@ -3214,7 +3251,8 @@ function removeOfficial(db, userId) {
 // Returns { ok, error? }. A coach belongs to one club and has one open application.
 // A coach already in a club can apply to another; they move only once approved.
 function applyToClub(db, userId, clubId) {
-  const user = db.prepare('SELECT club_id FROM users WHERE id = ?').get(userId);
+  const user = db.prepare('SELECT club_id, club_admin FROM users WHERE id = ?').get(userId);
+  if (user.club_admin) return { ok: false, error: "A club's own account stays with its club." };
   if (!db.prepare('SELECT 1 FROM clubs WHERE id = ?').get(clubId)) return { ok: false, error: 'Select a club.' };
   if (user.club_id === clubId) return { ok: false, error: 'You are already in that club.' };
   if (db.prepare("SELECT 1 FROM club_applications WHERE user_id = ? AND status = 'pending'").get(userId)) {
@@ -3251,10 +3289,11 @@ function rejectApplication(db, applicationId, note) {
   );
 }
 
-// The club keeps its fighters and registrations when a coach is removed.
+// The club keeps its fighters and registrations when a coach is removed. A club's own
+// account is never removed from its club.
 function removeCoach(db, userId) {
   return db.transaction(() => {
-    const changed = db.prepare("UPDATE users SET club_id = NULL WHERE id = ? AND role = 'coach' AND club_id IS NOT NULL").run(userId).changes;
+    const changed = db.prepare("UPDATE users SET club_id = NULL WHERE id = ? AND role = 'coach' AND club_id IS NOT NULL AND club_admin = 0").run(userId).changes;
     if (changed > 0) {
       db.prepare(
         `UPDATE club_applications SET status = 'removed', reviewed_at = datetime('now')
@@ -3439,6 +3478,9 @@ module.exports = {
   DIVISION_ORDER,
   ensureAdmin,
   createClub,
+  createClubAdmin,
+  resetClubAdminPassword,
+  clubAdmins,
   createCoachAccount,
   createOfficialAccount,
   removeOfficial,

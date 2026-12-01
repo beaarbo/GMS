@@ -1,0 +1,76 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1><%= t('Coaches') %></h1>
+    <p class="sub"><%= t('Approve the coaches who apply to join {club}, and remove those who leave.', { club: user.club_name }) %></p>
+  </div>
+</div>
+
+<section class="card">
+  <h2><%= t('Applications') %></h2>
+  <% if (applications.length === 0) { %>
+    <p class="empty"><%= t('No applications are waiting.') %></p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th><%= t('Coach') %></th><th><%= t('Contact') %></th><th><%= t('Decision') %></th></tr></thead>
+        <tbody>
+          <% applications.forEach((a) => { %>
+            <tr>
+              <td>
+                <strong><%= a.full_name %></strong>
+                <% if (a.current_club) { %><div class="hint"><%= t('Moving from {club}', { club: a.current_club }) %></div><% } %>
+              </td>
+              <td><%= a.email %><br><span class="hint"><%= a.phone %></span></td>
+              <td>
+                <div class="actions">
+                  <form method="post" action="/club/coaches/applications/<%= a.id %>/approve">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <button class="btn approve small" type="submit"><%= t('Approve') %></button>
+                  </form>
+                  <form class="actions" method="post" action="/club/coaches/applications/<%= a.id %>/reject">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <input class="note-field" name="note" maxlength="300" placeholder="<%= t('Reason for rejecting') %>" aria-label="<%= t('Reason for rejecting {name}', { name: a.full_name }) %>" required>
+                    <button class="btn danger small" type="submit"><%= t('Reject') %></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<section class="card">
+  <h2><%= t("The club's coaches") %></h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th><%= t('Coach') %></th><th><%= t('Contact') %></th><th></th></tr></thead>
+      <tbody>
+        <% coaches.forEach((coach) => { %>
+          <tr>
+            <td><strong><%= coach.full_name %></strong><% if (coach.club_admin) { %> <span class="badge open"><%= t('Club account') %></span><% } %></td>
+            <td><%= coach.email %><br><span class="hint"><%= coach.phone %></span></td>
+            <td>
+              <% if (!coach.club_admin) { %>
+                <form method="post" action="/club/coaches/<%= coach.id %>/remove" data-confirm="<%= t('Remove {name} from {club}?', { name: coach.full_name, club: user.club_name }) %>">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="btn danger small" type="submit"><%= t('Remove') %></button>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('../partials/how_page', { points: [
+  'Coaches sign up on the site, then apply to join the club. You get an email and a notice when one does.',
+  'An approved coach can add the club\'s athletes and enter them into competitions. Athletes belong to the club, so they stay when a coach is removed.',
+  'Admins can approve and remove the club\'s coaches too.',
+] }) %>
+<%- include('../partials/bottom') %>

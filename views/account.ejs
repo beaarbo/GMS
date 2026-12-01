@@ -186,7 +186,7 @@
     <section class="settings-row" id="club">
       <div class="settings-label">
         <h2><%= t('Club') %></h2>
-        <p class="hint"><%= t('An admin approves every change of club.') %></p>
+        <p class="hint"><%= t('The club or an admin approves every change of club.') %></p>
       </div>
       <div class="settings-body">
         <% if (errors.club) { %><div class="notice error" role="alert"><%= t(errors.club) %></div><% } %>
@@ -196,8 +196,10 @@
           <p><%= t('You are not in a club yet.') %></p>
         <% } %>
 
-        <% if (pending) { %>
-          <div class="notice info"><%= clubName ? t('Your request to move to {club} is waiting for an admin.', { club: pending.club }) : t('Your request to join {club} is waiting for an admin.', { club: pending.club }) %></div>
+        <% if (user.club_admin) { %>
+          <p class="hint"><%= t("This is {club}'s own account, so it stays with the club.", { club: clubName }) %></p>
+        <% } else if (pending) { %>
+          <div class="notice info"><%= clubName ? t('Your request to move to {club} is waiting for the club or an admin.', { club: pending.club }) : t('Your request to join {club} is waiting for the club or an admin.', { club: pending.club }) %></div>
           <form method="post" action="/account/club/withdraw" data-confirm="<%= t('Withdraw your request to {club}?', { club: pending.club }) %>">
             <input type="hidden" name="_csrf" value="<%= csrf %>">
             <button class="btn secondary" type="submit"><%= t('Withdraw request') %></button>
@@ -222,8 +224,8 @@
           <% } %>
         <% } %>
 
-        <% if (clubName) { %>
-          <form class="account-leave" method="post" action="/account/club/leave" data-confirm="<%= t("Leave {club}? You'll need an admin's approval to join a club again.", { club: clubName }) %>">
+        <% if (clubName && !user.club_admin) { %>
+          <form class="account-leave" method="post" action="/account/club/leave" data-confirm="<%= t("Leave {club}? You'll need an approval to join a club again.", { club: clubName }) %>">
             <input type="hidden" name="_csrf" value="<%= csrf %>">
             <button class="btn danger small" type="submit"><%= t('Leave {club}', { club: clubName }) %></button>
             <p class="hint"><%= t('The club keeps its athletes and their registrations.') %></p>

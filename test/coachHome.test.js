@@ -51,7 +51,7 @@ test('coaches land on a home page with upcoming competitions, then news', async 
   const waiting = await register(app, 'waiting@test.test');
   const waitingHome = await waiting.get('/home');
   assert.equal(waitingHome.status, 200);
-  assert.match(waitingHome.text, /must approve you for a club/);
+  assert.match(waitingHome.text, /must approve you before you can enter athletes/);
   assert.doesNotMatch(waitingHome.text, /Enter athletes/);
 
   const clubId = createClub(db, { name: 'Tigers', city: 'City' });

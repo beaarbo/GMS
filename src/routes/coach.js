@@ -28,7 +28,7 @@ router.post('/apply', (req, res) => {
   const clubId = Number(req.body.club_id);
   const result = applyToClub(req.app.locals.db, req.user.id, clubId);
   if (result.ok) {
-    req.flash('success', 'Application sent. An admin will review it.');
+    req.flash('success', 'Application sent. The club or an admin will review it.');
     const club = req.app.locals.db.prepare('SELECT name FROM clubs WHERE id = ?').get(clubId);
     req.logActivity('coach.applied', `Applied to join ${club.name}`);
     notifyAdminsOfApplication(req.app.locals.notify, req.user.id, clubId);

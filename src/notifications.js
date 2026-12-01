@@ -2,7 +2,7 @@
 // their own message, so recipients never see each other's addresses.
 
 const { formatEventDates } = require('./divisions');
-const { getEventDates, addNotifications, adminIds } = require('./services');
+const { getEventDates, addNotifications, adminIds, clubAdmins } = require('./services');
 const { loadSettings } = require('./settings');
 const { translator, localeOf } = require('./i18n');
 
@@ -51,12 +51,26 @@ function sendPasswordReset(ctx, email, token) {
   })).then(([sent]) => sent);
 }
 
+// A coach applied to a club. A club with its own account reviews them itself, so that
+// account is told (always: approving coaches is its job); otherwise the admins are, as before.
 function notifyAdminsOfApplication(ctx, userId, clubId) {
   const { db } = ctx;
   const coach = db
     .prepare('SELECT u.full_name, u.email, c.name AS current FROM users u LEFT JOIN clubs c ON c.id = u.club_id WHERE u.id = ?')
     .get(userId);
   const club = db.prepare('SELECT name FROM clubs WHERE id = ?').get(clubId);
+  const managers = clubAdmins(db, clubId);
+  if (managers.length > 0) {
+    const values = { name: coach.full_name, email: coach.email, club: club.name, from: coach.current };
+    const request = (t) => (coach.current
+      ? t('{name} ({email}) has asked to move from {from} to {club}.', values)
+      : t('{name} ({email}) has applied to join {club}.', values));
+    addNotifications(db, managers.map((m) => m.id), request, '/club/coaches');
+    return sendEach(ctx, managers, (t) => ({
+      subject: t('Coach application: {club}', { club: club.name }),
+      text: `${request(t)}\n\n${t('Review it here: {link}', { link: `${ctx.publicUrl}/club/coaches` })}`,
+    }));
+  }
   const admins = db.prepare(`SELECT u.email FROM users u WHERE u.role = 'admin' AND ${wants('applications')}`).all().map((u) => u.email);
   const request = coach.current ? `has asked to move from ${coach.current} to ${club.name}` : `has applied to join ${club.name}`;
   addNotifications(db, adminIds(db), `${coach.full_name} ${request}.`, '/admin/clubs');
@@ -77,6 +91,22 @@ function sendAdminInvite(ctx, { email, name, password, invitedBy }) {
     subject: `You've been made an admin of ${site}`,
     text: `Hello ${name},\n\n${invitedBy} has made you an admin of ${site}.\n\nLog in at ${ctx.publicUrl}/login with:\n\nEmail: ${email}\nOne-time password: ${password}\n\nWhen you log in, you'll be asked to choose your own password straight away. Until you do, the one-time password is the only way in, so don't share this email.\n\nIf you weren't expecting this, ignore it and tell ${invitedBy}.`,
   });
+}
+
+// A club's own account, made by an admin: its one-time password, sent to the club's
+// affiliate email alone. It must choose its own password when it first logs in.
+// Resolves true once sent.
+function sendClubAccountInvite(ctx, { email, name, club, password }) {
+  const site = loadSettings(ctx.db).siteName;
+  return sendEach(ctx, [personByEmail(ctx.db, email)], (t) => ({
+    subject: t('Your club account for {club}', { club }),
+    text: [
+      t('Hello {name},', { name }),
+      t("{club} now has its own account on {site}. It can enter the club's athletes and approve the coaches who apply to join the club.", { club, site }),
+      `${t('Log in at {link} with:', { link: `${ctx.publicUrl}/login` })}\n\n${t('Email')}: ${email}\n${t('One-time password')}: ${password}`,
+      t("When you log in, you'll be asked to choose your own password straight away. Until you do, the one-time password is the only way in, so don't share this email."),
+    ].join('\n\n'),
+  })).then(([sent]) => sent);
 }
 
 // A security notice for changes the account holder should know about. what is a
@@ -112,7 +142,7 @@ function notifyApplicationRejected(ctx, applicationId, note) {
   addNotifications(ctx.db, [row.id], (t) => t('Your application to join {club} was rejected: {reason}', { club: row.club, reason: note }), '/coach');
   return sendEach(ctx, [row], (t) => ({
     subject: t('Your application to {club} was rejected', { club: row.club }),
-    text: `${t('An admin rejected your application to join {club}.', { club: row.club })}\n\n${t('Reason: {reason}', { reason: note })}\n\n${t('You can apply again here:')} ${ctx.publicUrl}/coach`,
+    text: `${t('Your application to join {club} was rejected.', { club: row.club })}\n\n${t('Reason: {reason}', { reason: note })}\n\n${t('You can apply again here:')} ${ctx.publicUrl}/coach`,
   })).then(([sent]) => sent);
 }
 
@@ -121,7 +151,7 @@ function notifyCoachRemoved(ctx, email, clubName) {
   if (coach) addNotifications(ctx.db, [coach.id], (t) => t('You were removed as a coach for {club}.', { club: clubName }), '/coach');
   return sendEach(ctx, [personByEmail(ctx.db, email)], (t) => ({
     subject: t('You were removed from {club}', { club: clubName }),
-    text: `${t('An admin removed you as a coach for {club}, so you can no longer enter its athletes.', { club: clubName })}\n\n${t('You can apply to a club here:')} ${ctx.publicUrl}/coach`,
+    text: `${t('You were removed as a coach for {club}, so you can no longer enter its athletes.', { club: clubName })}\n\n${t('You can apply to a club here:')} ${ctx.publicUrl}/coach`,
   })).then(([sent]) => sent);
 }
 
@@ -284,6 +314,7 @@ async function emailBackup(ctx, dir, backup) {
 
 module.exports = {
   sendAdminInvite,
+  sendClubAccountInvite,
   EMAIL_KINDS,
   MAX_EMAILED_BACKUP_BYTES,
   emailBackup,

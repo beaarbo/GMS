@@ -1,18 +1,60 @@
 // Admin management of clubs and of coach applications to join them.
 const express = require('express');
-const { createClub, approveApplication, rejectApplication, removeCoach } = require('../services');
-const { notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved } = require('../notifications');
-const { clean, requireRole, notFound } = require('./helpers');
+const { createClub, createClubAdmin, resetClubAdminPassword, saveClubIcon, approveApplication, rejectApplication, removeCoach } = require('../services');
+const { notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved, sendClubAccountInvite } = require('../notifications');
+const { clean, requireRole, notFound, wrap } = require('./helpers');
 const { COUNTRY_OPTIONS, readCountry } = require('../countries');
+const { detectIconType } = require('../documents');
 
 const router = express.Router();
 router.use(requireRole('admin'));
 
-function readClub(body) {
-  const values = { name: clean(body.name), country: readCountry(body.country) };
+// A WhatsApp number with its country code, kept as "+6591234567". Spaces, dashes,
+// dots and brackets are dropped; a leading 00 counts as +.
+function readWhatsapp(value) {
+  const digits = clean(value, 40).replace(/[\s().-]/g, '').replace(/^00/, '+');
+  return /^\+?\d{8,15}$/.test(digits) ? `+${digits.replace(/^\+/, '')}` : null;
+}
+
+// The club form. A new club needs its affiliate email and WhatsApp number; a club made
+// before them (requireContact false) may leave them blank until an admin fills them in.
+function readClub(body, { requireContact = true } = {}) {
+  const email = clean(body.affiliate_email, 254).toLowerCase();
+  const whatsappText = clean(body.whatsapp, 40);
+  const values = { name: clean(body.name), country: readCountry(body.country), affiliate_email: email, whatsapp: readWhatsapp(whatsappText) || '' };
   const errors = [];
   if (!values.name) errors.push('Enter a club name.');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Enter a valid affiliate email.');
+  else if (!email && requireContact) errors.push("Enter the club's affiliate email. The club's own account logs in with it.");
+  if (whatsappText && !values.whatsapp) errors.push('Enter the WhatsApp number with its country code, for example +65 9123 4567.');
+  else if (!whatsappText && requireContact) errors.push("Enter the club's WhatsApp number.");
   return { values, errors };
+}
+
+// An email that already logs in to the site can't also be a club account's.
+function emailTaken(db, email, exceptUserId = 0) {
+  return Boolean(email && db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(email, exceptUserId));
+}
+
+// Makes the club's own account and emails its one-time password to the affiliate email.
+// Without email set up, the admin is shown the password once instead, so it isn't lost.
+async function openClubAccount(req, clubId) {
+  const { db, notify } = req.app.locals;
+  const account = await createClubAdmin(db, clubId);
+  if (!account) return;
+  const club = db.prepare('SELECT name, affiliate_email FROM clubs WHERE id = ?').get(clubId);
+  req.logActivity('club.account_created', `Created ${account.name}, the club account for ${club.name} (${club.affiliate_email})`);
+  await deliverPassword(req, { email: club.affiliate_email, name: account.name, club: club.name, password: account.password });
+}
+
+async function deliverPassword(req, { email, name, club, password }) {
+  const { notify } = req.app.locals;
+  if (notify.mailer.configured) {
+    await sendClubAccountInvite(notify, { email, name, club, password });
+    req.flash('success', `${name} logs in with ${email}. Its one-time password was emailed there; it must choose its own when it first logs in.`);
+  } else {
+    req.flash('success', `${name} logs in with ${email} and the one-time password ${password}. Email isn't set up, so pass it on yourself; it isn't shown again. It must choose its own password when it first logs in.`);
+  }
 }
 
 function nameTaken(db, name, exceptId = 0) {
@@ -22,7 +64,7 @@ function nameTaken(db, name, exceptId = 0) {
 router.get('/', (req, res) => {
   const { db } = req.app.locals;
   const coaches = db
-    .prepare("SELECT id, full_name, email, phone, club_id FROM users WHERE role = 'coach' AND club_id IS NOT NULL ORDER BY full_name")
+    .prepare("SELECT id, full_name, email, phone, club_id, club_admin, must_change_password FROM users WHERE role = 'coach' AND club_id IS NOT NULL ORDER BY club_admin DESC, full_name")
     .all();
   res.render('admin/clubs', {
     title: 'Clubs and coaches',
@@ -45,34 +87,71 @@ router.get('/', (req, res) => {
   });
 });
 
-router.post('/', (req, res) => {
+router.post('/', wrap(async (req, res) => {
   const { db } = req.app.locals;
   const { values, errors } = readClub(req.body);
   if (nameTaken(db, values.name)) errors.push('A club with this name already exists.');
-  if (errors.length > 0) errors.forEach((error) => req.flash('error', error));
-  else {
-    createClub(db, values);
-    req.logActivity('club.created', `Created club ${values.name}${values.country ? ` (${values.country})` : ''}`);
-    req.flash('success', `${values.name} created. Coaches can now apply to join it.`);
+  if (emailTaken(db, values.affiliate_email)) errors.push('That affiliate email already has an account on the site. Use another email for the club account.');
+  if (req.uploadError) errors.push(req.uploadError);
+  const logo = req.file ? detectIconType(req.file.buffer) : null;
+  if (req.file && !logo) errors.push('That logo file type is not accepted. Upload a JPG, PNG or WebP picture.');
+  if (errors.length > 0) {
+    errors.forEach((error) => req.flash('error', error));
+    return res.redirect('/admin/clubs');
   }
+  const clubId = createClub(db, values);
+  if (logo) saveClubIcon(db, clubId, { data: req.file.buffer, contentType: logo.contentType, userId: req.user.id });
+  req.logActivity('club.created', `Created club ${values.name}${values.country ? ` (${values.country})` : ''}`);
+  req.flash('success', `${values.name} created. Coaches can now apply to join it.`);
+  await openClubAccount(req, clubId);
   return res.redirect('/admin/clubs');
-});
+}));
 
-router.post('/:id(\\d+)', (req, res) => {
+router.post('/:id(\\d+)', wrap(async (req, res) => {
   const { db } = req.app.locals;
   const id = Number(req.params.id);
   const club = db.prepare('SELECT * FROM clubs WHERE id = ?').get(id);
   if (!club) return notFound(res);
-  const { values, errors } = readClub(req.body);
+  // A club made before affiliate emails may stay without them; once it has them, they stay.
+  const { values, errors } = readClub(req.body, { requireContact: Boolean(club.affiliate_email) });
+  const account = db.prepare('SELECT id FROM users WHERE club_admin = 1 AND club_id = ? ORDER BY id').get(id);
   if (nameTaken(db, values.name, id)) errors.push('A club with this name already exists.');
-  if (errors.length > 0) errors.forEach((error) => req.flash('error', error));
-  else {
-    db.prepare('UPDATE clubs SET name = ?, country = ? WHERE id = ?').run(values.name, values.country, id);
-    req.logActivity('club.updated', `Changed club ${club.name}${club.country ? ` (${club.country})` : ''} to ${values.name}${values.country ? ` (${values.country})` : ''}`);
-    req.flash('success', 'Club updated.');
+  if (values.affiliate_email !== club.affiliate_email && emailTaken(db, values.affiliate_email, account ? account.id : 0)) {
+    errors.push('That affiliate email already has an account on the site. Use another email for the club account.');
   }
+  if (errors.length > 0) {
+    errors.forEach((error) => req.flash('error', error));
+    return res.redirect('/admin/clubs');
+  }
+  db.transaction(() => {
+    db.prepare('UPDATE clubs SET name = ?, country = ?, affiliate_email = ?, whatsapp = ? WHERE id = ?')
+      .run(values.name, values.country, values.affiliate_email, values.whatsapp, id);
+    // The club account logs in with the club's affiliate email, so it follows a change.
+    if (account && values.affiliate_email !== club.affiliate_email) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(values.affiliate_email, account.id);
+  })();
+  const changes = [
+    values.name !== club.name || values.country !== club.country ? `${club.name}${club.country ? ` (${club.country})` : ''} to ${values.name}${values.country ? ` (${values.country})` : ''}` : '',
+    values.affiliate_email !== club.affiliate_email ? `affiliate email to ${values.affiliate_email || 'none'}` : '',
+    values.whatsapp !== club.whatsapp ? 'WhatsApp number' : '',
+  ].filter(Boolean);
+  if (changes.length > 0) req.logActivity('club.updated', `Changed club ${club.name}: ${changes.join(', ')}`);
+  req.flash('success', 'Club updated.');
+  if (!account && values.affiliate_email) await openClubAccount(req, id);
   return res.redirect('/admin/clubs');
-});
+}));
+
+// A new one-time password for the club account, emailed to the affiliate email.
+router.post('/:id(\\d+)/account/password', wrap(async (req, res) => {
+  const { db } = req.app.locals;
+  const club = db.prepare('SELECT * FROM clubs WHERE id = ?').get(Number(req.params.id));
+  if (!club) return notFound(res);
+  const account = db.prepare('SELECT id FROM users WHERE club_admin = 1 AND club_id = ? ORDER BY id').get(club.id);
+  const reset = account && await resetClubAdminPassword(db, account.id);
+  if (!reset) return notFound(res);
+  req.logActivity('club.account_password', `Sent ${reset.name} a new one-time password`);
+  await deliverPassword(req, { email: reset.email, name: reset.name, club: club.name, password: reset.password });
+  return res.redirect('/admin/clubs');
+}));
 
 router.post('/:id(\\d+)/delete', (req, res) => {
   const { db } = req.app.locals;
@@ -130,11 +209,12 @@ router.post('/coaches/:id(\\d+)/remove', (req, res) => {
   const coach = db
     .prepare('SELECT u.email, c.name AS club FROM users u JOIN clubs c ON c.id = u.club_id WHERE u.id = ?')
     .get(Number(req.params.id));
+  if (!coach) return notFound(res);
   if (removeCoach(db, Number(req.params.id))) {
     req.logActivity('coach.removed', `Removed ${coach.email} from ${coach.club}`);
     req.flash('success', "Coach removed. The club's athletes and registrations stay with the club.");
     notifyCoachRemoved(notify, coach.email, coach.club);
-  }
+  } else req.flash('error', "A club's own account stays with its club.");
   return res.redirect('/admin/clubs');
 });
 

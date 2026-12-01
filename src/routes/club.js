@@ -22,6 +22,9 @@ const {
   deleteFighterPhoto,
   hasApprovedRegistration,
   saveClubIcon,
+  approveApplication,
+  rejectApplication,
+  removeCoach,
   deleteClubIcon,
   hasEntryHistory,
   listPoomsaeEntries,
@@ -34,7 +37,7 @@ const {
   REGISTRATION_SELECT,
 } = require('../services');
 const { POOMSAE_EVENTS, hasKyorugi, hasPoomsae, placeEntry, entryResult } = require('../poomsae');
-const { notifyRegistrationDecisions, notifyPoomsaeDecisions } = require('../notifications');
+const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved } = require('../notifications');
 const { documentLabel, documentTypeFor, acceptedDocument, acceptedDocumentText, cardPictureProblem, detectIconType, detectPhotoType, sendDocument, sendPhoto, MAX_ICON_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES } = require('../documents');
 const { sheet, sendXlsx } = require('../exports');
 const { writeBoutListPdf } = require('../boutlistPdf');
@@ -47,7 +50,7 @@ router.use(requireRole('coach'));
 // Only coaches approved for a club can manage fighters and registrations.
 router.use((req, res, next) => {
   if (req.user.club_id) return next();
-  req.flash('error', 'An admin must approve you for a club before you can enter athletes.');
+  req.flash('error', 'The club or an admin must approve you before you can enter athletes.');
   return res.redirect('/coach');
 });
 
@@ -144,6 +147,68 @@ router.post('/icon/delete', (req, res) => {
     req.flash('success', 'Club icon removed.');
   }
   return res.redirect('/club');
+});
+
+// The club's own account manages its coaches: approves or rejects those who apply to
+// join, and removes those who leave. Only for its own club; admins can do the same on
+// Clubs and coaches. Another coach of the club gets a 404 here.
+const clubAdminOnly = (req, res, next) => (req.user.club_admin ? next() : notFound(res));
+
+router.get('/coaches', clubAdminOnly, (req, res) => {
+  const { db } = req.app.locals;
+  res.render('club/coaches', {
+    title: 'Coaches',
+    applications: db.prepare(
+      `SELECT a.id, a.created_at, u.full_name, u.email, u.phone, (SELECT c.name FROM clubs c WHERE c.id = u.club_id) AS current_club
+       FROM club_applications a JOIN users u ON u.id = a.user_id
+       WHERE a.status = 'pending' AND a.club_id = ? ORDER BY a.id`
+    ).all(req.user.club_id),
+    coaches: db.prepare("SELECT id, full_name, email, phone, club_admin FROM users WHERE role = 'coach' AND club_id = ? ORDER BY club_admin DESC, full_name").all(req.user.club_id),
+  });
+});
+
+// A pending application to this club, or null.
+const ownApplication = (req) => req.app.locals.db.prepare(
+  `SELECT a.id, u.full_name, u.email FROM club_applications a JOIN users u ON u.id = a.user_id
+   WHERE a.id = ? AND a.club_id = ? AND a.status = 'pending'`
+).get(Number(req.params.id), req.user.club_id);
+
+router.post('/coaches/applications/:id(\\d+)/approve', clubAdminOnly, (req, res) => {
+  const application = ownApplication(req);
+  if (!application || !approveApplication(req.app.locals.db, application.id)) {
+    req.flash('error', 'That application is no longer waiting for approval.');
+  } else {
+    req.logActivity('coach.approved', `Approved ${application.full_name} (${application.email}) for ${req.user.club_name}`);
+    req.flash('success', 'Coach approved. They can now enter athletes for this club.');
+    notifyApplicationApproved(req.app.locals.notify, application.id);
+  }
+  return res.redirect('/club/coaches');
+});
+
+router.post('/coaches/applications/:id(\\d+)/reject', clubAdminOnly, (req, res) => {
+  const application = ownApplication(req);
+  const note = clean(req.body.note, 300);
+  if (!application) req.flash('error', 'That application is no longer waiting for approval.');
+  else if (!note) req.flash('error', 'Add a reason when rejecting, so the coach knows what to do next.');
+  else if (rejectApplication(req.app.locals.db, application.id, note)) {
+    req.logActivity('coach.rejected', `Rejected ${application.full_name} (${application.email}) for ${req.user.club_name}: ${note}`);
+    req.flash('success', 'Application rejected.');
+    notifyApplicationRejected(req.app.locals.notify, application.id, note);
+  }
+  return res.redirect('/club/coaches');
+});
+
+// Never the club's own account: it stays with the club.
+router.post('/coaches/:id(\\d+)/remove', clubAdminOnly, (req, res) => {
+  const { db, notify } = req.app.locals;
+  const coach = db.prepare("SELECT id, full_name, email FROM users WHERE id = ? AND role = 'coach' AND club_id = ? AND club_admin = 0").get(Number(req.params.id), req.user.club_id);
+  if (!coach) return notFound(res);
+  if (removeCoach(db, coach.id)) {
+    req.logActivity('coach.removed', `Removed ${coach.email} from ${req.user.club_name}`);
+    req.flash('success', "Coach removed. The club's athletes and registrations stay with the club.");
+    notifyCoachRemoved(notify, coach.email, req.user.club_name);
+  }
+  return res.redirect('/club/coaches');
 });
 
 function clubAthletes(req) {

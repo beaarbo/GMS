@@ -3,7 +3,8 @@
 Registration management for taekwondo competitions, starting with kyorugi (sparring).
 
 - **The admin (host)** creates clubs, approves coaches, posts competitions, sets the divisions and registration deadlines, approves or rejects each registration, and generates the bout list as a page and a PDF.
-- **Coaches** create an account and apply to join a club. Once approved, they add the club's athletes and register them for posted competitions.
+- **Each club's own account** ("Acme Admin 1") is made with the club. It logs in with the club's affiliate email, approves the coaches who apply to join, and works like a coach of the club.
+- **Coaches** create an account and apply to join a club. Once the club or an admin approves them, they add the club's athletes and register them for posted competitions.
 - **The system** places each fighter in a division by gender, age, belt and weight, and closes registration at the deadline.
 
 Fighters belong to the club, not the coach, so a club keeps its athletes if a coach is removed. A club can have several coaches, and a coach belongs to one club.
@@ -202,6 +203,14 @@ Each competition can show up to 10 photos on its page, such as the venue or last
 A competition's link pasted into WhatsApp, Facebook, Telegram and similar apps shows a preview with its logo, name, dates, venue and, while entries are open, the deadline. Other pages show the site's name, footer text and organiser logo. The links in previews use `PUBLIC_URL`. Apps keep a preview for a while, so a changed logo can take time to show.
 
 ## Club countries
+
+### Clubs and their accounts
+
+An admin creates a club on **Clubs and coaches** with its name, **affiliate email** and **WhatsApp number** (with its country code), plus an optional logo and country. That also makes the club's own account, named like **Acme Admin 1**: it logs in with the affiliate email, gets a one-time password there, and must choose its own password straight away. If email isn't set up on the site, the admin is shown the one-time password once instead. **Send a new password** on the club's card emails a fresh one-time password (the old password stops working).
+
+The club account is a coach of its club, so it can add athletes and enter them, and it also has a **Coaches** page: coaches who apply to join the club are listed there (it gets an email and a notice for each), to approve or reject with a reason, and the club's coaches can be removed (their athletes stay with the club). Admins can still approve and remove any club's coaches. The club account can't leave its club or be removed from it. The WhatsApp number is shown to admins only, as a tap-to-chat link.
+
+Clubs made before this have no affiliate email: they keep working as before, with admins approving their coaches, until an admin adds the email and WhatsApp number under **Edit club**, which makes the club's account then.
 
 Each club can have a country, set on **Clubs and coaches** (chosen from a list). Its athletes then show the country's three-letter code before the club, as in **SGP · Tigers Taekwondo Club** or **MAS · Dragons Martial Arts**, on the bout lists and their PDF, brackets, court screens, results, the medal table and athlete cards. A club without a country shows its name alone.
 

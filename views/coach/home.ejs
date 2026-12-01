@@ -10,7 +10,7 @@
 </div>
 
 <% if (!user.club_id) { %>
-  <%- include('../partials/empty', { message: t('An admin must approve you for a club before you can enter athletes.'), href: '/coach', label: t('Join a club') }) %>
+  <%- include('../partials/empty', { message: t('The club or an admin must approve you before you can enter athletes.'), href: '/coach', label: t('Join a club') }) %>
 <% } else if (athletes) { %>
   <%# The club's athletes at a glance, with what still needs doing. %>
   <section class="card athletes-summary">

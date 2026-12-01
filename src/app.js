@@ -210,9 +210,11 @@ function createApp({
     { path: /^\/admin\/competitions\/\d+\/logo$/, field: 'logo', maxBytes: MAX_ICON_BYTES, tooBig: 'That logo is over the 1 MB limit.' },
     { path: /^\/admin\/competitions\/\d+\/files$/, field: 'file', maxBytes: MAX_ATTACHMENT_BYTES, tooBig: 'That file is over the 10 MB limit.' },
     { path: /^\/admin\/settings\/logo$/, field: 'logo', maxBytes: MAX_ICON_BYTES, tooBig: 'That logo is over the 1 MB limit.' },
+    // The new-club form's optional logo.
+    { path: /^\/admin\/clubs$/, field: 'logo', maxBytes: MAX_ICON_BYTES, tooBig: 'That logo is over the 1 MB limit.', fields: 10 },
   ].map((upload) => ({
     ...upload,
-    read: multer({ storage: multer.memoryStorage(), limits: { fileSize: upload.maxBytes, files: 1, fields: 5 } }).single(upload.field),
+    read: multer({ storage: multer.memoryStorage(), limits: { fileSize: upload.maxBytes, files: 1, fields: upload.fields || 5 } }).single(upload.field),
   }));
   // A competition's photos, several at once.
   uploads.push({
@@ -357,7 +359,7 @@ function createApp({
       const user = db
         .prepare(
           `SELECT u.id, u.email, u.role, u.full_name, u.club_id, c.name AS club_name, u.theme, u.language,
-             u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password,
+             u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password, u.club_admin,
              u.account_name, u.official_permissions, u.official_competitions, u.official_station,
              (SELECT COUNT(*) FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL) AS unread
            FROM users u LEFT JOIN clubs c ON c.id = u.club_id WHERE u.id = ?`
