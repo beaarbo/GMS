@@ -3457,13 +3457,22 @@ test('the weigh-in prints a bout\'s TA sheet once both athletes made weight and 
   const text = pdfText(printed.body);
   ['ALPHA Ana', 'BRAVO Ana', 'Tigers (SGP)', 'Dragons', 'Open', String(bout.bout_number), '1 Dec', '37', '4/5'].forEach((part) => assert.ok(text.includes(part), `the sheet shows ${part}`));
   assert.ok(db.prepare('SELECT ta_printed_at FROM bouts WHERE id = ?').get(bout.id).ta_printed_at);
+  // A printed bout has been reported: it leaves To do for the Reported tab, sheet and all.
+  const boutRow = new RegExp(`<span>Bout</span><strong>${bout.bout_number}</strong>`);
+  const toDo = (await official.get(weighIn)).text;
+  assert.match(toDo, /aria-current="page">To do <strong>\d+<\/strong><\/a><a href="\?list=reported">Reported <strong>1<\/strong>/);
+  assert.doesNotMatch(toDo, boutRow);
+  const reported = (await official.get(`${weighIn}?list=reported`)).text;
+  assert.match(reported, /Reported bouts/);
+  assert.match(reported, boutRow);
+  assert.match(reported, /name="list" value="reported"/, 'each step keeps the tab');
   assert.match(db.prepare("SELECT summary FROM activity_log WHERE action = 'ta_sheet.printed'").get().summary, new RegExp(`bout ${bout.bout_number} \\(Court ${bout.court}\\)`));
 
   // Print all skips printed sheets; a single reprint still works.
   const again = await post(official, `/admin/competitions/${compId}/ta-sheets`, { pending: '1' }, weighIn);
   assert.equal(again.headers.location, `${weighIn}#ta-sheets`);
   assert.equal((await post(official, `/admin/competitions/${compId}/ta-sheets`, { bout: String(bout.id) }, weighIn)).status, 200, 'reprint');
-  assert.match((await official.get(weighIn)).text, /Printed \d\d:\d\d[\s\S]*Reprint TA sheet/);
+  assert.match((await official.get(`${weighIn}?list=reported`)).text, /Printed \d\d:\d\d[\s\S]*Reprint TA sheet/);
 
   // Coaches can't print.
   assert.equal((await post(club, `/admin/competitions/${compId}/ta-sheets`, { bout: String(bout.id) }, '/home')).status, 403);

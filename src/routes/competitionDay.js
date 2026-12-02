@@ -122,7 +122,9 @@ function weighInFilters(source) {
   const club = /^\d+$/.test(source.club || '') ? source.club : '';
   const weight = /^\d+$/.test(source.weight || '') ? source.weight : '';
   const q = clean(source.q, 60);
-  return { show, club, weight, q };
+  // After the draw: the bouts still to report (default) or those whose TA sheet has printed.
+  const list = source.list === 'reported' ? 'reported' : '';
+  return { show, club, weight, q, list };
 }
 
 function weighInPath(competition, filters, registrationId = null) {
@@ -212,14 +214,19 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
   // filters (with their opponent beside them). Anyone not drawn stays in the athlete list.
   const drawn = hasBoutList(db, req.competition.id);
   let bouts = null;
+  let tabs = null;
   let listed = rows;
   if (drawn) {
     const byId = new Map(all.map((r) => [r.id, r]));
     const matching = new Set(rows.map((r) => r.id));
     const pairs = weighInBouts(db, req.competition.id);
     const inBouts = new Set(pairs.flatMap((p) => [p.blue, p.red]));
-    bouts = pairs
-      .filter((p) => matching.has(p.blue) || matching.has(p.red))
+    // A bout whose TA sheet has printed has been reported: it moves to the Reported tab.
+    const printed = new Set(db.prepare('SELECT id FROM bouts WHERE competition_id = ? AND ta_printed_at IS NOT NULL').all(req.competition.id).map((b) => b.id));
+    const shown = pairs.filter((p) => matching.has(p.blue) || matching.has(p.red));
+    tabs = { todo: shown.filter((p) => !printed.has(p.id)).length, reported: shown.filter((p) => printed.has(p.id)).length };
+    bouts = shown
+      .filter((p) => (filters.list === 'reported') === printed.has(p.id))
       .map((p) => ({ ...p, blue: byId.get(p.blue) || null, red: byId.get(p.red) || null }));
     listed = rows.filter((r) => !inBouts.has(r.id));
   }
@@ -229,6 +236,7 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
     competition: req.competition,
     rows: listed,
     bouts,
+    tabs,
     free: req.competition.court_mode === 'free',
     filters,
     query: new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString(),

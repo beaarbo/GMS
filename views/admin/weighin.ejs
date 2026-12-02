@@ -18,7 +18,7 @@
   <div class="notice info">Close registration in <a href="/admin/competitions/<%= competition.id %>/edit#open-registration">Setup</a> before the weigh-in. Only approved athletes are weighed.</div>
 <% } %>
 
-<section class="card">
+<section class="card" data-live-part="counts">
   <% const link = (show, label, n) => { const q = new URLSearchParams(Object.entries({ ...filters, show }).filter(([, v]) => v)).toString(); return `<a href="?${q}"${filters.show === show ? ' class="current-filter"' : ''}>${label} <strong>${n}</strong></a>`; }; %>
   <p class="stats">
     <%- link('', 'All', counts.total) %>
@@ -31,6 +31,7 @@
 
   <form class="filters" method="get" action="/admin/competitions/<%= competition.id %>/weigh-in">
     <% if (filters.show) { %><input type="hidden" name="show" value="<%= filters.show %>"><% } %>
+    <% if (filters.list) { %><input type="hidden" name="list" value="<%= filters.list %>"><% } %>
     <div>
       <label for="w-q">Athlete</label>
       <input id="w-q" name="q" value="<%= filters.q %>" placeholder="Search by name" type="search">
@@ -62,6 +63,11 @@
   <% const toPrint = taSheets.filter((b) => !b.ta_printed_at).length; %>
   <%# Shown by public/app.js: this computer prints new sheets by itself. Outside the live part,
       so an update never resets it. %>
+  <%# Bouts still to report, and those whose TA sheet has printed (reported). Kept with the other filters. %>
+  <% const tabLink = (list, label, n) => { const q = new URLSearchParams(Object.entries({ ...filters, list }).filter(([, v]) => v)).toString(); return `<a href="?${q}"${filters.list === list ? ' class="current-filter" aria-current="page"' : ''}>${label} <strong>${n}</strong></a>`; }; %>
+  <nav class="card programme-nav" aria-label="Bouts to report or reported" data-live-part="bout-tabs">
+    <p class="stats"><%- tabLink('', 'To do', tabs.todo) %><%- tabLink('reported', 'Reported', tabs.reported) %></p>
+  </nav>
   <div class="auto-print" data-auto-print data-competition="<%= competition.id %>" hidden>
     <label><input type="checkbox"> Auto-print on this computer</label>
     <span class="hint">Prints each sheet as soon as it's ready. Turn it on at one desk only.</span>
@@ -78,14 +84,15 @@
         </form>
       <% } %>
     </div>
-    <% if (taSheets.length === 0) { %>
-      <p class="empty">No bout is ready yet. A bout's sheet is ready once both its athletes have made weight and passed inspection.</p>
+    <% const tabSheets = taSheets.filter((b) => (filters.list === 'reported') === Boolean(b.ta_printed_at)); %>
+    <% if (tabSheets.length === 0) { %>
+      <p class="empty"><%= filters.list === 'reported' ? 'No TA sheet has been printed yet. Printed bouts move here.' : taSheets.length > 0 ? 'Every ready TA sheet has been printed: see Reported.' : "No bout is ready yet. A bout's sheet is ready once both its athletes have made weight and passed inspection." %></p>
     <% } else { %>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Bout</th><th>Chung (blue)</th><th>Hong (red)</th><th class="wide-only">Division</th><th>Sheet</th></tr></thead>
           <tbody>
-            <% taSheets.forEach((b) => { %>
+            <% tabSheets.forEach((b) => { %>
               <tr class="<%= b.ta_printed_at ? '' : 'ta-to-print' %>" data-ta-label="Bout <%= b.bout_number %>, Court <%= b.court %>">
                 <td class="nowrap"><strong>Bout <%= b.bout_number %></strong><br><span class="hint">Court <%= b.court %> · Day <%= b.day %><%= b.start_time ? ` · ${b.start_time}` : '' %></span></td>
                 <td><%= b.blue %><br><span class="hint"><%= b.blue_club %></span></td>
@@ -114,10 +121,10 @@
 
 <% if (bouts) { const ready = new Set(taSheets.map((b) => b.id)); %>
   <%# After the draw: each athlete's first bout, both athletes on one row (blue above red on a phone). %>
-  <section class="card" id="bouts">
-    <h2>Bouts <span class="hint">each athlete's first bout, in running order</span></h2>
+  <section class="card" id="bouts" data-live-part="bouts" data-stay-forms>
+    <h2><%= filters.list === 'reported' ? 'Reported bouts' : 'Bouts' %> <span class="hint"><%= filters.list === 'reported' ? 'TA sheet printed' : "each athlete's first bout, in running order" %></span></h2>
     <% if (bouts.length === 0) { %>
-      <p class="empty">No bouts match these filters.</p>
+      <p class="empty"><%= filters.list === 'reported' ? 'No bout here yet: a bout moves here once its TA sheet is printed.' : 'No bouts match these filters.' %></p>
     <% } else { %>
       <ol class="weigh-bouts">
         <% bouts.forEach((p) => { %>
@@ -147,8 +154,10 @@
   </section>
 <% } %>
 
+<%# The athlete list (before the draw, or those left out of it): updated in place, its forms keep the page where it is. %>
+<div data-live-part="athletes" data-stay-forms>
 <% if (!bouts || rows.length > 0) { %>
-<section class="card">
+<section class="card" id="athletes">
   <% if (bouts) { %><h2>Not in the bout list <span class="hint">left out of the draw</span></h2><% } %>
   <% if (rows.length === 0) { %>
     <p class="empty"><%= counts.total === 0 ? 'No approved athletes yet.' : 'No athletes match these filters.' %></p>
@@ -173,7 +182,9 @@
   <% } %>
 </section>
 <% } %>
+</div>
 <%- include('../partials/how_page', { points: [
+  'Bouts move to Reported once their TA sheet is printed; reprint one from there.',
   'Weights aren\'t saved, only the result.',
   'Tick Inspect once the athlete\'s kit and protectors have been checked. It\'s separate from the weight; tap it again to clear it.',
   drawn ? 'The bout list is drawn, so athletes stay in their weight class. An athlete over their class, or under it and not kept in it, is disqualified.' : 'An athlete outside their class can move to the class they fit, or be kept in theirs when they\'re lighter.',

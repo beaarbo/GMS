@@ -91,7 +91,14 @@ function setTheme(next) {
       again = true;
       return;
     }
+    // A weigh-in step is being sent (stayInPlace below): its answer brings the fresh page,
+    // and a fetch now could take its message or land after it with an older copy.
+    if (window.gmsStay && window.gmsStay.busy > 0) {
+      setTimeout(refresh, 800);
+      return;
+    }
     refreshing = true;
+    const started = Date.now();
     try {
       const response = await fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store' });
       // Logged out or the court is gone: a full load shows the right page.
@@ -114,6 +121,8 @@ function setTheme(next) {
         setTimeout(refresh, 3000);
         return;
       }
+      // A weigh-in step's answer arrived meanwhile and is newer than this copy: keep it.
+      if (window.gmsStay && (window.gmsStay.busy > 0 || window.gmsStay.swappedAt > started)) return;
       document.querySelectorAll('[data-live-part]').forEach((part) => {
         const fresh = page.querySelector(`[data-live-part="${part.dataset.livePart}"]`);
         if (fresh) part.innerHTML = fresh.innerHTML;
@@ -1059,4 +1068,61 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
   // The lock ends whenever the page is hidden, so take it again on coming back.
   document.addEventListener('visibilitychange', ask);
   ask();
+})();
+
+// The weigh-in's forms ([data-stay-forms]: weighing, inspection ticks, decisions, undo) are
+// sent in the background: the page's live parts are swapped for the fresh ones and the page
+// stays where it was, with any message shown for a moment at the foot of the screen.
+// Without JavaScript they post and reload as before.
+(function stayInPlace() {
+  if (!document.querySelector('[data-stay-forms]') || !window.fetch || !window.DOMParser) return;
+  // Shared with the live updates above: they wait while a step is sent, and drop a copy
+  // fetched before its answer arrived.
+  const stay = { busy: 0, swappedAt: 0 };
+  window.gmsStay = stay;
+  const toasts = document.createElement('div');
+  toasts.className = 'toasts';
+  toasts.setAttribute('aria-live', 'polite');
+  document.body.append(toasts);
+  const say = (notice) => {
+    const item = document.createElement('div');
+    item.className = notice.className;
+    item.textContent = notice.textContent.trim();
+    toasts.append(item);
+    setTimeout(() => item.remove(), 6000);
+  };
+
+  document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || !form.closest('[data-stay-forms]') || form.method.toLowerCase() !== 'post' || form.target || form.matches('[data-print-pdf]')) return;
+    event.preventDefault();
+    const body = new URLSearchParams(new FormData(form));
+    // The button pressed says what to do (Check, Keep, Move, Disqualify...).
+    if (event.submitter && event.submitter.name) body.append(event.submitter.name, event.submitter.value);
+    form.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    stay.busy += 1;
+    try {
+      // The attribute, not form.action: these forms have a button named "action", which hides it.
+      const address = new URL(form.getAttribute('action') || window.location.href, window.location.href);
+      const response = await fetch(address, { method: 'POST', body, credentials: 'same-origin' });
+      // Anywhere but this page (logged out, an error): go there, as the plain form would.
+      if (!response.ok || new URL(response.url).pathname !== window.location.pathname) {
+        window.location.assign(response.url);
+        return;
+      }
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      document.querySelectorAll('[data-live-part]').forEach((part) => {
+        const fresh = page.querySelector(`[data-live-part="${part.dataset.livePart}"]`);
+        if (fresh) part.innerHTML = fresh.innerHTML;
+      });
+      stay.swappedAt = Date.now();
+      page.querySelectorAll('main > .notice').forEach(say);
+      document.dispatchEvent(new CustomEvent('live:updated'));
+    } catch (error) {
+      form.submit();
+    } finally {
+      stay.busy -= 1;
+      form.querySelectorAll('button').forEach((button) => { button.disabled = false; });
+    }
+  });
 })();
