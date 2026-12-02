@@ -20,8 +20,9 @@
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="field">
       <label for="logo"><%= hasLogo ? 'Replace the logo' : 'Choose a logo' %></label>
-      <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" required>
+      <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" required data-logo-preview="logo-preview" data-logo-name="<%= competition.name %>">
       <p class="hint">JPG, PNG or WebP, up to 1 MB. A square picture works best.</p>
+      <div class="logo-preview" id="logo-preview" aria-live="polite" hidden></div>
     </div>
     <button class="btn" type="submit"><%= hasLogo ? 'Replace logo' : 'Upload logo' %></button>
   </form>

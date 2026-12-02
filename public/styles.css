@@ -593,6 +593,11 @@ tbody tr:target { scroll-margin-top: var(--space-6); }
 .division-edit form { margin-top: var(--space-3); }
 /* A club's affiliate email and WhatsApp link, on Clubs and coaches. */
 .pss-table input { width: 6rem; }
+/* A competition logo before it's uploaded (public/app.js logoPreview). */
+.logo-preview { margin-top: var(--space-3); padding: var(--space-3); border: 1px dashed var(--line-strong); border-radius: var(--radius); display: flex; flex-direction: column; gap: var(--space-3); }
+.logo-preview-row { display: flex; align-items: center; gap: var(--space-3); }
+.logo-preview .hint { margin: 0; }
+.logo-preview-problem { color: var(--hong-dark); font-weight: 600; }
 /* Event dates: the competition form's calendar (public/app.js eventDatePicker). */
 .date-picker { max-width: 360px; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3); background: var(--surface); }
 .date-picker-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }

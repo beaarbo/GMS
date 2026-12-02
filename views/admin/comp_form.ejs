@@ -137,8 +137,9 @@
     <% if (creating) { %>
       <div class="field">
         <label for="logo">Logo <span class="hint">(needed before you publish)</span></label>
-        <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp">
+        <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" data-logo-preview="logo-preview">
         <p class="hint">JPG, PNG or WebP, up to 1 MB. A square picture works best.</p>
+        <div class="logo-preview" id="logo-preview" aria-live="polite" hidden></div>
       </div>
       <div class="field">
         <label for="files">Files for clubs <span class="hint">(optional)</span></label>

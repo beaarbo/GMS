@@ -182,6 +182,51 @@ document.addEventListener('change', (event) => {
   }
 });
 
+// A competition's logo: before it's uploaded, how it shows at the competition page's size
+// and the cards' size, beside the competition's name, flagging what the server would refuse.
+(function logoPreview() {
+  let url = null;
+  document.addEventListener('change', (event) => {
+    const input = event.target;
+    if (!input.matches('[data-logo-preview]')) return;
+    const box = document.getElementById(input.dataset.logoPreview);
+    if (!box) return;
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    box.replaceChildren();
+    const [file] = input.files;
+    box.hidden = !file;
+    if (!file) return;
+    const problem = !/^image\/(jpeg|png|webp)$/.test(file.type) ? 'Not a JPG, PNG or WebP picture: it won\u2019t be accepted.'
+      : file.size > 1024 * 1024 ? 'Over the 1 MB limit: it won\u2019t be accepted. Choose a smaller picture.' : '';
+    const nameField = input.form && input.form.querySelector('#name');
+    const name = (nameField && nameField.value.trim()) || input.dataset.logoName || 'Your competition';
+    url = URL.createObjectURL(file);
+    const sample = (size, title) => {
+      const row = document.createElement('div');
+      row.className = 'logo-preview-row';
+      const img = document.createElement('img');
+      img.className = `comp-logo ${size}`;
+      img.src = url;
+      img.alt = `Preview of ${file.name}`;
+      const text = document.createElement('span');
+      const strong = document.createElement('strong');
+      strong.textContent = name;
+      const hint = document.createElement('span');
+      hint.className = 'hint';
+      hint.textContent = title;
+      text.append(strong, document.createElement('br'), hint);
+      row.append(img, text);
+      return row;
+    };
+    box.append(sample('lg', 'On the competition page'), sample('md', 'On cards and lists'));
+    const caption = document.createElement('p');
+    caption.className = problem ? 'hint logo-preview-problem' : 'hint';
+    caption.textContent = problem ? `${file.name}: ${problem}` : `${file.name}. If the edges look cut off or too small, try a squarer picture.`;
+    box.append(caption);
+  });
+}());
+
 // Competition photos: show the chosen pictures before they're uploaded, and
 // flag any the server would refuse (too large, or more than there's room for).
 (function () {
