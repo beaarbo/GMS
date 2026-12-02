@@ -91,9 +91,10 @@
       </div>
     </div>
     <p class="hint">Only for poomsae. <strong>Ranked by score</strong>: the highest scores win the medals. <strong>Single elimination</strong>: entries face each other in a bracket, drawn at random with clubs kept apart. <strong>Score round, then single elimination</strong>: a division with more entries than the number above is scored first, and the top ones go into a bracket seeded by their rank; smaller divisions go straight to the bracket. <%= locals.formatLocked ? 'Fixed now that poomsae has scores or brackets.' : '' %></p>
-    <fieldset class="date-list">
+    <%# With JavaScript, public/app.js shows a calendar instead of these boxes (data-date-picker), and fills in the same event_dates fields. %>
+    <fieldset class="date-list" data-date-picker data-max="14">
       <legend>Event dates</legend>
-      <p class="hint">Enter each competition day. They don't need to be in a row, so two weekends works. To add more than these boxes allow, save and more appear. Ages use the first day.</p>
+      <p class="hint" data-date-boxes-hint>Enter each competition day. They don't need to be in a row, so two weekends works. To add more than these boxes allow, save and more appear. Ages use the first day.</p>
       <% const dates = competition.event_dates || []; %>
       <% const boxes = Math.max(dates.length + 2, 4); %>
       <div class="form-row">

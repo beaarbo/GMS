@@ -1126,3 +1126,125 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
     }
   });
 })();
+
+// Event dates on the competition form: a month calendar instead of the date boxes. A click
+// adds or removes a day, Shift-click adds every day back to the last one clicked, and the
+// chosen days are listed under it. It writes them into hidden event_dates fields, so the
+// server reads the same form; without JavaScript the boxes work as before. A first day
+// locked by entries (its box disabled) stays chosen and can't be removed.
+(function eventDatePicker() {
+  const fieldset = document.querySelector('[data-date-picker]');
+  if (!fieldset) return;
+  const boxes = [...fieldset.querySelectorAll('input[type="date"]')];
+  const max = Number(fieldset.dataset.max) || 14;
+  const locked = boxes.filter((box) => box.disabled && box.value).map((box) => box.value);
+  const chosen = new Set(boxes.map((box) => box.value).filter(Boolean));
+  const iso = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  const fromIso = (value) => new Date(`${value}T00:00:00Z`);
+  const label = (value, options) => fromIso(value).toLocaleDateString('en-GB', { timeZone: 'UTC', ...options });
+  const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text) node.textContent = text; return node; };
+
+  // The boxes stay in the page but no longer send anything; the hidden fields below do.
+  boxes.forEach((box) => { box.removeAttribute('name'); box.required = false; });
+  const grid = fieldset.querySelector('.form-row');
+  if (grid) grid.hidden = true;
+  const oldHint = fieldset.querySelector('[data-date-boxes-hint]');
+  if (oldHint) oldHint.textContent = `Click each competition day; they don't need to be in a row. Shift-click a second day to choose every day in between. Up to ${max} days; ages use the first.`;
+  const fields = el('div');
+  const picker = el('div', 'date-picker');
+  const head = el('div', 'date-picker-head');
+  const back = el('button', 'btn secondary small', '‹');
+  const next = el('button', 'btn secondary small', '›');
+  back.type = 'button';
+  next.type = 'button';
+  back.setAttribute('aria-label', 'Previous month');
+  next.setAttribute('aria-label', 'Next month');
+  const title = el('strong', 'date-picker-title');
+  title.setAttribute('aria-live', 'polite');
+  head.append(back, title, next);
+  const days = el('div', 'date-picker-days');
+  const list = el('p', 'date-picker-chosen');
+  const note = el('p', 'hint');
+  note.setAttribute('aria-live', 'polite');
+  picker.append(head, days);
+  fieldset.append(picker, list, note, fields);
+
+  const first = [...chosen].sort()[0];
+  let month = first ? fromIso(first) : new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), 1));
+  month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
+  let anchor = null;
+
+  const sync = () => {
+    fields.replaceChildren(...[...chosen].filter((d) => !locked.includes(d)).sort().map((value) => {
+      const input = el('input');
+      input.type = 'hidden';
+      input.name = 'event_dates';
+      input.value = value;
+      return input;
+    }));
+    const sorted = [...chosen].sort();
+    list.replaceChildren(...(sorted.length === 0 ? [el('span', 'hint', 'No days chosen yet.')] : sorted.map((value) => {
+      const chip = el('span', 'date-chip', label(value, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }));
+      if (!locked.includes(value)) {
+        const remove = el('button', 'link-button', '×');
+        remove.type = 'button';
+        remove.setAttribute('aria-label', `Remove ${label(value, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`);
+        remove.addEventListener('click', () => { chosen.delete(value); draw(); });
+        chip.append(remove);
+      }
+      return chip;
+    })));
+  };
+
+  const toggle = (value, range) => {
+    note.textContent = '';
+    if (locked.includes(value)) { note.textContent = 'The first day is fixed now that clubs have entered.'; return; }
+    if (range && anchor && anchor !== value) {
+      const [a, b] = [anchor, value].sort();
+      for (let d = fromIso(a); iso(d) <= b; d.setUTCDate(d.getUTCDate() + 1)) {
+        if (chosen.size >= max && !chosen.has(iso(d))) { note.textContent = `At most ${max} days.`; break; }
+        chosen.add(iso(d));
+      }
+    } else if (chosen.has(value)) {
+      chosen.delete(value);
+    } else if (chosen.size >= max) {
+      note.textContent = `At most ${max} days.`;
+      return;
+    } else {
+      chosen.add(value);
+    }
+    anchor = value;
+    draw();
+  };
+
+  function draw() {
+    title.textContent = month.toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+    const cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name) => el('span', 'date-picker-weekday', name));
+    const lead = (month.getUTCDay() + 6) % 7; // Monday first
+    for (let i = 0; i < lead; i += 1) cells.push(el('span'));
+    for (let d = new Date(month); d.getUTCMonth() === month.getUTCMonth(); d.setUTCDate(d.getUTCDate() + 1)) {
+      const value = iso(d);
+      const day = el('button', 'date-picker-day', String(d.getUTCDate()));
+      day.type = 'button';
+      day.setAttribute('aria-pressed', chosen.has(value) ? 'true' : 'false');
+      day.setAttribute('aria-label', label(value, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+      if (locked.includes(value)) day.classList.add('locked');
+      if (value === iso(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())))) day.classList.add('today');
+      day.addEventListener('click', (event) => toggle(value, event.shiftKey));
+      cells.push(day);
+    }
+    days.replaceChildren(...cells);
+    sync();
+  }
+
+  back.addEventListener('click', () => { month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() - 1, 1)); draw(); });
+  next.addEventListener('click', () => { month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)); draw(); });
+  // The boxes said the first day was needed; the calendar says so itself.
+  fieldset.closest('form').addEventListener('submit', (event) => {
+    if (chosen.size > 0) return;
+    event.preventDefault();
+    note.textContent = 'Choose at least one competition day.';
+    picker.scrollIntoView({ block: 'center' });
+  });
+  draw();
+})();

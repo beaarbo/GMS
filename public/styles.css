@@ -593,6 +593,21 @@ tbody tr:target { scroll-margin-top: var(--space-6); }
 .division-edit form { margin-top: var(--space-3); }
 /* A club's affiliate email and WhatsApp link, on Clubs and coaches. */
 .pss-table input { width: 6rem; }
+/* Event dates: the competition form's calendar (public/app.js eventDatePicker). */
+.date-picker { max-width: 360px; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3); background: var(--surface); }
+.date-picker-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.date-picker-title { font-size: var(--text-base); }
+.date-picker-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.date-picker-weekday { text-align: center; font-size: var(--text-xs); font-weight: 600; color: var(--muted); padding: var(--space-1) 0; }
+.date-picker-day { min-height: 40px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.date-picker-day:hover { background: var(--neutral-soft); }
+.date-picker-day.today { border-color: var(--line-strong); }
+.date-picker-day[aria-pressed="true"] { background: var(--chung-fill); border-color: var(--chung-fill); color: #fff; font-weight: 600; }
+.date-picker-day[aria-pressed="true"]:hover { background: var(--chung-fill-hover); }
+.date-picker-day.locked { cursor: not-allowed; opacity: 0.75; }
+.date-picker-chosen { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
+.date-chip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--chung-soft); color: var(--chung-dark); font-size: var(--text-sm); font-weight: 600; }
+.date-chip .link-button { min-height: 0; padding: 0 6px; font-size: var(--text-base); color: inherit; }
 .club-contact { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); }
 .division-edit-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-3); }
 .division-edit-row label { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
