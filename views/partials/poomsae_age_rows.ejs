@@ -1,8 +1,10 @@
 <%# Poomsae age group rows for a setup table: name, ages and which events use it
     (AGE_FAMILIES). Pass rows. Two blank rows are added for new groups. %>
+<div data-row-list>
+<p class="actions"><button class="btn secondary small" type="button" data-row-add hidden>Add age group</button></p>
 <div class="table-wrap">
   <table class="setup-table">
-    <thead><tr><th>Name</th><th>Min age</th><th>Max age</th><th>Used for</th></tr></thead>
+    <thead><tr><th>Name</th><th>Min age</th><th>Max age</th><th>Used for</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
     <tbody>
       <% [...rows, {}, {}].forEach((row, i) => { const family = row.family || 'individual'; %>
         <tr>
@@ -12,8 +14,10 @@
           <td><select name="poomsae_family" aria-label="Poomsae age group <%= i + 1 %> events">
             <% Object.entries(AGE_FAMILIES).forEach(([key, label]) => { %><option value="<%= key %>"<%= family === key ? ' selected' : '' %>><%= label %></option><% }) %>
           </select></td>
+          <td class="row-remove"><button class="link-button" type="button" data-row-remove hidden>Remove</button></td>
         </tr>
       <% }) %>
     </tbody>
   </table>
+</div>
 </div>

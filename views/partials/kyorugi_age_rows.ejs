@@ -1,9 +1,12 @@
 <%# Kyorugi age group rows, on a competition's Division setup and the Settings defaults. Pass rows
     ({ name, min_age, max_age, male, female }). Each row's dropdown picks a World Taekwondo category,
     which the server saves as it is; public/app.js also fills the row in, and typing in it goes back to Custom. %>
+<%# With JavaScript (public/app.js rowLists): Add age group above, Remove on each row, and no blank spare rows. %>
+<div data-row-list>
+<p class="actions"><button class="btn secondary small" type="button" data-row-add hidden>Add age group</button></p>
 <div class="table-wrap">
   <table class="setup-table">
-    <thead><tr><th>Category</th><th>Name</th><th>Min age</th><th>Max age</th><th>Male limits (kg)</th><th>Female limits (kg)</th></tr></thead>
+    <thead><tr><th>Category</th><th>Name</th><th>Min age</th><th>Max age</th><th>Male limits (kg)</th><th>Female limits (kg)</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
     <tbody>
       <% [...rows, {}, {}].forEach((row, i) => { const wt = wtGroupFor(row); %>
         <tr data-age-row>
@@ -18,8 +21,10 @@
           <td><input name="age_max" type="number" min="0" value="<%= row.max_age ?? '' %>" aria-label="Age group <%= i + 1 %> maximum age"></td>
           <td><input class="limits" name="age_male" value="<%= row.male || '' %>" aria-label="Age group <%= i + 1 %> male weight limits"></td>
           <td><input class="limits" name="age_female" value="<%= row.female || '' %>" aria-label="Age group <%= i + 1 %> female weight limits"></td>
+          <td class="row-remove"><button class="link-button" type="button" data-row-remove hidden>Remove</button></td>
         </tr>
       <% }) %>
     </tbody>
   </table>
+</div>
 </div>

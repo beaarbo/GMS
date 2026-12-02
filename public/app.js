@@ -1293,3 +1293,49 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
   });
   draw();
 })();
+
+// Age group tables on Division setup and the Settings defaults ([data-row-list]): Add age
+// group above the table puts a blank row at the top, Remove takes a row out, and the blank
+// spare rows the page brings for adding go. A removed row simply isn't sent, and the server
+// skips blank rows, so saving works the same. Without JavaScript the spare rows stay.
+(function rowLists() {
+  document.querySelectorAll('[data-row-list]').forEach((list) => {
+    const body = list.querySelector('tbody');
+    if (!body) return;
+    // The server skips a row whose boxes are all empty, whatever its dropdowns say.
+    const blank = (row) => [...row.querySelectorAll('input')].every((input) => !input.value.trim());
+    const rows = () => [...body.querySelectorAll('tr')];
+    // A blank row to copy for Add, its fields reset.
+    const spare = rows().find(blank);
+    if (!spare) return;
+    const template = spare.cloneNode(true);
+    template.querySelectorAll('input').forEach((input) => { input.value = ''; input.defaultValue = ''; });
+    template.querySelectorAll('select').forEach((select) => { select.selectedIndex = 0; [...select.options].forEach((o, i) => { o.defaultSelected = i === 0; }); });
+    // Keep at least one row, blank or not.
+    rows().filter(blank).forEach((row) => { if (rows().length > 1) row.remove(); });
+    const renumber = () => rows().forEach((row, i) => row.querySelectorAll('[aria-label]').forEach((field) => {
+      field.setAttribute('aria-label', field.getAttribute('aria-label').replace(/(group )\d+/, `$1${i + 1}`));
+    }));
+    const add = list.querySelector('[data-row-add]');
+    add.hidden = false;
+    add.addEventListener('click', () => {
+      const row = template.cloneNode(true);
+      row.querySelector('[data-row-remove]').hidden = false;
+      body.prepend(row);
+      renumber();
+      row.querySelector('input, select').focus();
+    });
+    list.querySelectorAll('[data-row-remove]').forEach((button) => { button.hidden = false; });
+    list.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-row-remove]');
+      if (!button) return;
+      const row = button.closest('tr');
+      // The table keeps one row, emptied rather than removed.
+      if (rows().length === 1) row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+      else row.remove();
+      renumber();
+      add.focus();
+    });
+    renumber();
+  });
+}());
