@@ -1,6 +1,7 @@
-// Athlete cards for competition day: one card per page at CR80 size (85.6 × 53.98 mm,
-// an ID card), for a card printer or to print and cut out. Each card's QR code opens the athlete's page for officials (weigh-in,
-// bouts, poomsae). The code holds only a link with ids, no personal data.
+// Athlete cards for competition day: portrait CR80 cards (53.98 × 85.6 mm, an ID
+// card), nine to an A4 page at exact size, to cut out and hand to clubs.
+// Each card's QR code opens the athlete's page for officials (weigh-in, bouts,
+// poomsae). The code holds only a link with ids, no personal data.
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
 const { GENDERS } = require('./divisions');
@@ -68,8 +69,11 @@ function drawQr(doc, text, x, y, size) {
   doc.fill().restore();
 }
 
-// CR80 in points (1 mm = 72 / 25.4 pt), landscape.
-const CR80 = [(85.6 * 72) / 25.4, (53.98 * 72) / 25.4];
+// CR80 in points (1 mm = 72 / 25.4 pt), portrait, and A4: three across and three
+// down, edge to edge so one cut serves two cards, centred on the page.
+const MM = 72 / 25.4;
+const CARD = { width: 53.98 * MM, height: 85.6 * MM };
+const A4 = { width: 595.28, height: 841.89, columns: 3, rows: 3 };
 
 // The athlete's photo in a circle, or a plain person shape when there's none (or it can't be read).
 function drawPhoto(doc, photo, x, y, size) {
@@ -114,58 +118,66 @@ function drawClubIcon(doc, icon, name, x, y, size) {
 }
 
 function drawCard(doc, athlete, { x, y, width, height, competition, publicUrl, photo, clubIcon }) {
-  // Sized for CR80; card printers may not reach the very edge, so everything keeps pad clear.
-  const pad = 8;
-  const qrSize = 92;
-  const photoSize = 70;
-  // The coloured stripe of the site's mark, red over blue.
+  // Everything keeps pad clear of the edges, so a slightly off cut loses nothing.
+  const pad = 7;
+  const inner = width - pad * 2;
+  const centre = (text, top, size, { bold = false, color = '#111111', lines = 1 } = {}) => {
+    doc.fillColor(color).font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size)
+      .text(text, x + pad, top, { width: inner, align: 'center', height: size * 1.2 * lines, ellipsis: true, lineBreak: lines > 1 });
+  };
+  doc.save().dash(3, { space: 3 }).lineWidth(0.5).strokeColor('#9aa1ab').rect(x, y, width, height).stroke().restore();
+  // The coloured stripe of the site's mark, red beside blue.
   doc.save().rect(x, y, width / 2, 4).fill('#c62828').rect(x + width / 2, y, width / 2, 4).fill('#1565c0').restore();
 
-  const textWidth = width - qrSize - pad * 3;
-  doc.fillColor('#555555').font('Helvetica').fontSize(6.5)
-    .text(competition.name, x + pad, y + pad + 1, { width: textWidth, height: 9, ellipsis: true, lineBreak: false });
-  // The name across the top, then the photo with the club beside it.
-  doc.fillColor('#111111').font('Helvetica-Bold').fontSize(14)
-    .text(`${athlete.lastName} ${athlete.firstName}`, x + pad, y + pad + 11, { width: textWidth, height: 17, ellipsis: true, lineBreak: false });
-  const photoY = y + pad + 33;
-  drawPhoto(doc, photo, x + pad, photoY, photoSize);
-  const clubX = x + pad + photoSize + 6;
-  const iconSize = 16;
-  drawClubIcon(doc, clubIcon, athlete.clubName, clubX, photoY + 2, iconSize);
-  doc.fillColor('#333333').font('Helvetica').fontSize(8)
-    .text(athlete.club, clubX, photoY + iconSize + 6, { width: x + pad + textWidth - clubX, height: 44, ellipsis: true });
-  // Divisions under the photo, as many as fit above the bottom edge.
-  let lineY = photoY + photoSize + 6;
-  doc.fontSize(7.5).fillColor('#222222');
-  athlete.lines.forEach((line) => {
-    if (lineY + 9 > y + height - pad) return;
-    doc.text(line, x + pad, lineY, { width: width - pad * 2, height: 9, ellipsis: true, lineBreak: false });
-    lineY += 10;
-  });
+  centre(competition.name, y + pad + 1, 6, { color: '#555555' });
+  const photoSize = 58;
+  drawPhoto(doc, photo, x + (width - photoSize) / 2, y + 19, photoSize);
+  centre(`${athlete.lastName} ${athlete.firstName}`, y + 81, 10.5, { bold: true, lines: 2 });
+  // The club's icon beside its name, the pair centred.
+  const iconSize = 10;
+  const clubTop = doc.y + 4;
+  doc.font('Helvetica').fontSize(7);
+  const clubWidth = Math.min(doc.widthOfString(athlete.club), inner - iconSize - 3);
+  const clubX = x + (width - (iconSize + 3 + clubWidth)) / 2;
+  drawClubIcon(doc, clubIcon, athlete.clubName, clubX, clubTop - 1.5, iconSize);
+  doc.fillColor('#333333').font('Helvetica').fontSize(7)
+    .text(athlete.club, clubX + iconSize + 3, clubTop, { width: clubWidth + 1, height: 9, ellipsis: true, lineBreak: false });
 
-  drawQr(doc, cardUrl(publicUrl, competition.id, athlete.fighterId), x + width - qrSize - pad, y + pad + 2, qrSize);
-  doc.fillColor('#555555').font('Helvetica').fontSize(6)
-    .text('Officials: scan at the weigh-in and court', x + width - qrSize - pad, y + pad + qrSize + 3, { width: qrSize, align: 'center' });
+  // The code along the bottom, and the divisions in the space above it.
+  const qrSize = 74;
+  const qrTop = y + height - pad - 8 - qrSize;
+  let lineY = clubTop + 13;
+  doc.fontSize(6).fillColor('#222222');
+  athlete.lines.forEach((line) => {
+    if (lineY + 8 > qrTop) return;
+    doc.text(line, x + pad, lineY, { width: inner, align: 'center', height: 8, ellipsis: true, lineBreak: false });
+    lineY += 8;
+  });
+  drawQr(doc, cardUrl(publicUrl, competition.id, athlete.fighterId), x + (width - qrSize) / 2, qrTop, qrSize);
+  centre('Officials: scan at the weigh-in and court', y + height - pad - 7, 5.5, { color: '#555555' });
 }
 
 // photoFor(fighterId) returns that athlete's photo (JPG or PNG bytes) or null,
 // and clubIconFor(clubId) the club's icon or null.
 // Photos are read one card at a time, so a big club never sits in memory at once.
 function writeAthleteCards(stream, { competition, athletes, publicUrl, photoFor = () => null, clubIconFor = () => null }) {
-  const doc = new PDFDocument({ size: CR80, autoFirstPage: false, margin: 0, info: { Title: `Athlete cards - ${competition.name}` } });
+  const doc = new PDFDocument({ size: 'A4', autoFirstPage: false, margin: 0, info: { Title: `Athlete cards - ${competition.name}` } });
   doc.pipe(stream);
-  const [width, height] = CR80;
+  const perPage = A4.columns * A4.rows;
+  const left = (A4.width - A4.columns * CARD.width) / 2;
+  const top = (A4.height - A4.rows * CARD.height) / 2;
   if (athletes.length === 0) {
     doc.addPage();
-    doc.font('Helvetica').fontSize(9).text('No approved athletes yet.', 10, 10);
+    doc.font('Helvetica').fontSize(12).text('No approved athletes yet.', left, top);
   }
-  athletes.forEach((athlete) => {
-    doc.addPage();
+  athletes.forEach((athlete, i) => {
+    if (i % perPage === 0) doc.addPage();
+    const slot = i % perPage;
     drawCard(doc, athlete, {
-      x: 0,
-      y: 0,
-      width,
-      height,
+      x: left + (slot % A4.columns) * CARD.width,
+      y: top + Math.floor(slot / A4.columns) * CARD.height,
+      width: CARD.width,
+      height: CARD.height,
       competition,
       publicUrl,
       photo: photoFor(athlete.fighterId),
