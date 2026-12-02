@@ -26,6 +26,18 @@
   <p>Chrome can install the site itself: open the site, tap Chrome's <strong>⋮</strong> menu, then <strong>Add to Home screen</strong> and <strong>Install</strong>. It works the same way.</p>
 </section>
 
+<section class="card" id="print-helper">
+  <h2>Print TA sheets by themselves (weigh-in desk PC)</h2>
+  <p>A small helper for the Windows PC at the weigh-in desk: it prints each TA sheet as soon as both athletes have made weight and passed inspection, with no print dialog and no browser left open.</p>
+  <ol>
+    <li>Install <strong>SumatraPDF</strong>, a free PDF reader that prints without a dialog, from sumatrapdfreader.org.</li>
+    <li>Download the helper below, then right-click the Start button, open <strong>Terminal</strong> or <strong>Windows PowerShell</strong>, and run (from your Downloads folder):<br><code>powershell -ExecutionPolicy Bypass -File .\gms-print-helper.ps1 -Setup</code></li>
+    <li>Give it the weigh-in station's account name and password, and pick the printer. It checks the login, then runs by itself from then on, starting each time you log in to Windows.</li>
+  </ol>
+  <div class="actions"><a class="btn secondary" href="/official/app/gms-print-helper.ps1" download>Download the print helper</a></div>
+  <p class="hint">It prints each sheet once, like the Weigh-in page's Print all not printed yet, so it can run beside a browser. A copy of every sheet stays in its folder for two weeks. To stop it: the same command with <code>-Remove</code> instead of <code>-Setup</code>. The password is saved encrypted for that Windows user only.</p>
+</section>
+
 <%- include('../partials/how_page', { points: [
   'The app needs the internet, like the site. Without a connection it shows a "No connection" page until you try again.',
   'Court screens, mats, judges\' sheets and the weigh-in keep the screen on while they\'re open.',
