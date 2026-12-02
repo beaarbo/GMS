@@ -74,8 +74,9 @@
               <% JUDGE_COUNTS.forEach((n) => { %><option value="<%= n %>" <%= competition.poomsae_judges === n ? 'selected' : '' %>><%= n === 1 ? '1: enter the final score' : `${n} judges` %></option><% }) %>
             </select>
           </div>
+          <% if (dayOptions.length > 1) { %><%- include('event_day', { event: 'poomsae', id: 'p-day', choice: wholeDays.poomsae }) %><% } %>
         </div>
-        <p class="hint">Poomsae shares Court 1 and up with kyorugi<%= hasKyorugi(competition) ? ': on each court, the event that goes second starts once the first has finished there, and its bout numbers carry on' : '' %>. Lists and brackets are timed when they're made, so times already given out stay put; saving here times every bracket again. With five or more judges, the highest and lowest scores are dropped.</p>
+        <p class="hint">Poomsae shares Court 1 and up with kyorugi<%= hasKyorugi(competition) ? ': on each court, the event that goes second starts once the first has finished there, and its bout numbers carry on' : '' %>. Lists and brackets are timed when they're made, so times already given out stay put; saving here times every bracket again. With five or more judges, the highest and lowest scores are dropped.<% if (dayOptions.length > 1) { %> Poomsae day puts every division on one day, or spreads them across the days; to give a division its own day, use <a href="#poomsae-days">Division days</a>, and this then shows Custom.<% } %></p>
         <div class="actions"><button class="btn secondary" type="submit">Save schedule</button></div>
       </form>
       <% if (poomsae.orderable > 0 || poomsae.drawable > 0) { %>
@@ -100,7 +101,7 @@
     <% if (ready.length > 0 && (pickDay || pickCourt)) { %>
       <details class="card fold" id="poomsae-days">
         <summary><h2><%= pickDay && pickCourt ? 'Division days and courts' : pickDay ? 'Division days' : 'Division courts' %></h2></summary>
-        <p class="sub">Choose <%= pickDay && pickCourt ? 'the day and court' : pickDay ? 'the day' : 'the court' %> each division competes on. Divisions left on Auto share out around the ones you choose. Lists and brackets are timed again when you save.</p>
+        <p class="sub">Choose <%= pickDay && pickCourt ? 'the day and court' : pickDay ? 'the day' : 'the court' %> each division competes on. Divisions left on Auto follow the poomsae day in Draw and schedule, sharing out around the ones you choose. Lists and brackets are timed again when you save.</p>
         <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/days">
           <input type="hidden" name="_csrf" value="<%= csrf %>"><%- back %>
           <div class="table-wrap">
@@ -114,7 +115,7 @@
                     <td class="nowrap"><%= onDay ? 'Day ' + onDay + (onCourt ? ', Court ' + onCourt : '') : 'Not scheduled yet' %></td>
                     <% if (pickDay) { %>
                     <td>
-                      <select id="pday_<%= d.key %>" name="day_<%= d.key %>">
+                      <select id="pday_<%= d.key %>" name="day_<%= d.key %>" data-division-day="poomsae">
                         <option value="" <%= d.pinnedDay ? '' : 'selected' %>>Auto</option>
                         <% dayOptions.forEach((o) => { %><option value="<%= o.value %>" <%= d.pinnedDay === o.value ? 'selected' : '' %>><%= o.label %></option><% }) %>
                       </select>

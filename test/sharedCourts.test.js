@@ -117,6 +117,72 @@ test('the Bout list sets each poomsae division\'s day', async () => {
   assert.equal(db.prepare('SELECT day FROM poomsae_bouts WHERE competition_id = ? AND is_bye = 0').get(id).day, 2, 'the bracket moved to day 2');
 });
 
+test('Draw and schedule puts a whole event on one day, and a division\'s own day turns it to Custom', async () => {
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  saveSettings(db, { require_document: '0' });
+  const clubId = createClub(db, { name: 'Tigers' });
+  const id = createCompetition(db, { name: 'Day Cup', event_date: `${YEAR}-12-01`, registration_deadline: `${YEAR}-11-01`, venue: 'Hall', status: 'open', events: 'both', poomsae_format: 'elimination' });
+  db.prepare('INSERT INTO competition_dates (competition_id, event_date) VALUES (?, ?)').run(id, `${YEAR}-12-02`);
+  const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
+  const add = (first) => db.prepare('SELECT * FROM fighters WHERE id = ?').get(
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+  );
+  const [ana, bea] = [add('Ana'), add('Bea')];
+  const weight = findWeightClass(divisionOptions({ fighter: ana, competition, ...loadDivisionSetup(db, id) }).classes, 48).id;
+  [ana, bea].forEach((f) => {
+    assert.ok(enterFighter(db, competition, f, weight).ok);
+    assert.ok(enterPoomsae(db, competition, clubId, 'individual', [f]).ok);
+  });
+  db.prepare("UPDATE registrations SET status = 'approved'").run();
+  db.prepare("UPDATE poomsae_entries SET status = 'approved'").run();
+  db.prepare("UPDATE competitions SET status = 'closed' WHERE id = ?").run(id);
+  const days = () => ({
+    kyorugi: db.prepare('SELECT day FROM bouts WHERE competition_id = ? AND is_bye = 0').get(id).day,
+    poomsae: db.prepare('SELECT day FROM poomsae_bouts WHERE competition_id = ? AND is_bye = 0').get(id).day,
+  });
+
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: { configured: true, send: async () => {} } });
+  const admin = request.agent(app);
+  const loginCsrf = (await admin.get('/login')).text.match(/name="_csrf" value="([^"]+)"/)[1];
+  await admin.post('/login').type('form').send({ _csrf: loginCsrf, email: 'admin@test.test', password: PASSWORD });
+  const bouts = `/admin/competitions/${id}/bouts`;
+  const page = (await admin.get(bouts)).text;
+  assert.match(page, /name="kyorugi_day"/);
+  assert.match(page, /name="poomsae_day"/);
+  const csrf = page.match(/name="_csrf" value="([^"]+)"/)[1];
+  const both = (action, kyorugiDay, poomsaeDay) => admin.post(`/admin/competitions/${id}/bouts/both`).type('form').send({
+    _csrf: csrf, action, court_order: 'kyorugi', court_mode: 'fixed', courts: '1', start: '09:00', minutes: '10', rest: '0',
+    p_courts: '1', p_minutes: '5', p_rest: '0', judges: '1', kyorugi_day: kyorugiDay, poomsae_day: poomsaeDay,
+  });
+  const chosen = async (event) => (await admin.get(bouts)).text.match(new RegExp(`name="${event}_day"[\\s\\S]*?<option value="([^"]*)" selected`))[1];
+
+  // Both events on day 2, then drawn there.
+  await both('draw', '2', '2');
+  assert.deepEqual(days(), { kyorugi: 2, poomsae: 2 });
+  assert.equal(await chosen('kyorugi'), '2');
+
+  // A kyorugi division on its own day: the kyorugi choice shows Custom, poomsae stays.
+  const k = db.prepare('SELECT gender, age_group_id, belt_group_id, weight_class_id FROM bouts WHERE competition_id = ? LIMIT 1').get(id);
+  const kyorugiKey = [k.gender, k.age_group_id, k.belt_group_id, k.weight_class_id].join('-');
+  await admin.post(`/admin/competitions/${id}/bouts/days`).type('form').send({ _csrf: csrf, [`day_${kyorugiKey}`]: '1' });
+  assert.deepEqual(days(), { kyorugi: 1, poomsae: 2 });
+  assert.equal(await chosen('kyorugi'), 'custom');
+  assert.equal(await chosen('poomsae'), '2');
+
+  // Saving Custom keeps the division's day; a day for the whole event clears it.
+  await both('save', 'custom', '2');
+  assert.equal(days().kyorugi, 1);
+  await both('save', '2', '1');
+  assert.deepEqual(days(), { kyorugi: 2, poomsae: 1 });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM division_days').get().n, 0);
+  assert.equal(await chosen('kyorugi'), '2');
+
+  // A day the competition doesn't have is refused, and nothing changes.
+  await both('save', '5', '1');
+  assert.deepEqual(days(), { kyorugi: 2, poomsae: 1 });
+});
+
 test('bout calling covers poomsae: ranges include its bracket bouts, and a whole division can be called', async () => {
   const db = openDb(':memory:');
   await ensureAdmin(db, 'admin@test.test', PASSWORD);

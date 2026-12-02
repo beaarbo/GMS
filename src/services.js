@@ -1423,7 +1423,9 @@ function applyAllSchedules(db, competitionId) {
 function timePoomsae(db, competitionId) {
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(competitionId);
   const settings = loadPoomsaeSettings(db, competitionId);
-  const setting = (key) => settings.get(key) || {};
+  const wholeDay = eventDay(db, competition, 'poomsae');
+  // A division's own day, else the whole event's.
+  const setting = (key) => { const own = settings.get(key) || {}; return { ...own, day: own.day ?? wholeDay }; };
   const rows = db.prepare('SELECT id, division_key, round, position, is_bye, court FROM poomsae_bouts WHERE competition_id = ? ORDER BY id').all(competitionId);
   const free = competition.court_mode === 'free';
   const units = new Map();
@@ -1895,6 +1897,46 @@ function savePoomsaeDays(db, competition, days, courts = new Map()) {
   return changed;
 }
 
+// The day a whole event is on (competitions.kyorugi_day / poomsae_day), or null to
+// spread its divisions across the days. A day past the competition's last is ignored.
+function eventDay(db, competition, event) {
+  const day = competition[`${event}_day`];
+  return Number.isInteger(day) && day >= 1 && day <= getEventDates(db, competition.id).length ? day : null;
+}
+
+// What the Draw and schedule card's day choice shows: 'custom' once any division
+// has its own day, else the event's day, or '' for spread across the days.
+function eventDayChoice(db, competition, event) {
+  const own = event === 'kyorugi'
+    ? db.prepare('SELECT 1 FROM division_days WHERE competition_id = ? LIMIT 1').get(competition.id)
+    : db.prepare('SELECT 1 FROM poomsae_divisions WHERE competition_id = ? AND day IS NOT NULL LIMIT 1').get(competition.id);
+  return own ? 'custom' : eventDay(db, competition, event) || '';
+}
+
+// The day choice from a form: { keep } for 'custom' or a form without one,
+// { day } (null = spread across the days), or { error }.
+function readEventDay(db, competition, value) {
+  if (value === undefined || value === 'custom') return { keep: true };
+  if (value === '') return { day: null };
+  const day = Number(value);
+  return Number.isInteger(day) && day >= 1 && day <= getEventDates(db, competition.id).length
+    ? { day } : { error: 'Choose one of the competition days.' };
+}
+
+// Puts a whole event on one day (or spreads it, with null): every division's own day
+// is cleared. The caller times everything again.
+function saveEventDay(db, competitionId, event, day) {
+  db.transaction(() => {
+    if (event === 'kyorugi') {
+      db.prepare('UPDATE competitions SET kyorugi_day = ? WHERE id = ?').run(day, competitionId);
+      db.prepare('DELETE FROM division_days WHERE competition_id = ?').run(competitionId);
+    } else {
+      db.prepare('UPDATE competitions SET poomsae_day = ? WHERE id = ?').run(day, competitionId);
+      db.prepare('UPDATE poomsae_divisions SET day = NULL WHERE competition_id = ?').run(competitionId);
+    }
+  })();
+}
+
 // One division's own format, cut and day (null keeps the competition's, or an
 // automatic day). The format and cut stay as they are once the division has
 // scores or a bracket; the day can change any time. Returns { ok, error?, kept }.
@@ -2089,13 +2131,15 @@ function timeKyorugi(db, competitionId) {
   const keys = [...divisions.keys()];
   const list = [...divisions.values()];
   const pinned = loadDivisionDays(db, competitionId);
+  // Divisions without their own day follow the whole event's, if it has one.
+  const wholeDay = eventDay(db, competition, 'kyorugi');
   const chosenCourts = loadDivisionCourts(db, competitionId);
   const places = assignCourts(
     list.map((bouts) => bouts.filter((b) => !b.isBye).length),
     {
       courts: competition.bout_courts,
       days: getEventDates(db, competitionId).length,
-      fixedDays: keys.map((key) => pinned.get(key) ?? null),
+      fixedDays: keys.map((key) => pinned.get(key) ?? wholeDay),
       fixedCourts: keys.map((key) => chosenCourts.get(key) ?? null),
     }
   );
@@ -3443,6 +3487,9 @@ module.exports = {
   savePoomsaeAgeGroups,
   applyAllSchedules,
   savePoomsaeDays,
+  eventDayChoice,
+  readEventDay,
+  saveEventDay,
   listDesignatedPoomsae,
   saveDesignatedPoomsae,
   drawDivisionPoomsae,

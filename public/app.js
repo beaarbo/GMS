@@ -1339,3 +1339,15 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
     renumber();
   });
 }());
+
+// Bout list: changing one division's day turns its event's day in Draw and schedule to
+// Custom, as the page shows it once saved ([data-division-day] / [data-event-day]).
+document.addEventListener('change', (event) => {
+  const division = event.target.closest('[data-division-day]');
+  if (!division) return;
+  document.querySelectorAll(`[data-event-day="${division.dataset.divisionDay}"]`).forEach((select) => {
+    const custom = select.querySelector('option[value="custom"]');
+    custom.hidden = false;
+    select.value = 'custom';
+  });
+});

@@ -26,6 +26,8 @@ const {
   loadPoomsaeBrackets,
   loadPoomsaeSettings,
   savePoomsaeSchedule,
+  readEventDay,
+  saveEventDay,
   savePoomsaeDivision,
   saveDesignatedPoomsae,
   savePoomsaeDays,
@@ -921,6 +923,8 @@ function drawReadyPoomsae(req) {
 router.post('/competitions/:id(\\d+)/poomsae/schedule', requireRole('admin'), (req, res) => {
   const { db } = req.app.locals;
   const { values, errors } = readPoomsaeSchedule(db, req.competition, req.body);
+  const wholeDay = readEventDay(db, req.competition, req.body.poomsae_day);
+  if (wholeDay.error) errors.push(wholeDay.error);
   // The same court mode as the kyorugi schedule; saving below times everything again.
   if (errors.length === 0) {
     const modeError = setCourtMode(db, req.competition, req.body.court_mode);
@@ -928,6 +932,7 @@ router.post('/competitions/:id(\\d+)/poomsae/schedule', requireRole('admin'), (r
   }
   if (errors.length > 0) errors.forEach((error) => req.flash('error', error));
   else {
+    if (!wholeDay.keep) saveEventDay(db, req.competition.id, 'poomsae', wholeDay.day);
     savePoomsaeSchedule(db, req.competition.id, values);
     req.logActivity(
       'poomsae.schedule',

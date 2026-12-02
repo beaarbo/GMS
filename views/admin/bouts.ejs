@@ -52,6 +52,7 @@
       <div class="field"><label for="both-courts">Courts</label><input id="both-courts" name="courts" type="number" min="1" max="20" value="<%= competition.bout_courts %>" required></div>
       <div class="field"><label for="both-minutes">Minutes per bout</label><input id="both-minutes" name="minutes" type="number" min="1" max="120" value="<%= competition.bout_minutes %>" required></div>
       <div class="field"><label for="both-rest">Minimum rest between bouts (minutes)</label><input id="both-rest" name="rest" type="number" min="0" max="240" value="<%= competition.bout_rest_minutes %>" required></div>
+      <% if (dayCount > 1) { %><%- include('../partials/event_day', { event: 'kyorugi', id: 'both-k-day', choice: wholeDays.kyorugi }) %><% } %>
     </div>
     <h3>Poomsae</h3>
     <div class="form-row">
@@ -64,8 +65,9 @@
           <% JUDGE_COUNTS.forEach((n) => { %><option value="<%= n %>" <%= competition.poomsae_judges === n ? 'selected' : '' %>><%= n === 1 ? '1: enter the final score' : `${n} judges` %></option><% }) %>
         </select>
       </div>
+      <% if (dayCount > 1) { %><%- include('../partials/event_day', { event: 'poomsae', id: 'both-p-day', choice: wholeDays.poomsae }) %><% } %>
     </div>
-    <p class="hint">Both events share Court 1 and up. The first event starts at the start time; on each court, the event that goes second starts once the first has finished there (or at the start time on a court the first doesn't use), and its bout numbers carry on. Draw both events draws what isn't drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.</p>
+    <p class="hint">Both events share Court 1 and up. The first event starts at the start time; on each court, the event that goes second starts once the first has finished there (or at the start time on a court the first doesn't use), and its bout numbers carry on. Draw both events draws what isn't drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.<% if (dayCount > 1) { %> Each event's day puts all its divisions on that day; to give divisions their own days, use the Division days cards further down (kyorugi once drawn), and the choice here then shows Custom.<% } %></p>
     <div class="actions">
       <% if (toDraw) { %><button class="btn" name="action" value="draw" type="submit">Draw both events</button><% } %>
       <button class="btn<%= toDraw ? ' secondary' : '' %>" name="action" value="save" type="submit">Save schedule</button>
@@ -165,9 +167,10 @@
           <label for="rest">Minimum rest between bouts (minutes)</label>
           <input id="rest" name="rest" type="number" min="0" max="240" value="<%= competition.bout_rest_minutes %>" required>
         </div>
+        <% if (dayCount > 1) { %><%- include('../partials/event_day', { event: 'kyorugi', id: 'k-day', choice: wholeDays.kyorugi }) %><% } %>
       </div>
       <p class="hint">As courts free up: bouts wait in one running order per day, numbered from 1 with an estimated time, and each court's mat loads the next by scanning its TA sheet or tapping Load next ready bout. Minutes per bout covers the whole slot on the court. Rest is counted from the end of an athlete's bout to the start of their next one. While a winner rests, the court runs bouts from other divisions, so bout numbers can move between divisions. Use 0 for no minimum.</p>
-      <p class="hint">Bouts are spread across the competition's <%= dayCount %> event day<%= dayCount === 1 ? '' : 's' %><% if (dayCount > 1 && divisions.length > 0) { %>, except divisions pinned to a day below<% } %>. To change the days, <a href="/admin/competitions/<%= competition.id %>/edit">edit the competition</a>.</p>
+      <p class="hint"><% if (dayCount > 1) { %>Kyorugi day: spread the divisions across the competition's <%= dayCount %> days, or put them all on one.<% if (divisions.length > 0) { %> To give a division its own day, use <a href="#division-days">Division days</a>; this then shows Custom.<% } else { %> Once drawn, each division's day can be changed in Division days.<% } %><% } else { %>Bouts are all on the competition's one day.<% } %> To change the days, <a href="/admin/competitions/<%= competition.id %>/edit">edit the competition</a>.</p>
       <div class="actions">
         <% if (divisions.length === 0) { %>
           <button class="btn" type="submit">Draw the bout list</button>
@@ -183,10 +186,10 @@
 <% } %>
 
 <% if (divisions.length > 0 && (dayCount > 1 || competition.bout_courts > 1)) { %>
-  <details class="card fold">
+  <details class="card fold" id="division-days">
     <% const pickDay = dayCount > 1; const pickCourt = competition.bout_courts > 1; %>
     <summary><h2><%= pickDay && pickCourt ? 'Division days and courts' : pickDay ? 'Division days' : 'Division courts' %></h2></summary>
-    <p class="sub">Choose <%= pickDay && pickCourt ? 'the day and court' : pickDay ? 'the day' : 'the court' %> each division fights on. Divisions left on Auto share out around the ones you choose. Your choices are kept if you redraw.</p>
+    <p class="sub">Choose <%= pickDay && pickCourt ? 'the day and court' : pickDay ? 'the day' : 'the court' %> each division fights on. Divisions left on Auto follow the kyorugi day in Draw and schedule, sharing out around the ones you choose. Your choices are kept if you redraw.</p>
     <form method="post" action="/admin/competitions/<%= competition.id %>/bouts/days">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
 <input type="hidden" name="event" value="<%= event || '' %>">
@@ -201,7 +204,7 @@
                 <td class="nowrap">Day <%= division.day %><%= division.court ? `, Court ${division.court}` : '' %></td>
                 <% if (pickDay) { %>
                 <td>
-                  <select id="day_<%= division.key %>" name="day_<%= division.key %>">
+                  <select id="day_<%= division.key %>" name="day_<%= division.key %>" data-division-day="kyorugi">
                     <option value="" <%= chosen ? '' : 'selected' %>>Auto</option>
                     <% dayOptions.forEach((option) => { %>
                       <option value="<%= option.value %>" <%= chosen === option.value ? 'selected' : '' %>><%= option.label %></option>

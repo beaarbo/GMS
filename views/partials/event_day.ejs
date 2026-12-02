@@ -1,0 +1,9 @@
+<%# The day a whole event is on, in Draw and schedule. Pass event ('kyorugi' or 'poomsae'), id, choice (wholeDays[event]) and dayOptions. Custom shows once any division has its own day (public/app.js switches to it as soon as one is changed). %>
+<div class="field">
+  <label for="<%= id %>"><%= event === 'kyorugi' ? 'Kyorugi' : 'Poomsae' %> day</label>
+  <select id="<%= id %>" name="<%= event %>_day" data-event-day="<%= event %>">
+    <option value=""<%= choice === '' ? ' selected' : '' %>>Spread across the days</option>
+    <% dayOptions.forEach((o) => { %><option value="<%= o.value %>"<%= choice === o.value ? ' selected' : '' %>>All on <%= o.label %></option><% }) %>
+    <option value="custom"<%= choice === 'custom' ? ' selected' : ' hidden' %>>Custom</option>
+  </select>
+</div>

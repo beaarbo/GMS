@@ -28,6 +28,9 @@ const {
   saveDivisionCourts,
   saveDivisionDays,
   savePoomsaeSchedule,
+  eventDayChoice,
+  readEventDay,
+  saveEventDay,
   loadBoutList,
   hasResults,
   setCourtMode,
@@ -1138,7 +1141,9 @@ function readSchedule(body, competition) {
 
 function saveSchedule(req, res) {
   const { values, errors } = readSchedule(req.body, req.competition);
-  const modeError = setCourtMode(req.app.locals.db, req.competition, req.body.court_mode);
+  const wholeDay = readEventDay(req.app.locals.db, req.competition, req.body.kyorugi_day);
+  if (wholeDay.error) errors.push(wholeDay.error);
+  const modeError = errors.length === 0 && setCourtMode(req.app.locals.db, req.competition, req.body.court_mode);
   if (modeError) errors.push(modeError);
   if (errors.length > 0) {
     errors.forEach((error) => req.flash('error', error));
@@ -1150,6 +1155,7 @@ function saveSchedule(req, res) {
          bout_minutes = @bout_minutes, bout_rest_minutes = @bout_rest_minutes WHERE id = @id`
     )
     .run({ ...values, id: req.competition.id });
+  if (!wholeDay.keep) saveEventDay(req.app.locals.db, req.competition.id, 'kyorugi', wholeDay.day);
   return true;
 }
 
@@ -1172,6 +1178,8 @@ router.get('/competitions/:id(\\d+)/bouts', (req, res) => {
     dayCount: eventDates.length,
     dayOptions: eventDates.map((date, i) => ({ value: i + 1, label: `Day ${i + 1} (${formatDay(date)})` })),
     pinnedDays: loadDivisionDays(db, req.competition.id),
+    // Draw and schedule's day for each whole event: '', a day number, or 'custom'.
+    wholeDays: { kyorugi: eventDayChoice(db, req.competition, 'kyorugi'), poomsae: eventDayChoice(db, req.competition, 'poomsae') },
     pinnedCourts: loadDivisionCourts(db, req.competition.id),
     resultsRecorded: hasResults(db, req.competition.id),
     weighIn: weighInCounts(db, req.competition.id),
@@ -1337,7 +1345,8 @@ router.post('/competitions/:id(\\d+)/bouts/both', (req, res) => {
   // One start time on this card, the first event's: both events get it, and the second
   // still waits on each court for the first to finish there.
   const poomsae = readPoomsaeSchedule(db, req.competition, { ...req.body, p_start: req.body.start }, 'p_');
-  const errors = [...kyorugi.errors, ...poomsae.errors];
+  const poomsaeDay = readEventDay(db, req.competition, req.body.poomsae_day);
+  const errors = [...kyorugi.errors, ...poomsae.errors, ...(poomsaeDay.error ? [poomsaeDay.error] : [])];
   if (!['kyorugi', 'poomsae'].includes(req.body.court_order)) errors.push('Choose which event goes first.');
   const drawing = req.body.action === 'draw';
   if (drawing && req.competition.status !== 'closed') errors.push('Close registration before drawing.');
@@ -1347,6 +1356,7 @@ router.post('/competitions/:id(\\d+)/bouts/both', (req, res) => {
   }
   // Kyorugi's values and the court mode (it flashes its own error, such as a mode that can't change now).
   if (!saveSchedule(req, res)) return res.redirect(back);
+  if (!poomsaeDay.keep) saveEventDay(db, req.competition.id, 'poomsae', poomsaeDay.day);
   savePoomsaeSchedule(db, req.competition.id, { ...poomsae.values, courtOrder: req.body.court_order });
   req.logActivity('schedule.both', `Set the schedule for both events of ${req.competition.name}: ${req.body.court_order} first on each court`, req.competition.id);
   if (!drawing) {

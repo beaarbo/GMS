@@ -1108,6 +1108,16 @@ function migratePssSettings(db) {
   })();
 }
 
+// v41: one day for a whole event (Bout list › Draw and schedule). NULL spreads its
+// divisions across the days; a division's own day (division_days, poomsae_divisions.day) wins.
+function migrateEventDays(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'competitions', 'kyorugi_day', 'INTEGER');
+    addColumnIfMissing(db, 'competitions', 'poomsae_day', 'INTEGER');
+    db.pragma('user_version = 41');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1149,6 +1159,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 38) migrateClubAccounts(db);
   if (db.pragma('user_version', { simple: true }) < 39) migrateClubInvites(db);
   if (db.pragma('user_version', { simple: true }) < 40) migratePssSettings(db);
+  if (db.pragma('user_version', { simple: true }) < 41) migrateEventDays(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.
