@@ -478,6 +478,18 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, id);
 
+-- A browser or phone someone turned notifications on for (src/push.js): its push
+-- service address and keys. Deleted with the person, or when the service says it ended.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id);
+
 CREATE TABLE IF NOT EXISTS poomsae_divisions (
   competition_id INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
   division_key TEXT NOT NULL,

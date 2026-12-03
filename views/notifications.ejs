@@ -6,6 +6,22 @@
   </div>
 </div>
 
+<% if (pushKey) { %>
+  <%# public/app.js pushToggle shows the button that fits this device; its words come from the data-text-* attributes. %>
+  <section class="card" data-push-toggle data-key="<%= pushKey %>" data-csrf="<%= csrf %>"
+    data-text-on="<%= t('Notifications are on for this device.') %>"
+    data-text-off="<%= t('Get a notification on this device when one of your athletes is called to the warm-up area.') %>"
+    data-text-blocked="<%= t('Notifications are blocked for this site in your browser settings.') %>"
+    data-text-unsupported="<%= t("This browser can't show notifications. On an iPhone, add this site to your Home Screen first.") %>">
+    <h2><%= t('Phone notifications') %></h2>
+    <p class="sub" data-push-status><%= t('Turn this on from a phone or browser with JavaScript.') %></p>
+    <div class="actions">
+      <button class="btn" type="button" data-push-on hidden><%= t('Turn on for this device') %></button>
+      <button class="btn secondary" type="button" data-push-off hidden><%= t('Turn off for this device') %></button>
+    </div>
+  </section>
+<% } %>
+
 <section class="card">
   <% if (notices.length === 0) { %>
     <p class="empty"><%= t('No notifications yet.') %></p>

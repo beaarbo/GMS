@@ -1711,6 +1711,31 @@ function calledDivision(db, competition, call) {
   return { title: d.title, stage: 'bracket', poomsae: d.bracketPoomsae, people: sides.map((side) => ({ order: null, name: side.name, club: side.club, time: '', done: false })) };
 }
 
+// Who a call names, by club: clubId -> [{ name, number, court } or { name, division, court }].
+// Only what coaches can already see: kyorugi bouts once the bout list is published,
+// poomsae once that stage (performance lists or brackets) is.
+function calledByClub(db, competition, call) {
+  const clubs = new Map();
+  const add = (clubId, item) => { if (clubId) clubs.set(clubId, [...(clubs.get(clubId) || []), item]); };
+  if (call.division_key) {
+    if (!(call.stage === 'list' ? competition.poomsae_published_at : competition.poomsae_brackets_published_at)) return clubs;
+    const entries = listPoomsaeEntries(db, competition.id);
+    const d = poomsaeDivisions(entries, competition, loadPoomsaeBrackets(db, competition.id, entries), loadPoomsaeSettings(db, competition.id))
+      .find((x) => x.key === call.division_key);
+    if (!d) return clubs;
+    const people = call.stage === 'list'
+      ? d.order.map((e) => ({ name: e.names, clubId: e.club_id }))
+      : (d.bouts || []).filter((b) => b.round === 1).flatMap((b) => [b.blue, b.red]).filter(Boolean);
+    people.forEach((p) => add(p.clubId, { name: p.name, division: d.title, court: call.court }));
+    return clubs;
+  }
+  calledBouts(db, competition, call).forEach((b) => {
+    if (!(b.event === 'Kyorugi' ? competition.bouts_published_at : competition.poomsae_brackets_published_at)) return;
+    [b.blue, b.red].filter(Boolean).forEach((side) => add(side.clubId, { name: side.name, number: b.number, court: b.court }));
+  });
+  return clubs;
+}
+
 // The latest calls of one day, newest first.
 function listBoutCalls(db, competitionId, day, limit = 10) {
   return db.prepare('SELECT * FROM bout_calls WHERE competition_id = ? AND day = ? ORDER BY id DESC LIMIT ?').all(competitionId, day, limit);
@@ -3487,6 +3512,7 @@ module.exports = {
   savePoomsaeAgeGroups,
   applyAllSchedules,
   savePoomsaeDays,
+  calledByClub,
   eventDayChoice,
   readEventDay,
   saveEventDay,

@@ -3,6 +3,7 @@ require('dotenv').config();
 const { openDb } = require('./src/db');
 const { createApp } = require('./src/app');
 const { createMailer } = require('./src/mailer');
+const { createPush } = require('./src/push');
 const { ensureAdmin, cleanUpDocuments } = require('./src/services');
 const { sendDeadlineReminders, sendClubAccountReminders } = require('./src/notifications');
 const { sendOffsite, offsiteConfig, encryptionKey } = require('./src/offsite');
@@ -108,6 +109,9 @@ async function main() {
     const { provider, host } = mailer.details();
     console.log(`Email is sent through ${provider || `SMTP (${host})`}.`);
   }
+  // Phone notifications need a VAPID key pair: node scripts/vapid-keys.js makes one.
+  const push = createPush({ publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY, subject: process.env.VAPID_SUBJECT || publicUrl });
+  console.log(push.configured ? 'Phone notifications are on (VAPID keys set).' : 'Phone notifications are off: set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY to turn them on.');
   const storage = offsiteConfig();
   console.log(storage ? `Scheduled backups are copied to ${storage.endpoint}, bucket ${storage.bucket}.` : 'Off-site backup storage is not set up (OFFSITE_S3_*), so scheduled backups only go off-site by email, if set.');
   console.log(encryptionKey() ? 'Off-site backup copies are encrypted (BACKUP_ENCRYPTION_KEY).' : 'Off-site backup copies are not encrypted: set BACKUP_ENCRYPTION_KEY to encrypt them.');
@@ -140,7 +144,7 @@ async function main() {
   checkReminders();
   setInterval(checkReminders, REMINDER_CHECK_MS).unref();
 
-  createApp({ db, sessionSecret, production, mailer, publicUrl, backups, trustProxy }).listen(port, () => {
+  createApp({ db, sessionSecret, production, mailer, push, publicUrl, backups, trustProxy }).listen(port, () => {
     console.log(`Game Management System running on http://localhost:${port}`);
   });
 }

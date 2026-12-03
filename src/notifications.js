@@ -2,7 +2,8 @@
 // their own message, so recipients never see each other's addresses.
 
 const { formatEventDates } = require('./divisions');
-const { getEventDates, addNotifications, adminIds, clubAdmins } = require('./services');
+const { getEventDates, addNotifications, adminIds, clubAdmins, calledByClub } = require('./services');
+const { pushToUsers } = require('./push');
 const { loadSettings } = require('./settings');
 const { translator, localeOf } = require('./i18n');
 
@@ -39,6 +40,26 @@ const personByEmail = (db, email) => db.prepare('SELECT email, language FROM use
 
 // Every coach of the club, for in-app notices (email choices don't apply).
 const clubCoachIds = (db, clubId) => db.prepare("SELECT id FROM users WHERE role = 'coach' AND club_id = ?").all(clubId).map((u) => u.id);
+
+// Bouts (or a poomsae division) were called to the warm-up area: each club with an
+// athlete in the call gets one notice for its coaches, listing them, and a push to every
+// device they turned notifications on for. No email: calls come minutes apart.
+function notifyCalled(ctx, competition, call) {
+  const { db } = ctx;
+  const link = `/competitions/${competition.id}/bouts?club=mine`;
+  const jobs = [];
+  calledByClub(db, competition, call).forEach((items, clubId) => {
+    const ids = clubCoachIds(db, clubId);
+    if (ids.length === 0) return;
+    const list = (t) => items.map((i) => {
+      if (i.division) return t('{name}: {division}, court {court}', i);
+      return i.court ? t('{name}, bout {number}, court {court}', i) : t('{name}, bout {number}', i);
+    }).join('; ');
+    addNotifications(db, ids, (t) => `${t('Called to the warm-up area')}: ${list(t)}`, link);
+    jobs.push(pushToUsers(db, ctx.push, ids, (t) => ({ title: t('Called to the warm-up area'), body: list(t), url: link })));
+  });
+  return Promise.all(jobs);
+}
 
 function sendAll(ctx, emails, subject, text) {
   return Promise.all(emails.map((to) => ctx.mailer.send({ to, subject, text })));
@@ -366,6 +387,7 @@ async function emailBackup(ctx, dir, backup) {
 }
 
 module.exports = {
+  notifyCalled,
   sendAdminInvite,
   sendClubAccountInvite,
   EMAIL_KINDS,

@@ -741,5 +741,17 @@
   "Enter a valid affiliate email.": "올바른 연락 이메일을 입력하세요.",
   "Enter the WhatsApp number with its country code, for example +65 9123 4567.": "국가 번호를 포함한 WhatsApp 번호를 입력하세요. 예: +65 9123 4567",
   "That affiliate email already has an account on the site. Use another email for the club account.": "이 연락 이메일은 이미 사이트에 계정이 있습니다. 클럽 계정에는 다른 이메일을 사용하세요.",
-  "The club's main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club's accounts and admins see the WhatsApp number.": "클럽의 기본 계정은 연락 이메일로 로그인하므로, 이메일을 바꾸면 로그인도 바뀌고 이전 주소로 알림이 갑니다. WhatsApp 번호는 클럽 계정과 관리자만 볼 수 있습니다."
+  "The club's main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club's accounts and admins see the WhatsApp number.": "클럽의 기본 계정은 연락 이메일로 로그인하므로, 이메일을 바꾸면 로그인도 바뀌고 이전 주소로 알림이 갑니다. WhatsApp 번호는 클럽 계정과 관리자만 볼 수 있습니다.",
+  "Notifications are on for this device.": "이 기기에서 알림이 켜져 있습니다.",
+  "Get a notification on this device when one of your athletes is called to the warm-up area.": "선수가 워밍업 구역으로 호출되면 이 기기에서 알림을 받습니다.",
+  "Notifications are blocked for this site in your browser settings.": "브라우저 설정에서 이 사이트의 알림이 차단되어 있습니다.",
+  "This browser can't show notifications. On an iPhone, add this site to your Home Screen first.": "이 브라우저는 알림을 표시할 수 없습니다. iPhone에서는 먼저 이 사이트를 홈 화면에 추가하세요.",
+  "Phone notifications": "휴대폰 알림",
+  "Turn this on from a phone or browser with JavaScript.": "JavaScript가 되는 휴대폰이나 브라우저에서 켜 주세요.",
+  "Turn on for this device": "이 기기에서 켜기",
+  "Turn off for this device": "이 기기에서 끄기",
+  "{name}: {division}, court {court}": "{name}: {division}, {court}코트",
+  "{name}, bout {number}, court {court}": "{name}, {number}경기, {court}코트",
+  "{name}, bout {number}": "{name}, {number}경기",
+  "Called to the warm-up area": "워밍업 구역으로 호출됨"
 }

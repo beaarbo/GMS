@@ -1351,3 +1351,53 @@ document.addEventListener('change', (event) => {
     select.value = 'custom';
   });
 });
+
+// Phone notifications on the Notifications page ([data-push-toggle]): subscribes this
+// browser with the site's VAPID key and sends the subscription to /notifications/push.
+(function pushToggle() {
+  const card = document.querySelector('[data-push-toggle]');
+  if (!card) return;
+  const status = card.querySelector('[data-push-status]');
+  const on = card.querySelector('[data-push-on]');
+  const off = card.querySelector('[data-push-off]');
+  const show = (state) => {
+    status.textContent = card.dataset[`text${state[0].toUpperCase()}${state.slice(1)}`];
+    on.hidden = state !== 'off';
+    off.hidden = state !== 'on';
+  };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { show('unsupported'); return; }
+  const post = (path, body) => fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: card.dataset.csrf, ...body }),
+  });
+  const send = (subscription) => {
+    const { endpoint, keys } = subscription.toJSON();
+    return post('/notifications/push', { endpoint, p256dh: keys.p256dh, auth: keys.auth });
+  };
+  navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((registration) => {
+    const refresh = () => registration.pushManager.getSubscription().then((subscription) => {
+      if (Notification.permission === 'denied') show('blocked');
+      else show(subscription ? 'on' : 'off');
+      // Sent again on each visit, so the server keeps it under this account.
+      if (subscription) send(subscription).catch(() => {});
+    });
+    on.addEventListener('click', () => {
+      on.disabled = true;
+      Notification.requestPermission().then((permission) => {
+        if (permission !== 'granted') return refresh();
+        const key = Uint8Array.from(atob(card.dataset.key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+        return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+          .then(send).then(refresh);
+      }).catch(refresh).finally(() => { on.disabled = false; });
+    });
+    off.addEventListener('click', () => {
+      off.disabled = true;
+      registration.pushManager.getSubscription()
+        .then((subscription) => subscription && post('/notifications/push/off', { endpoint: subscription.endpoint }).then(() => subscription.unsubscribe()))
+        .catch(() => {}).then(refresh).finally(() => { off.disabled = false; });
+    });
+    return refresh();
+  }).catch(() => show('unsupported'));
+}());

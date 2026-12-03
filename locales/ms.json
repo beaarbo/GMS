@@ -741,5 +741,17 @@
   "Enter a valid affiliate email.": "Masukkan e-mel gabungan yang sah.",
   "Enter the WhatsApp number with its country code, for example +65 9123 4567.": "Masukkan nombor WhatsApp bersama kod negaranya, contohnya +65 9123 4567.",
   "That affiliate email already has an account on the site. Use another email for the club account.": "E-mel gabungan itu sudah mempunyai akaun di laman ini. Gunakan e-mel lain untuk akaun kelab.",
-  "The club's main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club's accounts and admins see the WhatsApp number.": "Akaun utama kelab log masuk dengan e-mel gabungan, jadi menukarnya menukar log masuk itu, dan alamat lama akan dimaklumkan. Hanya akaun kelab dan pentadbir boleh melihat nombor WhatsApp."
+  "The club's main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club's accounts and admins see the WhatsApp number.": "Akaun utama kelab log masuk dengan e-mel gabungan, jadi menukarnya menukar log masuk itu, dan alamat lama akan dimaklumkan. Hanya akaun kelab dan pentadbir boleh melihat nombor WhatsApp.",
+  "Notifications are on for this device.": "Pemberitahuan dihidupkan untuk peranti ini.",
+  "Get a notification on this device when one of your athletes is called to the warm-up area.": "Terima pemberitahuan pada peranti ini apabila atlet anda dipanggil ke kawasan memanaskan badan.",
+  "Notifications are blocked for this site in your browser settings.": "Pemberitahuan untuk laman ini disekat dalam tetapan pelayar anda.",
+  "This browser can't show notifications. On an iPhone, add this site to your Home Screen first.": "Pelayar ini tidak dapat memaparkan pemberitahuan. Pada iPhone, tambahkan laman ini ke Skrin Utama dahulu.",
+  "Phone notifications": "Pemberitahuan telefon",
+  "Turn this on from a phone or browser with JavaScript.": "Hidupkan ini daripada telefon atau pelayar yang menyokong JavaScript.",
+  "Turn on for this device": "Hidupkan untuk peranti ini",
+  "Turn off for this device": "Matikan untuk peranti ini",
+  "{name}: {division}, court {court}": "{name}: {division}, Gelanggang {court}",
+  "{name}, bout {number}, court {court}": "{name}, Perlawanan {number}, Gelanggang {court}",
+  "{name}, bout {number}": "{name}, Perlawanan {number}",
+  "Called to the warm-up area": "Dipanggil ke kawasan memanaskan badan"
 }

@@ -741,5 +741,17 @@
   "Enter a valid affiliate email.": "请输入有效的联络电子邮件。",
   "Enter the WhatsApp number with its country code, for example +65 9123 4567.": "请输入带国家代码的 WhatsApp 号码，例如 +65 9123 4567。",
   "That affiliate email already has an account on the site. Use another email for the club account.": "该联络电子邮件在本站已有账户。请为俱乐部账户使用其他邮箱。",
-  "The club's main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club's accounts and admins see the WhatsApp number.": "俱乐部的主账户使用联络电子邮件登录，因此更改它会同时更改该登录，并通知旧邮箱。只有俱乐部的账户和管理员能看到 WhatsApp 号码。"
+  "The club's main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club's accounts and admins see the WhatsApp number.": "俱乐部的主账户使用联络电子邮件登录，因此更改它会同时更改该登录，并通知旧邮箱。只有俱乐部的账户和管理员能看到 WhatsApp 号码。",
+  "Notifications are on for this device.": "此设备已开启通知。",
+  "Get a notification on this device when one of your athletes is called to the warm-up area.": "当您的运动员被叫到热身区时，在此设备上收到通知。",
+  "Notifications are blocked for this site in your browser settings.": "您的浏览器设置已屏蔽本网站的通知。",
+  "This browser can't show notifications. On an iPhone, add this site to your Home Screen first.": "此浏览器无法显示通知。在 iPhone 上，请先将本网站添加到主屏幕。",
+  "Phone notifications": "手机通知",
+  "Turn this on from a phone or browser with JavaScript.": "请在支持 JavaScript 的手机或浏览器上开启。",
+  "Turn on for this device": "在此设备上开启",
+  "Turn off for this device": "在此设备上关闭",
+  "{name}: {division}, court {court}": "{name}：{division}，第 {court} 场地",
+  "{name}, bout {number}, court {court}": "{name}，第 {number} 场，第 {court} 场地",
+  "{name}, bout {number}": "{name}，第 {number} 场",
+  "Called to the warm-up area": "请到热身区报到"
 }

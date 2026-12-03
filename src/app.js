@@ -10,6 +10,7 @@ const { EVENT_TYPES, POOMSAE_EVENTS, POOMSAE_GENDERS, POOMSAE_FORMATS, MAX_CUT, 
 const { mapEmbedUrl, mapOpenUrl } = require('./maps');
 const { WIN_TYPES } = require('./bracket');
 const { createMailer } = require('./mailer');
+const { createPush } = require('./push');
 const { logActivity } = require('./activity');
 const { createLiveUpdates } = require('./live');
 const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
@@ -119,6 +120,8 @@ function createApp({
   sessionSecret,
   production = false,
   mailer = createMailer({ production }),
+  // Phone notifications (src/push.js); off unless the VAPID keys are given.
+  push = createPush(),
   publicUrl = 'http://localhost:3000',
   // { dir, keep }: where backups go and how many to keep. No dir, no backups.
   backups = { dir: null },
@@ -137,7 +140,7 @@ function createApp({
   app.locals.db = db;
   // Links in emails use this set address, never the request's Host header, which
   // a caller could fake to send a reset link pointing at their own site.
-  app.locals.notify = { db, mailer, publicUrl: publicUrl.replace(/\/+$/, '') };
+  app.locals.notify = { db, mailer, push, publicUrl: publicUrl.replace(/\/+$/, '') };
   if (trustProxy) app.set('trust proxy', trustProxy);
 
   app.use(
@@ -185,6 +188,11 @@ function createApp({
   // screen without an address bar. Made when the app is built; until then there's none.
   const assetLinks = path.join(__dirname, '..', 'android', 'assetlinks.json');
   app.get('/.well-known/assetlinks.json', (req, res, next) => (require('fs').existsSync(assetLinks) ? res.type('json').sendFile(assetLinks) : next()));
+  // For an uptime monitor: answers once the database does, with no session or page.
+  app.get('/healthz', (req, res) => {
+    db.prepare('SELECT 1').get();
+    res.set('Cache-Control', 'no-store').type('text').send('ok');
+  });
   app.use(express.urlencoded({ extended: true, limit: '1mb', parameterLimit: 10000 }));
 
   app.use(

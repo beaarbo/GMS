@@ -142,6 +142,12 @@ Visitors without an account see one page: the upcoming competitions, the latest 
 
 Logged in, on small screens the menu folds behind a **Menu** button, so the pinned top bar stays short. Without JavaScript the full menu shows instead.
 
+## Call alerts for coaches
+
+When staff call bouts on **Bout calling** (a range of bouts, or a poomsae division), every coach of each club with an athlete in the call gets a notice on **Notifications**, such as "Called to the warm-up area: Lee Ana, bout 12, court 2", in their own language. Only what coaches can already see counts: kyorugi bouts once the bout list is published, poomsae once that stage is. No email is sent, as calls come minutes apart.
+
+Coaches can also turn on **Phone notifications** on the Notifications page for each phone or browser they use, and the call then pops up on that device. It works in Chrome, Edge, Firefox and Samsung Internet, on Android and on computers; on an iPhone (iOS 16.4 or later) the site must first be added to the Home Screen. It needs a key pair for the site: run `node scripts/vapid-keys.js` once and set the two lines it prints, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, as environment variables (optionally `VAPID_SUBJECT`, a `mailto:` address; `PUBLIC_URL` is used otherwise). Keep the private key secret, and keep the pair: a new one turns everyone's phone notifications off until they turn them on again. Without the keys the card doesn't show and only the in-site notices are sent.
+
 ## Android app
 
 The site is also the **GMS** app, made for officials and the tablets at the mats and screens. It's the same site, logins and data, so updates reach it at once.
@@ -287,10 +293,15 @@ The app needs a host that runs a long-lived Node process **and** provides a pers
 | `BREVO_API_KEY` or `RESEND_API_KEY`, and `MAIL_FROM` | An email service's API key and the sender address (see "Email and password reset"). Or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` where SMTP isn't blocked. |
 | `DATABASE_PATH` | A file on the volume, for example `/data/gms.sqlite` |
 | `TZ` | Your time zone, for example `Asia/Manila`. Registration deadlines use it. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Optional: turn on phone notifications for call alerts (see "Call alerts for coaches"). |
 
 The host must serve the site over HTTPS, because login cookies are HTTPS-only in production. The server logs "Starting in production mode, behind a proxy" when `NODE_ENV` is right. On Railway it trusts the proxy's visitor address automatically, so rate limits apply per visitor; elsewhere set `TRUST_PROXY=1` if the site sits behind one. The admin account is created on first start. The server refuses to start in production if a required setting is missing.
 
 The database holds personal data, including children's names and dates of birth, so check which data protection rules apply to you.
+
+### Uptime alert
+
+`.github/workflows/uptime.yml` checks every 10 minutes that the live site's `/healthz` address answers `ok` (it does once the database answers), trying three times a minute apart so a redeploy doesn't count. When the site is down the run fails, and GitHub emails the person who last changed that schedule; the run shows under the repository's **Actions** tab, where **Run workflow** checks at once. Set the repository variable `UPTIME_URL` to check another address. GitHub may start scheduled runs a few minutes late, and pauses them in a public repository after 60 days without a commit, so a quiet spell needs a commit or a manual run to restart it.
 
 ### Tests before each deploy
 

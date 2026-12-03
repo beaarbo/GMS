@@ -71,7 +71,7 @@ const {
   parseDesignated, hasKyorugi, hasPoomsae, parseScore, formatScore, poomsaeDivisionTitle, poomsaeMedalTable, POOMSAE_FORMATS, MAX_CUT, JUDGE_COUNTS, judgesScore,
   readSheet, sheetParts, partStart, sheetFor, POOMSAE_PENALTIES, POOMSAE_WIN_TYPES, WARNINGS_TO_DISQUALIFY,
 } = require('../poomsae');
-const { notifyPoomsaeDecisions, notifyPoomsaePublished } = require('../notifications');
+const { notifyPoomsaeDecisions, notifyPoomsaePublished, notifyCalled } = require('../notifications');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const { computeMedals, WIN_TYPES, readBoutScore } = require('../bracket');
 const { clean, toArray, requireRole, notFound, wrap } = require('./helpers');
@@ -502,6 +502,11 @@ router.get('/competitions/:id(\\d+)/calls', (req, res) => {
   });
 });
 
+// Coaches hear that their athletes were called (notifyCalled); the page doesn't wait for the pushes.
+function tellCoaches(req, call) {
+  notifyCalled(req.app.locals.notify, req.competition, call).catch((error) => console.error('Call notices failed:', error.message));
+}
+
 router.post('/competitions/:id(\\d+)/calls', (req, res) => {
   const { db } = req.app.locals;
   const number = (value) => (/^\d{1,4}$/.test(String(value || '').trim()) ? Number(String(value).trim()) : NaN);
@@ -514,6 +519,7 @@ router.post('/competitions/:id(\\d+)/calls', (req, res) => {
     else {
       const text = callText({ division_key: key, label: called.label, court: called.court });
       req.logActivity('bouts.called', `Called ${text}, day ${day}: ${req.competition.name}`, req.competition.id);
+      tellCoaches(req, { day, division_key: clean(key, 60), stage, court: called.court });
       req.flash('success', `Called ${text}.`);
     }
     return res.redirect(callsPath(req.competition, Number.isInteger(day) ? day : null));
@@ -525,6 +531,7 @@ router.post('/competitions/:id(\\d+)/calls', (req, res) => {
   else {
     const call = { from_number: number(req.body.from), to_number: number(req.body.to), court: number(req.body.court || 0) };
     req.logActivity('bouts.called', `Called ${callText(call)}, day ${day}: ${req.competition.name}`, req.competition.id);
+    tellCoaches(req, { ...call, day });
     req.flash('success', `Called ${callText(call)}.`);
   }
   return res.redirect(callsPath(req.competition, Number.isInteger(day) ? day : null));

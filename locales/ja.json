@@ -741,5 +741,17 @@
   "Enter a valid affiliate email.": "有効な連絡用メールを入力してください。",
   "Enter the WhatsApp number with its country code, for example +65 9123 4567.": "国番号付きの WhatsApp 番号を入力してください（例：+65 9123 4567）。",
   "That affiliate email already has an account on the site. Use another email for the club account.": "その連絡用メールはすでにサイトのアカウントで使われています。クラブアカウントには別のメールを使ってください。",
-  "The club's main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club's accounts and admins see the WhatsApp number.": "クラブのメインアカウントは連絡用メールでログインするため、変更するとそのログインも変わり、以前のアドレスに通知されます。WhatsApp 番号はクラブのアカウントと管理者だけが見られます。"
+  "The club's main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club's accounts and admins see the WhatsApp number.": "クラブのメインアカウントは連絡用メールでログインするため、変更するとそのログインも変わり、以前のアドレスに通知されます。WhatsApp 番号はクラブのアカウントと管理者だけが見られます。",
+  "Notifications are on for this device.": "この端末で通知がオンになっています。",
+  "Get a notification on this device when one of your athletes is called to the warm-up area.": "選手がウォームアップエリアに呼ばれたとき、この端末に通知が届きます。",
+  "Notifications are blocked for this site in your browser settings.": "ブラウザの設定で、このサイトの通知がブロックされています。",
+  "This browser can't show notifications. On an iPhone, add this site to your Home Screen first.": "このブラウザは通知を表示できません。iPhoneでは、まずこのサイトをホーム画面に追加してください。",
+  "Phone notifications": "スマートフォン通知",
+  "Turn this on from a phone or browser with JavaScript.": "JavaScriptが使えるスマートフォンかブラウザでオンにしてください。",
+  "Turn on for this device": "この端末でオンにする",
+  "Turn off for this device": "この端末でオフにする",
+  "{name}: {division}, court {court}": "{name}：{division}、第{court}コート",
+  "{name}, bout {number}, court {court}": "{name}、第{number}試合、第{court}コート",
+  "{name}, bout {number}": "{name}、第{number}試合",
+  "Called to the warm-up area": "ウォームアップエリアに呼び出されました"
 }

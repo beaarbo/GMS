@@ -1,0 +1,32 @@
+# Checks every 10 minutes that the live site answers. A failed run is the alert:
+# GitHub emails the person who last changed this schedule (and shows it under
+# Actions). Three tries a minute apart, so a redeploy's few seconds of 502 don't count.
+# Set the repository variable UPTIME_URL to check another address.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The site answers
+        env:
+          SITE_URL: ${{ vars.UPTIME_URL || 'https://gms-demo-961e.up.railway.app' }}
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 20 "$SITE_URL/healthz" | grep -qx ok; then
+              echo "Up: $SITE_URL"
+              exit 0
+            fi
+            echo "Try $attempt: no answer"
+            sleep 30
+          done
+          echo "::error::$SITE_URL is down: /healthz did not answer ok three times in a row."
+          exit 1
