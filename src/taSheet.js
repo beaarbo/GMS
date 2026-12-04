@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+const { needsWideFont, renderWidePieces } = require('./pdfFonts');
 const QRCode = require('qrcode');
 
 const TEMPLATE = path.join(__dirname, '..', 'assets', 'ta-sheet.pdf');
@@ -38,7 +39,9 @@ const SPOTS = {
 const LOGO_COVER = { x: 52.5, y: 751, width: 91.5, height: 50 };
 
 // The standard PDF fonts only draw Western European letters: accents that don't fit
-// are dropped (é stays, other marks go), and anything else becomes "?".
+// are dropped (é stays, other marks go), and anything else becomes "?". Text in other
+// scripts (Chinese, Japanese, Korean...) doesn't come here: writeTaSheets draws it in
+// Noto Sans CJK (pdfFonts.js). This is left for the document title.
 function printable(text) {
   return [...String(text ?? '')]
     .map((ch) => (ch.charCodeAt(0) <= 0xff ? ch : ch.normalize('NFD').replace(/[̀-ͯ]/g, '')))
@@ -50,15 +53,17 @@ const dateText = (date) => (date
   ? new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
   : '');
 
+// Where text starts at a spot, by how the spot aligns it.
+const startX = (spot, width) => (spot.centre !== undefined ? spot.centre - width / 2 : spot.right !== undefined ? spot.right - width : spot.x);
+
 // Writes text at a spot, shrinking it (to 6pt at least) until it fits the blank.
-function put(page, font, text, spot) {
+function writeText(page, font, text, spot) {
   const value = printable(text);
   if (!value) return;
   let size = spot.size;
   while (spot.width && size > 6 && font.widthOfTextAtSize(value, size) > spot.width) size -= 0.5;
   const width = font.widthOfTextAtSize(value, size);
-  const x = spot.centre !== undefined ? spot.centre - width / 2 : spot.right !== undefined ? spot.right - width : spot.x;
-  page.drawText(value, { x, y: spot.y, size, font, color: INK });
+  page.drawText(value, { x: startX(spot, width), y: spot.y, size, font, color: INK });
 }
 
 // The bout's QR code in the corner where the WT logo was: scanning it on a mat page
@@ -81,6 +86,10 @@ async function writeTaSheets(competition, bouts, { publicUrl = '' } = {}) {
   pdf.setTitle(`TA sheets: ${printable(competition.name)}`);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  // Text is written once every page is made, so text needing the wide font can be drawn
+  // in one go: each such piece is a small page from pdfkit, placed on its spot.
+  const writes = [];
+  const put = (page, font, text, spot) => writes.push({ page, font, text: String(text ?? ''), spot });
   for (const bout of bouts) {
     const [page] = await pdf.copyPages(template, [0]);
     pdf.addPage(page);
@@ -104,6 +113,16 @@ async function writeTaSheets(competition, bouts, { publicUrl = '' } = {}) {
     put(page, regular, bout.blueNoc, SPOTS.blueNoc);
     put(page, regular, bout.redNoc, SPOTS.redNoc);
   }
+  const wide = writes.filter((w) => needsWideFont(w.text));
+  if (wide.length > 0) {
+    const { bytes, placed } = await renderWidePieces(wide.map((w) => ({ text: w.text, size: w.spot.size, width: w.spot.width })));
+    const pieces = await pdf.embedPdf(bytes, wide.map((w, i) => i));
+    wide.forEach((w, i) => {
+      const { width, height, baseline } = placed[i];
+      w.page.drawPage(pieces[i], { x: startX(w.spot, width), y: w.spot.y - baseline, width, height });
+    });
+  }
+  writes.filter((w) => !needsWideFont(w.text)).forEach((w) => writeText(w.page, w.font, w.text, w.spot));
   return pdf.save();
 }
 

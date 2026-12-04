@@ -2,7 +2,7 @@
 // one A4 page per performance list or bracket, with the division, its two drawn
 // poomsae, the performers in order (or the bracket's bouts) and a QR code that loads
 // the whole division onto the court whose mat scans it.
-const PDFDocument = require('pdfkit');
+const { PDFDocument } = require('./pdfFonts');
 const { drawQr } = require('./athleteCards');
 
 const INK = '#16202e';

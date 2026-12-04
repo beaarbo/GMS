@@ -126,7 +126,7 @@ const DOCUMENT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADU
 // certificate with their name, birth date and belt, marked as a sample. Each is a different
 // file, so Check cards shows something to compare and doesn't flag them as the same card.
 function sampleCard(fighter) {
-  const PDFDocument = require('pdfkit');
+  const { PDFDocument } = require('./pdfFonts');
   const { documentLabel, documentTypeFor } = require('./documents');
   const { beltName } = require('./divisions');
   return new Promise((resolve, reject) => {

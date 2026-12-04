@@ -2,7 +2,7 @@
 // page at exact size, to cut out and hand to clubs.
 // Each card's QR code opens the athlete's page for officials (weigh-in, bouts,
 // poomsae). The code holds only a link with ids, no personal data.
-const PDFDocument = require('pdfkit');
+const { PDFDocument } = require('./pdfFonts');
 const QRCode = require('qrcode');
 const { GENDERS } = require('./divisions');
 const { poomsaeDivisionTitle } = require('./poomsae');

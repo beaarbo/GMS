@@ -1,4 +1,4 @@
-const PDFDocument = require('pdfkit');
+const { PDFDocument } = require('./pdfFonts');
 const { layoutBracket, LEFT_X } = require('./bracket');
 const { drawQr } = require('./athleteCards');
 

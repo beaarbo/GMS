@@ -2,7 +2,7 @@
 // division, on which day and court, their next bout or place in the
 // performance order, its time, the drawn poomsae and how they stand. The rows
 // come from clubCompetitors, so only published stages appear.
-const PDFDocument = require('pdfkit');
+const { PDFDocument } = require('./pdfFonts');
 
 const INK = '#16202e';
 const MUTED = '#5b6474';
