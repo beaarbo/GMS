@@ -633,6 +633,9 @@ tbody tr:target { scroll-margin-top: var(--space-6); }
 .mat-choices .win-details { grid-column: 1 / -1; margin-top: 0; }
 /* Poomsae rows: score box and review controls sit on one line where they fit. */
 .inline-form:first-child { margin-left: 0; }
+.badges { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.row-actions form { margin: 0; }
 .score-input { width: 6em; min-height: var(--control-height-sm); padding: var(--space-1) var(--space-2); }
 .judge-inputs { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); vertical-align: middle; }
 /* With several judges the score cell must wrap, or Save spills into the next column. */

@@ -1584,7 +1584,7 @@ test('admins can list every account and filter by type or search', async () => {
   await signUpCoach(app, 'loose@test.test');
   await post(waiting, '/coach/apply', { club_id: String(db.prepare('SELECT id FROM clubs').get().id) }, '/coach');
   const admin = await login(app, 'admin@test.test');
-  const emailsOn = async (query) => [...(await admin.get(`/admin/accounts${query}`)).text.matchAll(/<td>([^<]+@test\.test)<\/td>/g)].map((m) => m[1]).sort();
+  const emailsOn = async (query) => [...(await admin.get(`/admin/accounts${query}`)).text.matchAll(/<(?:strong|div class="hint")>([^<]+@test\.test)<\//g)].map((m) => m[1]).sort();
 
   assert.deepEqual(await emailsOn(''), ['admin@test.test', 'loose@test.test', 'tigers@test.test', 'waiting@test.test']);
   assert.deepEqual(await emailsOn('?type=admin'), ['admin@test.test']);
