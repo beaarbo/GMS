@@ -283,3 +283,60 @@ test('a draft can be announced to everyone before registration opens', async () 
   assert.deepEqual(db.prepare("SELECT summary FROM activity_log WHERE action = 'competition.announced' ORDER BY id").all().map((r) => r.summary),
     ['Announced Winter Open', 'Hid again Winter Open', 'Announced Winter Open']);
 });
+
+test('news posts carry documents, which follow the post\'s audience', async () => {
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: { configured: false, send: async () => {} } });
+  const agent = request.agent(app);
+  const csrfOf = async (path) => (await agent.get(path)).text.match(/name="_csrf" value="([^"]+)"/)[1];
+  const loginToken = await csrfOf('/login');
+  await agent.post('/login').type('form').send({ _csrf: loginToken, email: 'admin@test.test', password: PASSWORD });
+  // Fetch the token first: the agent's cookies attach when a request is made.
+  const post = (path, fields) => {
+    const req = agent.post(path);
+    Object.entries(fields).forEach(([k, v]) => req.field(k, v));
+    return req;
+  };
+
+  // A wrong file type stops the whole post; nothing is saved.
+  let token = await csrfOf('/admin/news/new');
+  const refused = await post('/admin/news', { _csrf: token, title: 'Grading', body: 'Dates inside.', audience: 'members' })
+    .attach('files', PDF, 'dates.pdf').attach('files', Buffer.from('MZ'), 'run.exe');
+  assert.equal(refused.status, 400);
+  assert.match(refused.text, /run\.exe isn&#39;t accepted/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM news_posts').get().n, 0);
+
+  token = await csrfOf('/admin/news/new');
+  const made = await post('/admin/news', { _csrf: token, title: 'Grading', body: 'Dates inside.', audience: 'members' })
+    .attach('files', PDF, 'Grading dates.pdf');
+  const id = Number(made.headers.location.match(/news\/(\d+)/)[1]);
+  const file = db.prepare('SELECT id, filename FROM news_files WHERE news_id = ?').get(id);
+  assert.equal(file.filename, 'Grading dates.pdf');
+  assert.match((await agent.get(`/news/${id}`)).text, new RegExp(`/news/${id}/files/${file.id}`));
+  const download = await agent.get(`/news/${id}/files/${file.id}`);
+  assert.match(download.headers['content-disposition'], /^attachment/);
+  // For coaches and organisers only, so visitors can't download it.
+  assert.equal((await request(app).get(`/news/${id}/files/${file.id}`)).status, 404);
+
+  // Editing adds more, up to five, and each can be removed.
+  const add = (n) => {
+    const req = post(`/admin/news/${id}`, { title: 'Grading', body: 'Dates inside.', audience: 'public' });
+    for (let i = 0; i < n; i += 1) req.attach('files', PDF, `extra ${i}.pdf`);
+    return req;
+  };
+  token = await csrfOf(`/admin/news/${id}/edit`);
+  const tooMany = await add(5).field('_csrf', token);
+  assert.match(tooMany.text, /at most 5 documents/);
+  token = await csrfOf(`/admin/news/${id}/edit`);
+  await add(1).field('_csrf', token);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM news_files WHERE news_id = ?').get(id).n, 2);
+  assert.equal((await request(app).get(`/news/${id}/files/${file.id}`)).status, 200, 'public now');
+  token = await csrfOf(`/admin/news/${id}/edit`);
+  await agent.post(`/admin/news/${id}/files/${file.id}/delete`).type('form').send({ _csrf: token });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM news_files WHERE news_id = ?').get(id).n, 1);
+  // Deleting the post deletes its documents.
+  token = await csrfOf('/admin/news');
+  await agent.post(`/admin/news/${id}/delete`).type('form').send({ _csrf: token });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM news_files').get().n, 0);
+});

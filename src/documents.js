@@ -47,6 +47,8 @@ const MAX_ICON_BYTES = 1024 * 1024;
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 // Files attached in one go on the new-competition form. More can follow later.
 const MAX_NEW_COMPETITION_FILES = 10;
+// Documents on one news post.
+const MAX_NEWS_FILES = 5;
 // Pictures on a competition's page: how many, and how big each may be.
 const MAX_COMPETITION_PHOTOS = 10;
 const MAX_COMPETITION_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -177,6 +179,7 @@ module.exports = {
   MAX_DOCUMENT_BYTES,
   MAX_ICON_BYTES,
   MAX_ATTACHMENT_BYTES,
+  MAX_NEWS_FILES,
   MAX_NEW_COMPETITION_FILES,
   MAX_COMPETITION_PHOTOS,
   MAX_COMPETITION_PHOTO_BYTES,

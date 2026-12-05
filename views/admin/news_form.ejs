@@ -3,7 +3,7 @@
 <div class="card medium">
   <h1><%= title %></h1>
   <%- include('../partials/errors') %>
-  <form method="post" action="<%= action %>">
+  <form method="post" action="<%= action %>" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="field">
       <label for="title">Title</label>
@@ -13,6 +13,15 @@
       <label for="body">Post</label>
       <textarea id="body" name="body" rows="12" maxlength="10000" required><%= post.body %></textarea>
       <p class="hint">Plain text. Leave a blank line between paragraphs. Web addresses starting with http:// or https:// become links.</p>
+    </div>
+    <div class="field">
+      <label for="files">Documents <span class="hint">(optional)</span></label>
+      <% if (files.length < maxFiles) { %>
+        <input id="files" name="files" type="file" multiple accept=".pdf,.docx,.xlsx,image/png,image/jpeg,image/webp">
+        <p class="hint">PDF, Word (.docx), Excel (.xlsx) or pictures, up to 10 MB each and <%= maxFiles %> per post<%= files.length ? `; this post has ${files.length}` : '' %>. Readers download them below the post. Never attach athletes' personal details to a post for everyone.</p>
+      <% } else { %>
+        <p class="hint">This post has <%= maxFiles %> documents, the most it can have. Remove one below to attach another.</p>
+      <% } %>
     </div>
     <fieldset class="date-list">
       <legend>Who can see it</legend>
@@ -31,5 +40,21 @@
       <a class="btn secondary" href="/admin/news">Cancel</a>
     </div>
   </form>
+  <%# Attached documents, each removed on its own; outside the post's form, as forms can't nest. %>
+  <% if (files.length) { %>
+    <h2>Attached documents</h2>
+    <ul class="file-list">
+      <% files.forEach((file) => { %>
+        <li>
+          <a href="/news/<%= post.id %>/files/<%= file.id %>"><%= file.filename %></a>
+          <span class="hint"><%= fileSize(file.size) %></span>
+          <form class="inline-form" method="post" action="/admin/news/<%= post.id %>/files/<%= file.id %>/delete" data-confirm="Remove <%= file.filename %> from this post?">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button class="btn danger small" type="submit">Remove</button>
+          </form>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
 </div>
 <%- include('../partials/bottom') %>

@@ -262,6 +262,19 @@ CREATE TABLE IF NOT EXISTS news_posts (
 );
 CREATE INDEX IF NOT EXISTS idx_news_created ON news_posts(created_at);
 
+-- Documents attached to a news post (PDF, Word, Excel or pictures), always sent as downloads.
+CREATE TABLE IF NOT EXISTS news_files (
+  id INTEGER PRIMARY KEY,
+  news_id INTEGER NOT NULL REFERENCES news_posts(id) ON DELETE CASCADE,
+  filename TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  data BLOB NOT NULL,
+  uploaded_by INTEGER,
+  uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_news_files ON news_files(news_id);
+
 -- Each competition's logo, required before it opens for registration.
 CREATE TABLE IF NOT EXISTS competition_logos (
   competition_id INTEGER PRIMARY KEY REFERENCES competitions(id) ON DELETE CASCADE,

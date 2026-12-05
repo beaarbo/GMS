@@ -1,6 +1,6 @@
 const express = require('express');
 const {
-  loadDivisionSetup, listNews, getNews, today, listCompetitionPhotos, getCompetitionPhoto, clubCompetitors, getCompetitionLogo, listCompetitionFiles, getCompetitionFile,
+  loadDivisionSetup, listNews, getNews, listNewsFiles, getNewsFile, today, listCompetitionPhotos, getCompetitionPhoto, clubCompetitors, getCompetitionLogo, listCompetitionFiles, getCompetitionFile,
   getEventDates, competitionResults, competitionProgramme, liveDayOf, eventDayChoice,
 } = require('../services');
 const { formatEventDates, formatDay } = require('../divisions');
@@ -47,7 +47,15 @@ router.get('/news', (req, res) => {
 router.get('/news/:id(\\d+)', (req, res) => {
   const post = getNews(req.app.locals.db, req.params.id, { signedIn: Boolean(req.user) });
   if (!post) return notFound(res);
-  return res.render('news_post', { title: post.title, post });
+  return res.render('news_post', { title: post.title, post, files: listNewsFiles(req.app.locals.db, post.id) });
+});
+
+// A post's documents follow the post: one for coaches and organisers is 404 to visitors.
+router.get('/news/:id(\\d+)/files/:fileId(\\d+)', (req, res) => {
+  const post = getNews(req.app.locals.db, req.params.id, { signedIn: Boolean(req.user) });
+  const file = post && getNewsFile(req.app.locals.db, post.id, req.params.fileId);
+  if (!file) return notFound(res);
+  return sendAttachment(res, file);
 });
 
 // Drafts are only visible to admins, along with their logo and files, until announced.

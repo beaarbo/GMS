@@ -13,7 +13,7 @@ const { createMailer } = require('./mailer');
 const { createPush } = require('./push');
 const { logActivity } = require('./activity');
 const { createLiveUpdates } = require('./live');
-const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
+const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEWS_FILES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
 const { MAX_IMPORT_BYTES } = require('./athleteImport');
 const { officialAccess, officialExpired, competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
 const { LANGUAGES, LANGUAGE_COOKIE, isLanguage, localeOf, translator, labelTranslator, pickLanguage, readCookie } = require('./i18n');
@@ -229,6 +229,13 @@ function createApp({
     path: /^\/admin\/competitions\/\d+\/photos$/,
     tooBig: 'A photo is over the 5 MB limit.',
     read: multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_COMPETITION_PHOTO_BYTES, files: MAX_COMPETITION_PHOTOS, fields: 5 } }).array('photos', MAX_COMPETITION_PHOTOS),
+  });
+  // A news post's form, new or edited, with up to MAX_NEWS_FILES documents.
+  uploads.push({
+    path: /^\/admin\/news(\/\d+)?$/,
+    tooBig: 'A file is over the 10 MB limit.',
+    tooMany: `A post can have at most ${MAX_NEWS_FILES} documents.`,
+    read: multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_ATTACHMENT_BYTES, files: MAX_NEWS_FILES, fields: 10 } }).array('files', MAX_NEWS_FILES),
   });
   // A club's batch of athlete documents and photos: fields document_<id> and photo_<id>.
   // Each file may be a 5 MB document; the route checks photos' own 1 MB limit.

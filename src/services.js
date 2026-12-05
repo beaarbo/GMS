@@ -684,6 +684,24 @@ function updateNews(db, id, values) {
   );
 }
 
+// A news post's documents. Never select data in a list.
+function listNewsFiles(db, newsId) {
+  return db.prepare('SELECT id, news_id, filename, content_type, size FROM news_files WHERE news_id = ? ORDER BY id').all(newsId);
+}
+
+function getNewsFile(db, newsId, fileId) {
+  return db.prepare('SELECT * FROM news_files WHERE news_id = ? AND id = ?').get(newsId, fileId) || null;
+}
+
+function addNewsFile(db, newsId, { filename, contentType, data, userId = null }) {
+  db.prepare('INSERT INTO news_files (news_id, filename, content_type, size, data, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(newsId, filename, contentType, data.length, data, userId);
+}
+
+function deleteNewsFile(db, newsId, fileId) {
+  return db.prepare('DELETE FROM news_files WHERE news_id = ? AND id = ?').run(newsId, fileId).changes > 0;
+}
+
 function deleteNews(db, id) {
   return db.prepare('DELETE FROM news_posts WHERE id = ?').run(id).changes > 0;
 }
@@ -3603,6 +3621,10 @@ module.exports = {
   hasActiveRegistration,
   hasEntryHistory,
   removeFighter,
+  listNewsFiles,
+  getNewsFile,
+  addNewsFile,
+  deleteNewsFile,
   updateFighter,
   listPoomsaeEntries,
   getPoomsaeEntry,
