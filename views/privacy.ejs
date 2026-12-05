@@ -1,0 +1,7 @@
+<%- include('partials/top') %>
+<article class="card medium">
+  <h1><%= t('Privacy notice') %></h1>
+  <%- include('partials/news_body', { text: site.privacyNotice }) %>
+  <% if (site.contactEmail) { %><p><%= t('Contact') %>: <a href="mailto:<%= site.contactEmail %>"><%= site.contactEmail %></a></p><% } %>
+</article>
+<%- include('partials/bottom') %>

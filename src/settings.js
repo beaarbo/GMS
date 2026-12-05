@@ -8,6 +8,8 @@ const DEFAULTS = {
   site_name: 'Game Management System',
   contact_email: '',
   footer_text: 'Taekwondo kyorugi and poomsae registration',
+  // Blank: DEFAULT_PRIVACY_NOTICE, so a site that never edits it gets later improvements.
+  privacy_notice: '',
   time_zone: '',
   sender_name: '',
   require_document: '1',
@@ -42,6 +44,43 @@ const DEFAULTS = {
   default_poomsae_rest: '0',
 };
 
+// The /privacy page's starting text (PDPA notification). Plain text, shown like a news
+// post; the organiser edits it on Settings to match what they actually do.
+const DEFAULT_PRIVACY_NOTICE = `This notice explains what personal data this site collects, why, who can see it and how long it is kept, in line with Singapore's Personal Data Protection Act 2012 (PDPA).
+
+What we collect
+- Coaches: name, email address, phone number, club, and login details. Passwords are stored only as secure hashes.
+- Clubs: club name, country, affiliate email address and WhatsApp number.
+- Athletes, entered by their coach: name, gender, date of birth, belt, the events and weight class entered, a photo, and a grading card or certificate.
+- On competition day: whether an athlete made weight (weights themselves are never stored), the kit inspection, and bout and poomsae results.
+
+Why we use it
+- To run competitions: checking eligibility, placing athletes in divisions by gender, age, belt and weight, making the bout lists and schedules, and recording results.
+- Photos and cards are used only to confirm who an athlete is and that they are eligible, at the entry check, the weigh-in and on court.
+- To contact coaches about entries, approvals, deadlines and calls to the court.
+
+Who can see it
+- Anyone: athlete names (or shortened names, if the organiser chooses), clubs, bout lists, schedules and results, once published.
+- Coaches: their own club's athletes, and published bout lists and results.
+- Organisers and officials: what they need to run the competition.
+Dates of birth, photos, cards and weigh-in results are never shown on public pages.
+
+Consent
+Coaches must have the consent of each athlete, or of a parent or guardian for an athlete under 18, before entering the athlete's details.
+
+Where it is stored
+The site and its database are hosted by Railway. Emails are sent through an email delivery service, and backup copies may be kept with a storage provider. These services may store data outside Singapore. We use them only for running this site, and choose providers that protect personal data to a standard comparable to the PDPA.
+
+How long we keep it
+- Athlete cards can be deleted automatically a set time after the athlete's last competition.
+- In-app notices are kept for 90 days.
+- Results remain part of each competition's record.
+- Backups are kept for a limited number of copies, then deleted.
+- Coaches can delete their own account on My account. The club keeps its athletes and their entries.
+
+Your rights
+You may ask to see or correct the personal data held about you, or about an athlete you are responsible for, and you may withdraw consent. Coaches can correct their athletes' details themselves. For anything else, write to the contact address below.`;
+
 const BACKUP_FREQUENCIES = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
 const DOCUMENT_TYPES = { any: 'Pictures or PDF', images: 'Pictures only (JPG, PNG, WebP)', pdf: 'PDF only' };
 const PUBLIC_NAMES = { full: 'Full names', initials: 'First name and surname initial (Ana R.)' };
@@ -68,6 +107,7 @@ function loadSettings(db) {
     siteName: raw.site_name || DEFAULTS.site_name,
     contactEmail: raw.contact_email,
     footerText: raw.footer_text,
+    privacyNotice: raw.privacy_notice || DEFAULT_PRIVACY_NOTICE,
     timeZone: raw.time_zone,
     senderName: raw.sender_name,
     requireDocument: raw.require_document === '1',
@@ -186,6 +226,8 @@ function readSiteSettings(body) {
     site_name: text('site_name', 80),
     contact_email: text('contact_email', 200),
     footer_text: text('footer_text', 200),
+    // Saved blank while it matches the default, so the default can still improve.
+    privacy_notice: ((notice) => (notice === DEFAULT_PRIVACY_NOTICE ? '' : notice))(text('privacy_notice', 20000).replace(/\r\n/g, '\n')),
     time_zone: text('time_zone', 60),
     sender_name: text('sender_name', 80),
     require_document: body.require_document === '1' ? '1' : '0',
@@ -257,6 +299,7 @@ function readCompetitionDefaults(body, { kyorugiAges, poomsaeAges }) {
 }
 
 module.exports = {
+  DEFAULT_PRIVACY_NOTICE,
   DOCUMENT_TYPES,
   BACKUP_FREQUENCIES,
   PUBLIC_NAMES,

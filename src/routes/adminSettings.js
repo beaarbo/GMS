@@ -1,7 +1,7 @@
 // The admin Settings page: the organisation, email, backups, registration
 // rules, privacy, and the defaults new competitions start from.
 const express = require('express');
-const { loadSettings, saveSettings, readSiteSettings, readCompetitionDefaults, applyTimeZone, DOCUMENT_TYPES, PUBLIC_NAMES, BACKUP_FREQUENCIES } = require('../settings');
+const { DEFAULT_PRIVACY_NOTICE, loadSettings, saveSettings, readSiteSettings, readCompetitionDefaults, applyTimeZone, DOCUMENT_TYPES, PUBLIC_NAMES, BACKUP_FREQUENCIES } = require('../settings');
 const { detectIconType } = require('../documents');
 const { listBackups } = require('../backups');
 const { emailBackup, MAX_EMAILED_BACKUP_BYTES } = require('../notifications');
@@ -21,6 +21,7 @@ function settingsPage(req, res, { status = 200, values, errors = [] } = {}) {
     BACKUP_FREQUENCIES,
     offsiteStorage: Boolean(require('../offsite').offsiteConfig()),
     PUBLIC_NAMES,
+    DEFAULT_PRIVACY_NOTICE,
     timeZones: Intl.supportedValuesOf('timeZone'),
     serverTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     backupsConfigured: Boolean(backups && backups.dir),

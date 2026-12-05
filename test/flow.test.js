@@ -1720,6 +1720,48 @@ test('a coach can withdraw a club request or leave their club', async () => {
   assert.equal((await post(admin, '/account/club/leave', {}, '/account')).status, 403);
 });
 
+test('a coach can delete their own account; the club keeps its athletes', async () => {
+  const { db, app, mailer } = await setup();
+  const coach = await signUpClub(app, 'Tigers', 'tigers@test.test');
+  const elsewhere = await login(app, 'tigers@test.test');
+  await addFighter(coach, {});
+  assert.ok((await coach.get('/account')).text.includes('action="/account/delete"'));
+
+  assert.equal((await post(coach, '/account/delete', { current_password: 'wrong' }, '/account')).status, 401);
+  assert.ok(db.prepare("SELECT 1 FROM users WHERE email = 'tigers@test.test'").get(), 'a wrong password deletes nothing');
+
+  const done = await post(coach, '/account/delete', { current_password: PASSWORD }, '/account');
+  assert.equal(done.headers.location, '/');
+  assert.equal(db.prepare("SELECT 1 FROM users WHERE email = 'tigers@test.test'").get(), undefined);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fighters').get().n, 1, 'the club keeps its athletes');
+  assert.equal(lastLog(db).action, 'account.deleted');
+  assert.equal(mailer.sent[mailer.sent.length - 1].subject, 'Your account was deleted');
+  assert.equal((await coach.get('/club')).status, 302, 'logged out here');
+  assert.equal((await elsewhere.get('/club')).status, 302, 'and on other devices');
+  assert.equal((await post(request.agent(app), '/login', { email: 'tigers@test.test', password: PASSWORD }, '/login')).status !== 302, true, 'cannot log in');
+
+  const admin = await login(app, 'admin@test.test');
+  assert.equal((await post(admin, '/account/delete', { current_password: PASSWORD }, '/account')).status, 403, 'only coaches');
+});
+
+test('the privacy notice is public, linked in the footer and editable on Settings', async () => {
+  const { app } = await setup();
+  const visitor = request(app);
+  assert.ok((await visitor.get('/')).text.includes('href="/privacy">Privacy<'));
+  const page = await visitor.get('/privacy');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Personal Data Protection Act/);
+
+  const admin = await login(app, 'admin@test.test');
+  const settings = (await admin.get('/admin/settings')).text;
+  assert.match(settings, /name="privacy_notice"[^>]*>This notice explains/);
+  const form = Object.fromEntries([...settings.matchAll(/<input[^>]*name="([a-z_]+)"[^>]*value="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+  await post(admin, '/admin/settings', { ...form, privacy_notice: 'Our own notice <b>here</b>.' + String.fromCharCode(10, 10) + 'Second paragraph.' }, '/admin/settings');
+  const mine = (await visitor.get('/privacy')).text;
+  assert.ok(mine.includes('Our own notice &lt;b&gt;here&lt;/b&gt;.'), 'escaped');
+  assert.doesNotMatch(mine, /Personal Data Protection Act/);
+});
+
 test('POST without a CSRF token is refused', async () => {
   const { app } = await setup();
   const res = await request(app).post('/login').type('form').send({ email: 'admin@test.test', password: PASSWORD });

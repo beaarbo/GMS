@@ -3,8 +3,8 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
-const { applyToClub, PASSWORD_COST } = require('../services');
-const { notifyAdminsOfApplication, notifyAccountChange, EMAIL_KINDS } = require('../notifications');
+const { applyToClub, deleteCoachAccount, PASSWORD_COST } = require('../services');
+const { notifyAdminsOfApplication, notifyAccountChange, notifyAccountDeleted, personByEmail, EMAIL_KINDS } = require('../notifications');
 const { newSecret, verifyCode, otpauthUrl, groupSecret, newRecoveryCodes, hashRecoveryCode } = require('../totp');
 const { clean, passwordError, wrap, homeFor } = require('./helpers');
 
@@ -251,5 +251,30 @@ router.post('/club/leave', requireCoach, (req, res) => {
   req.flash('success', req.t('You left {club}. Its athletes stay with the club.', { club: req.user.club_name }));
   return res.redirect('/account');
 });
+
+// A coach deletes their own account (PDPA). The club keeps its athletes and entries,
+// as when an admin deletes it; a club's own account stays with the club.
+router.post(
+  '/delete',
+  requireCoach,
+  passwordCheckLimiter,
+  wrap(async (req, res) => {
+    const { db, notify } = req.app.locals;
+    if (req.user.club_admin) return res.redirect('/account');
+    if (!(await checkCurrentPassword(req, req.body.current_password))) {
+      return render(req, res, 401, { delete: 'Your current password is incorrect.' });
+    }
+    const person = personByEmail(db, req.user.email);
+    req.logActivity('account.deleted', `Deleted their own coach account${req.user.club_name ? `, coach of ${req.user.club_name}` : ''}`);
+    db.transaction(() => {
+      deleteCoachAccount(db, req.user.id);
+      db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ? AND sid != ?").run(req.user.id, req.sessionID);
+    })();
+    notifyAccountDeleted(notify, person);
+    delete req.session.userId;
+    req.flash('success', 'Your account was deleted.');
+    return res.redirect('/');
+  })
+);
 
 module.exports = router;

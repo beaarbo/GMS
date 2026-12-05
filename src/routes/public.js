@@ -37,6 +37,9 @@ router.get('/', (req, res) => {
 });
 
 // Members-only posts look like they don't exist to visitors.
+// The PDPA notice: the organiser's text from Settings (organiser wording, so not translated).
+router.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy notice' }));
+
 router.get('/news', (req, res) => {
   res.render('news', { title: 'News', posts: listNews(req.app.locals.db, { signedIn: Boolean(req.user), limit: 100 }) });
 });

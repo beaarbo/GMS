@@ -233,6 +233,25 @@
         <% } %>
       </div>
     </section>
+    <% if (!user.club_admin) { %>
+      <section class="settings-row" id="delete">
+        <div class="settings-label">
+          <h2><%= t('Delete account') %></h2>
+          <p class="hint"><%= t('Your name, email and phone number are deleted. Your club keeps its athletes and their entries.') %></p>
+        </div>
+        <div class="settings-body">
+          <% if (errors.delete) { %><div class="notice error" role="alert"><%= t(errors.delete) %></div><% } %>
+          <form method="post" action="/account/delete" data-confirm="<%= t('Delete your account? This cannot be undone.') %>">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <div class="field">
+              <label for="delete_password"><%= t('Current password') %></label>
+              <input id="delete_password" name="current_password" type="password" autocomplete="current-password" required>
+            </div>
+            <button class="btn danger" type="submit"><%= t('Delete account') %></button>
+          </form>
+        </div>
+      </section>
+    <% } %>
   <% } %>
 </div>
 <%- include('partials/bottom') %>

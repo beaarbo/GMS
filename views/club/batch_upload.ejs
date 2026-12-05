@@ -40,6 +40,7 @@
     <section class="card">
       <h2><%= t('Athletes') %></h2>
       <p class="sub"><%= t('Up to {n} files ({mb} MB) each time you save. Documents: {types}, up to 5 MB. Photos: JPG or PNG, up to 1 MB; bigger phone photos are made smaller for you.', { n: maxFiles, mb: Math.round(maxBytes / 1024 / 1024), types: t(documentsText) }) %></p>
+      <p class="hint"><%= t('Photos: shown on your athlete list, on the athlete card printed for competition day, and to the organisers and officials who check them in. They never appear on public pages.') %> <a href="/privacy"><%= t('Privacy notice') %></a></p>
       <div class="table-wrap">
         <table class="batch-table">
           <thead><tr><th><%= t('Athlete') %></th><th><%= t('Document') %></th><th><%= t('Photo') %></th></tr></thead>

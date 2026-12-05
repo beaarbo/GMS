@@ -105,6 +105,11 @@
         <p class="hint">Checked daily. A document goes once it's this old and the athlete's competitions ended at least this long ago. Coaches upload a new one for the next entry.</p>
       </div>
     </div>
+    <div class="field">
+      <label for="privacy_notice">Privacy notice</label>
+      <textarea id="privacy_notice" name="privacy_notice" rows="14" maxlength="20000"><%= values.privacy_notice || DEFAULT_PRIVACY_NOTICE %></textarea>
+      <p class="hint">Shown on <a href="/privacy">Privacy</a>, linked at the foot of every page, with the contact email above. Plain text: a blank line starts a paragraph, and links work. Change it to say what you actually do (who hosts the site, how long you keep things); empty it to go back to the starting text.</p>
+    </div>
     <label class="check"><input type="checkbox" name="public_club_icons" value="1" <%= values.public_club_icons === '1' ? 'checked' : '' %>> Show club icons to visitors without an account</label>
     <label class="check"><input type="checkbox" name="require_2fa_admins" value="1" <%= values.require_2fa_admins === '1' ? 'checked' : '' %> <%= user.owner ? '' : 'disabled' %>> Admins must use two-step login<%= user.owner ? '' : ' (main admin only)' %></label>
     <p class="hint"><%= user.two_step ? 'You have two-step login on.' : 'Set up two-step login on My account before turning this on.' %> An admin without it can only reach My account until they set it up.</p>

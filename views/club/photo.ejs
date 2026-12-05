@@ -2,7 +2,7 @@
 <p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
 <div class="card narrow">
   <h1><%= t('Photo of {name}', { name: `${fighter.first_name} ${fighter.last_name}` }) %></h1>
-  <p class="sub"><%= t('Shown on your athlete list, on the athlete card printed for competition day, and to the organisers and officials who check them in. It never appears on public pages.') %></p>
+  <p class="sub"><%= t('Shown on your athlete list, on the athlete card printed for competition day, and to the organisers and officials who check them in. It never appears on public pages.') %> <a href="/privacy"><%= t('Privacy notice') %></a></p>
   <% if (error) { %><div class="notice error" role="alert"><%= t(error) %></div><% } %>
 
   <% const photoUrl = photoAt ? `/club/fighters/${fighter.id}/photo/file?v=${encodeURIComponent(photoAt)}` : null; %>

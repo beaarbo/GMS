@@ -139,6 +139,15 @@ function notifyAccountChange(ctx, email, what) {
   })).then(([sent]) => sent);
 }
 
+// A coach deleted their own account: one last email, in their language, read before
+// the account went (personByEmail), so it can't say to reset a password.
+function notifyAccountDeleted(ctx, person) {
+  return sendEach(ctx, [person], (t) => ({
+    subject: t('Your account was deleted'),
+    text: t("Your account and your personal details were deleted. Your club keeps its athletes and their entries. If this wasn't you, contact the organiser."),
+  })).then(([sent]) => sent);
+}
+
 function notifyApplicationApproved(ctx, applicationId) {
   const row = ctx.db
     .prepare(
@@ -387,6 +396,8 @@ async function emailBackup(ctx, dir, backup) {
 }
 
 module.exports = {
+  notifyAccountDeleted,
+  personByEmail,
   notifyCalled,
   sendAdminInvite,
   sendClubAccountInvite,

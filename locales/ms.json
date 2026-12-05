@@ -755,5 +755,14 @@
   "{name}, bout {number}": "{name}, Perlawanan {number}",
   "Called to the warm-up area": "Dipanggil ke kawasan memanaskan badan",
   "day to be confirmed": "hari belum ditetapkan",
-  "see the bout list": "lihat senarai perlawanan"
+  "see the bout list": "lihat senarai perlawanan",
+  "Privacy": "Privasi",
+  "Privacy notice": "Notis privasi",
+  "Delete account": "Padam akaun",
+  "Delete your account? This cannot be undone.": "Padam akaun anda? Ini tidak boleh dibuat asal.",
+  "Your name, email and phone number are deleted. Your club keeps its athletes and their entries.": "Nama, e-mel dan nombor telefon anda akan dipadam. Kelab anda menyimpan atletnya dan penyertaan mereka.",
+  "Your account was deleted.": "Akaun anda telah dipadam.",
+  "Your account was deleted": "Akaun anda telah dipadam",
+  "Your account and your personal details were deleted. Your club keeps its athletes and their entries. If this wasn't you, contact the organiser.": "Akaun dan butiran peribadi anda telah dipadam. Kelab anda menyimpan atletnya dan penyertaan mereka. Jika ini bukan anda, hubungi penganjur.",
+  "Photos: shown on your athlete list, on the athlete card printed for competition day, and to the organisers and officials who check them in. They never appear on public pages.": "Foto: dipaparkan pada senarai atlet anda, pada kad atlet yang dicetak untuk hari pertandingan, dan kepada penganjur serta pegawai yang mendaftar masuk mereka. Foto tidak pernah dipaparkan di halaman awam."
 }
