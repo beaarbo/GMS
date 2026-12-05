@@ -1,5 +1,7 @@
-<%# The admin search box: competitions, clubs and athletes, on /admin/search. %>
-<form class="search-box" method="get" action="/admin/search" role="search">
-  <input name="q" type="search" value="<%= locals.q || '' %>" placeholder="Competition, club or athlete" aria-label="Search competitions, clubs and athletes" maxlength="100">
+<%# An admin search box. Default: /admin/search over competitions, clubs and athletes. Pass action
+    and placeholder for another list (Competitions filters itself), and scope ('clubs') for ?in=. %>
+<form class="search-box" method="get" action="<%= locals.action || '/admin/search' %>" role="search">
+  <% if (locals.scope && scope !== 'all') { %><input type="hidden" name="in" value="<%= scope %>"><% } %>
+  <input name="q" type="search" value="<%= locals.q || '' %>" placeholder="<%= locals.placeholder || 'Competition, club or athlete' %>" aria-label="<%= locals.placeholder || 'Search competitions, clubs and athletes' %>" maxlength="100">
   <button class="btn secondary" type="submit">Search</button>
 </form>

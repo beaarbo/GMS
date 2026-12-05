@@ -251,15 +251,20 @@ router.get('/', (req, res) => {
   });
 });
 
-// One search over competitions, clubs and athletes (by name, either order). instr, not
-// LIKE, so % and _ in what's typed are plain text.
+// Case-blind "contains" for the Competitions filter. The search's SQL uses instr, not LIKE,
+// for the same reason: % and _ typed are plain text.
+const contains = (text, q) => String(text || '').toLowerCase().includes(q.toLowerCase());
+
+// One search over competitions, clubs and athletes (by name, either order); ?in=clubs, from
+// Clubs and coaches, leaves competitions out.
 router.get('/search', (req, res) => {
   const { db } = req.app.locals;
   const q = clean(req.query.q, 100);
+  const scope = req.query.in === 'clubs' ? 'clubs' : 'all';
   const has = (...cols) => cols.map((c) => `instr(lower(${c}), lower(@q)) > 0`).join(' OR ');
   const limit = 50;
   const results = q ? {
-    competitions: db.prepare(`SELECT * FROM competitions WHERE ${has('name', 'venue')} ORDER BY event_date DESC LIMIT ${limit}`).all({ q }),
+    competitions: scope === 'clubs' ? [] : db.prepare(`SELECT * FROM competitions WHERE ${has('name', 'venue')} ORDER BY event_date DESC LIMIT ${limit}`).all({ q }),
     clubs: db.prepare(
       `SELECT c.id, c.name, c.country, (SELECT COUNT(*) FROM fighters f WHERE f.club_id = c.id AND f.archived_at IS NULL) AS athletes
        FROM clubs c WHERE ${has('c.name', 'c.affiliate_email', 'c.country')} ORDER BY c.name LIMIT ${limit}`
@@ -271,11 +276,14 @@ router.get('/search', (req, res) => {
        ORDER BY f.last_name, f.first_name LIMIT ${limit}`
     ).all({ q }),
   } : null;
-  res.render('admin/search', { title: q ? `Search: ${q}` : 'Search', q, results, limit });
+  res.render('admin/search', { title: q ? `Search: ${q}` : 'Search', q, scope, results, limit });
 });
 
+// ?q= narrows the list to competitions whose name or venue contains it.
 router.get('/competitions', (req, res) => {
-  res.render('admin/competitions', { title: 'Competitions', competitions: competitionsWithCounts(req.app.locals.db), demo: loadDemo(req.app.locals.db) });
+  const q = clean(req.query.q, 100);
+  const competitions = competitionsWithCounts(req.app.locals.db).filter((c) => !q || contains(c.name, q) || contains(c.venue, q));
+  res.render('admin/competitions', { title: 'Competitions', competitions, q, demo: loadDemo(req.app.locals.db) });
 });
 
 // The demo competition, for showing the site off: the main admin makes it in one

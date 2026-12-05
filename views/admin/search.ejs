@@ -1,12 +1,12 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<p class="breadcrumb"><% if (scope === 'clubs') { %><a href="/admin/clubs">Clubs and coaches</a><% } else { %><a href="/admin">Admin dashboard</a><% } %></p>
 <div class="page-head">
   <div>
     <h1>Search</h1>
-    <p class="sub">Find a competition (by name or venue), a club (by name, email or country code) or an athlete (by name).</p>
+    <p class="sub"><%= scope === 'clubs' ? 'Find' : 'Find a competition (by name or venue),' %> a club (by name, email or country code) or an athlete (by name).</p>
   </div>
 </div>
-<section class="card"><%- include('../partials/admin_search', { q }) %></section>
+<section class="card"><%- include('../partials/admin_search', { q, scope, placeholder: scope === 'clubs' ? 'Search clubs and athletes' : undefined }) %></section>
 
 <% if (results) { %>
   <% const none = !results.competitions.length && !results.clubs.length && !results.athletes.length; %>

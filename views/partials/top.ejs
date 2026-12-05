@@ -37,6 +37,8 @@
         if (href === '/') return currentPath === '/' || currentPath.startsWith('/competitions');
         if (href === '/news') return currentPath === '/news' || currentPath.startsWith('/news/') || currentPath.startsWith('/admin/news');
         if (href === '/admin') return currentPath === '/admin';
+        // The clubs-and-athletes search (/admin/search?in=clubs) belongs to Clubs and coaches.
+        if (href === '/admin/clubs' && currentPath === '/admin/search' && locals.scope === 'clubs') return true;
         if (href === '/admin/competitions') return currentPath.startsWith('/admin/competitions') || currentPath.startsWith('/admin/fighters') || currentPath.startsWith('/competitions');
         if (href === '/official') return currentPath === '/official' || currentPath.startsWith('/admin/competitions') || currentPath.startsWith('/screens');
         // A club account's Coaches page is its own tab, not part of Athletes.

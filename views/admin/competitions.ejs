@@ -6,13 +6,16 @@
     <p class="sub">Create competitions, open and close registration, and run each one. <a href="/">See the public competitions page</a></p>
   </div>
   <div class="actions">
-    <%- include('../partials/admin_search') %>
+    <%- include('../partials/admin_search', { action: '/admin/competitions', placeholder: 'Search competitions', q }) %>
     <a class="btn" href="/admin/competitions/new">New competition</a>
   </div>
 </div>
 
+<% if (q) { %>
+  <p class="hint"><%= competitions.length %> competition<%= competitions.length === 1 ? '' : 's' %> matching “<%= q %>” · <a href="/admin/competitions">Show all</a></p>
+<% } %>
 <% if (competitions.length === 0) { %>
-  <div class="card"><p class="empty">No competitions yet. Create your first one to get started.</p></div>
+  <div class="card"><p class="empty"><%= q ? 'No competition’s name or venue matches.' : 'No competitions yet. Create your first one to get started.' %></p></div>
 <% } %>
 
 <% competitions.forEach((c) => { %>

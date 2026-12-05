@@ -215,3 +215,25 @@ test('admins search competitions, clubs and athletes in one box', async () => {
   assert.match(await search('%'), /Nothing matches/, '% is plain text');
   assert.match((await admin.get('/admin')).text, /action="\/admin\/search"/);
 });
+
+test('Competitions searches competitions only; Clubs and coaches searches clubs and athletes', async () => {
+  const db = openDb(':memory:');
+  await S.ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: mailer() });
+  S.createCompetition(db, { name: 'Harbour Open', event_date: `${YEAR}-04-01`, registration_deadline: `${YEAR}-03-01`, venue: 'Marina Hall' });
+  S.createCompetition(db, { name: 'Hill Cup', event_date: `${YEAR}-05-01`, registration_deadline: `${YEAR}-04-01`, venue: 'Ridge Hall' });
+  S.createClub(db, { name: 'Harbour Tigers' });
+  const admin = await login(app, 'admin@test.test');
+
+  const list = (await admin.get('/admin/competitions?q=harbour')).text;
+  assert.match(list, /Harbour Open/);
+  assert.doesNotMatch(list, /Hill Cup|Harbour Tigers/);
+  assert.match((await admin.get('/admin/competitions?q=ridge')).text, /Hill Cup/, 'by venue');
+
+  const clubsPage = (await admin.get('/admin/clubs')).text;
+  assert.match(clubsPage, /action="\/admin\/search"[\s\S]*name="in" value="clubs"/);
+  const found = (await admin.get('/admin/search?in=clubs&q=harbour')).text;
+  assert.match(found, /Clubs \(1\)[\s\S]*Harbour Tigers/);
+  assert.doesNotMatch(found, /Harbour Open/, 'no competitions here');
+  assert.match(found, /href="\/admin\/clubs" aria-current="page"/);
+});
