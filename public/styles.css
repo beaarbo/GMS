@@ -591,6 +591,10 @@ tbody tr:target { scroll-margin-top: var(--space-6); }
 .division-edit { margin-top: var(--space-4); border-top: 1px solid var(--line); padding-top: var(--space-3); }
 .division-edit summary { cursor: pointer; font-weight: 600; color: var(--chung); font-size: var(--text-sm); }
 .division-edit form { margin-top: var(--space-3); }
+.add-accounts { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-5); }
+.add-accounts h2 { margin: 0; }
+.add-accounts .division-edit { margin: 0; padding: 0; border: 0; }
+.add-accounts .division-edit[open] { flex-basis: 100%; order: 1; border-top: 1px solid var(--line); padding-top: var(--space-3); }
 /* A club's affiliate email and WhatsApp link, on Clubs and coaches. */
 .pss-table input { width: 6rem; }
 .setup-table .row-remove { white-space: nowrap; }

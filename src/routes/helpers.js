@@ -1,4 +1,4 @@
-const { DEFAULT_BELT_GROUPS, WT_KYORUGI_GROUPS } = require('../divisions');
+const { DEFAULT_BELT_GROUPS, WT_KYORUGI_GROUPS, BELTS, GENDERS, isValidDate } = require('../divisions');
 
 function clean(value, maxLength = 200) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
@@ -119,4 +119,22 @@ function readWhatsapp(value) {
   return /^\+?\d{8,15}$/.test(digits) ? `+${digits.replace(/^\+/, '')}` : null;
 }
 
-module.exports = { readWhatsapp, clean, toArray, requireRole, requireOwner, homeFor, afterLogin, passwordError, notFound, wrap, readSetup, readPoomsaeAges };
+// The athlete form, shared by the club's and the admins' athlete pages.
+function readFighter(body) {
+  const values = {
+    first_name: clean(body.first_name, 80),
+    last_name: clean(body.last_name, 80),
+    gender: clean(body.gender, 1),
+    date_of_birth: clean(body.date_of_birth, 10),
+    belt_rank: Number(body.belt_rank),
+  };
+  const errors = [];
+  if (!values.first_name) errors.push('Enter a first name.');
+  if (!values.last_name) errors.push('Enter a last name.');
+  if (!GENDERS[values.gender]) errors.push('Select a gender.');
+  if (!isValidDate(values.date_of_birth) || values.date_of_birth >= require('../services').today()) errors.push('Enter a valid date of birth.');
+  if (!BELTS.some((b) => b.rank === values.belt_rank)) errors.push('Select a belt.');
+  return { values, errors };
+}
+
+module.exports = { readFighter, readWhatsapp, clean, toArray, requireRole, requireOwner, homeFor, afterLogin, passwordError, notFound, wrap, readSetup, readPoomsaeAges };

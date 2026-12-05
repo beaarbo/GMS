@@ -27,6 +27,8 @@ const {
   removeCoach,
   deleteClubIcon,
   hasEntryHistory,
+  removeFighter,
+  updateFighter,
   listPoomsaeEntries,
   enterPoomsae,
   withdrawPoomsae,
@@ -42,7 +44,7 @@ const { documentLabel, documentTypeFor, acceptedDocument, acceptedDocumentText, 
 const { sheet, sendXlsx } = require('../exports');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const bcrypt = require('bcryptjs');
-const { clean, toArray, requireRole, notFound, wrap, readWhatsapp } = require('./helpers');
+const { clean, toArray, requireRole, notFound, wrap, readWhatsapp, readFighter } = require('./helpers');
 const { COLUMNS, MAX_IMPORT_ROWS, ImportError, readRows, previewImport, templateXlsx, templateCsv } = require('../athleteImport');
 
 const router = express.Router();
@@ -55,25 +57,8 @@ router.use((req, res, next) => {
   return res.redirect('/coach');
 });
 
-function readFighter(body) {
-  const values = {
-    first_name: clean(body.first_name, 80),
-    last_name: clean(body.last_name, 80),
-    gender: clean(body.gender, 1),
-    date_of_birth: clean(body.date_of_birth, 10),
-    belt_rank: Number(body.belt_rank),
-  };
-  const errors = [];
-  if (!values.first_name) errors.push('Enter a first name.');
-  if (!values.last_name) errors.push('Enter a last name.');
-  if (!GENDERS[values.gender]) errors.push('Select a gender.');
-  if (!isValidDate(values.date_of_birth) || values.date_of_birth >= today()) errors.push('Enter a valid date of birth.');
-  if (!BELTS.some((b) => b.rank === values.belt_rank)) errors.push('Select a belt.');
-  return { values, errors };
-}
-
 function ownFighter(req, id) {
-  return req.app.locals.db.prepare('SELECT * FROM fighters WHERE id = ? AND club_id = ?').get(id, req.user.club_id);
+  return req.app.locals.db.prepare('SELECT * FROM fighters WHERE id = ? AND club_id = ? AND archived_at IS NULL').get(id, req.user.club_id);
 }
 
 router.get('/', (req, res) => {
@@ -91,11 +76,11 @@ router.get('/', (req, res) => {
               SELECT e.review_note, e.reviewed_at FROM poomsae_entries e JOIN poomsae_members m ON m.entry_id = e.id WHERE m.fighter_id = f.id AND e.status = 'rejected' AND e.card_problem = 1
             ) WHERE at >= (SELECT d.uploaded_at FROM fighter_documents d WHERE d.fighter_id = f.id) ORDER BY at DESC LIMIT 1) AS card_refused,
            (SELECT p.uploaded_at FROM fighter_photos p WHERE p.fighter_id = f.id) AS photo_at
-         FROM fighters f WHERE f.club_id = ? ORDER BY f.last_name, f.first_name`
+         FROM fighters f WHERE f.club_id = ? AND f.archived_at IS NULL ORDER BY f.last_name, f.first_name`
       )
       .all(clubId)
-      // Edit is refused while an athlete has an active entry, and Remove once they have any
-      // entry history, so neither is offered then.
+      // Edit and Remove are refused while an athlete has an active entry; kept: removing one
+      // with past entries archives them (removeFighter).
       .map((f) => ({ ...f, entered: hasActiveRegistration(db, f.id), kept: hasEntryHistory(db, f.id) })),
   });
 });
@@ -247,7 +232,7 @@ router.post('/coaches/:id(\\d+)/remove', clubAdminOnly, (req, res) => {
 });
 
 function clubAthletes(req) {
-  return req.app.locals.db.prepare('SELECT first_name, last_name, date_of_birth FROM fighters WHERE club_id = ?').all(req.user.club_id);
+  return req.app.locals.db.prepare('SELECT first_name, last_name, date_of_birth FROM fighters WHERE club_id = ? AND archived_at IS NULL').all(req.user.club_id);
 }
 
 function importPage(res, status = 200, error = null) {
@@ -367,7 +352,7 @@ function batchAthletes(req) {
     .prepare(
       `SELECT f.*, (SELECT d.doc_type FROM fighter_documents d WHERE d.fighter_id = f.id) AS document_type,
          (SELECT p.uploaded_at FROM fighter_photos p WHERE p.fighter_id = f.id) AS photo_at
-       FROM fighters f WHERE f.club_id = ? ORDER BY document_type IS NOT NULL, f.last_name, f.first_name`
+       FROM fighters f WHERE f.club_id = ? AND f.archived_at IS NULL ORDER BY document_type IS NOT NULL, f.last_name, f.first_name`
     )
     .all(req.user.club_id)
     .map((f) => ({ ...f, label: documentLabel(documentTypeFor(f.belt_rank)), locked: documentLocked(db, f.id) }));
@@ -569,16 +554,9 @@ router.post('/fighters/:id(\\d+)', (req, res) => {
       action: `/club/fighters/${fighter.id}`,
     });
   }
-  db.prepare(
-    `UPDATE fighters SET first_name = @first_name, last_name = @last_name, gender = @gender,
-       date_of_birth = @date_of_birth, belt_rank = @belt_rank WHERE id = @id`
-  ).run({ ...values, id: fighter.id });
+  const cardDropped = updateFighter(db, fighter, values);
   req.logActivity('athlete.updated', `Updated ${values.first_name} ${values.last_name} (${req.user.club_name})`);
-  // The card was checked against the old name, birth date and belt.
-  if (['first_name', 'last_name', 'date_of_birth', 'belt_rank'].some((k) => String(values[k]) !== String(fighter[k]))) clearCardCheck(db, fighter.id);
-  // A grading card can't prove a black belt, or the other way round.
-  if (documentTypeFor(values.belt_rank) !== documentTypeFor(fighter.belt_rank)) {
-    db.prepare('DELETE FROM fighter_documents WHERE fighter_id = ?').run(fighter.id);
+  if (cardDropped) {
     req.flash('success', req.t('Athlete updated. Their new belt needs a {document}, so please upload one.', { document: req.t(documentLabel(documentTypeFor(values.belt_rank))) }));
     return res.redirect(`/club/fighters/${fighter.id}/document`);
   }
@@ -587,15 +565,14 @@ router.post('/fighters/:id(\\d+)', (req, res) => {
 });
 
 router.post('/fighters/:id(\\d+)/delete', (req, res) => {
-  const { db } = req.app.locals;
   const fighter = ownFighter(req, req.params.id);
   if (!fighter) return notFound(res);
-  if (hasEntryHistory(db, fighter.id)) {
-    req.flash('error', 'This athlete has registration history and cannot be removed.');
+  const outcome = removeFighter(req.app.locals.db, fighter.id);
+  if (outcome === 'active') {
+    req.flash('error', 'This athlete is entered in a competition. Withdraw the entry first, then remove them.');
   } else {
-    db.prepare('DELETE FROM fighters WHERE id = ?').run(fighter.id);
-    req.logActivity('athlete.removed', `Removed ${fighter.first_name} ${fighter.last_name} from ${req.user.club_name}`);
-    req.flash('success', 'Athlete removed.');
+    req.logActivity('athlete.removed', `Removed ${fighter.first_name} ${fighter.last_name} from ${req.user.club_name}${outcome === 'archived' ? ' (kept in past results)' : ''}`);
+    req.flash('success', outcome === 'archived' ? 'Athlete removed. Their past results stay on the competitions they took part in.' : 'Athlete removed.');
   }
   return res.redirect('/club');
 });
@@ -617,7 +594,7 @@ router.get('/competitions/:id(\\d+)', (req, res) => {
   const setup = loadDivisionSetup(db, competition.id);
   const active = new Set(registrations.filter((r) => r.status !== 'rejected').map((r) => r.fighter_id));
   const available = db
-    .prepare('SELECT * FROM fighters WHERE club_id = ? ORDER BY last_name, first_name')
+    .prepare('SELECT * FROM fighters WHERE club_id = ? AND archived_at IS NULL ORDER BY last_name, first_name')
     .all(req.user.club_id)
     .filter((f) => !active.has(f.id))
     .map((f) => ({
@@ -723,7 +700,7 @@ router.get('/competitions/:id(\\d+)/poomsae', (req, res) => {
   const athletes = db
     .prepare(
       `SELECT f.*, EXISTS (SELECT 1 FROM fighter_documents d WHERE d.fighter_id = f.id) AS has_document
-       FROM fighters f WHERE f.club_id = ? ORDER BY f.last_name, f.first_name`
+       FROM fighters f WHERE f.club_id = ? AND f.archived_at IS NULL ORDER BY f.last_name, f.first_name`
     )
     .all(req.user.club_id)
     .map((f) => ({

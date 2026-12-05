@@ -33,9 +33,12 @@
   </form>
 </section>
 
-<% if (user.owner) { %>
-  <section class="card">
-    <h2>Add an admin</h2>
+<%# One row of folds, one per kind of account; the open one drops below the row (styles.css). %>
+<section class="card add-accounts">
+  <h2>Add an account</h2>
+  <% if (user.owner) { %>
+  <details class="division-edit" id="add-admin">
+    <summary>Add an admin</summary>
     <p class="sub">Admins can do everything you can, except add or remove admins, download backups and change the security settings. A one-time password is emailed to them, and they must choose their own when they first log in.</p>
     <form method="post" action="/admin/accounts/admins">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -51,11 +54,11 @@
       </div>
       <button class="btn" type="submit">Add admin and email their password</button>
     </form>
-  </section>
-<% } %>
+  </details>
+  <% } %>
 
-<section class="card">
-  <h2>Add a coach</h2>
+  <details class="division-edit" id="add-coach">
+    <summary>Add a coach</summary>
   <p class="sub"><%= site.coachSignup ? 'Coaches can also sign up themselves and apply to a club.' : 'Coach sign-up is off on the Settings page, so coaches are added here.' %> Choosing a club approves them for it straight away.</p>
   <form method="post" action="/admin/accounts/coaches">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -89,10 +92,10 @@
     <p class="hint">Give them the password privately. They can change it on My account.</p>
     <button class="btn" type="submit">Add coach</button>
   </form>
-</section>
+  </details>
 
-<details class="card fold" id="add-official">
-  <summary><h2>Add an official station</h2></summary>
+  <details class="division-edit" id="add-official">
+    <summary>Add an official station</summary>
   <p class="sub">A shared login for a desk or court, like "Weigh-in station" or "Court 2 mat": an account name and password, no email. Tick what it can do and which competitions; it can't approve entries, draw bout lists or change settings.</p>
   <form method="post" action="/admin/accounts/officials">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -100,6 +103,7 @@
     <button class="btn" type="submit">Add official station</button>
   </form>
 </details>
+</section>
 
 <section class="card">
   <% if (accounts.length === 0) { %>

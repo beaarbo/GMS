@@ -48,18 +48,15 @@
                 <% } %>
               </td>
               <td>
-                <%# The name opens the photo. Edit waits while the athlete has an active entry, and
-                    Remove once they have any entry history, as the server refuses them then. %>
-                <% if (f.entered) { %><span class="hint"><%= t('Entered') %></span><% } %>
-                <% if (!f.entered || !f.kept) { %>
+                <%# The name opens the photo. Edit and Remove wait while the athlete has an active
+                    entry, as the server refuses them then. %>
+                <% if (f.entered) { %><span class="hint"><%= t('Entered') %></span><% } else { %>
                   <div class="actions">
-                    <% if (!f.entered) { %><a class="btn secondary small" href="/club/fighters/<%= f.id %>/edit"><%= t('Edit') %></a><% } %>
-                    <% if (!f.kept) { %>
-                      <form method="post" action="/club/fighters/<%= f.id %>/delete" data-confirm="<%= t('Remove {name}?', { name: `${f.first_name} ${f.last_name}` }) %>">
-                        <input type="hidden" name="_csrf" value="<%= csrf %>">
-                        <button class="btn danger small" type="submit"><%= t('Remove') %></button>
-                      </form>
-                    <% } %>
+                    <a class="btn secondary small" href="/club/fighters/<%= f.id %>/edit"><%= t('Edit') %></a>
+                    <form method="post" action="/club/fighters/<%= f.id %>/delete" data-confirm="<%= f.kept ? t('Remove {name}? Their past results stay on the competitions they took part in.', { name: `${f.first_name} ${f.last_name}` }) : t('Remove {name}?', { name: `${f.first_name} ${f.last_name}` }) %>">
+                      <input type="hidden" name="_csrf" value="<%= csrf %>">
+                      <button class="btn danger small" type="submit"><%= t('Remove') %></button>
+                    </form>
                   </div>
                 <% } %>
               </td>

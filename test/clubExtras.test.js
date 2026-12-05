@@ -139,3 +139,57 @@ test('an official account made for particular competitions expires after the las
   db.prepare('UPDATE users SET official_competitions = ? WHERE id = ?').run(JSON.stringify([id, next]), official);
   assert.equal((await login(app, 'Mat 1 station')).loginRes.status, 302);
 });
+
+test('coaches remove athletes (archived once they have entries), and admins manage a club\'s athletes', async () => {
+  const db = openDb(':memory:');
+  await S.ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: mailer() });
+  const clubId = S.createClub(db, { name: 'Tigers' });
+  const otherClub = S.createClub(db, { name: 'Lions' });
+  const coachId = await S.createCoachAccount(db, { full_name: 'Coach', phone: '', email: 'coach@test.test', password: PASSWORD });
+  db.prepare('UPDATE users SET club_id = ? WHERE id = ?').run(clubId, coachId);
+  const athlete = (first, club = clubId) => Number(db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Tan', 'F', '2012-05-01', 1)").run(club, first).lastInsertRowid);
+  const [entered, unused] = [athlete('Ada'), athlete('Bea')];
+  db.prepare("INSERT INTO fighter_documents (fighter_id, doc_type, content_type, data) VALUES (?, 'grading_card', 'image/png', x'00')").run(entered);
+  const compId = S.createCompetition(db, { name: 'Cup', event_date: `${YEAR}-04-01`, registration_deadline: `${YEAR}-03-01`, venue: 'Hall' });
+  const first = (table) => db.prepare(`SELECT id FROM ${table} WHERE competition_id = ? LIMIT 1`).get(compId).id;
+  const regId = Number(db.prepare('INSERT INTO registrations (competition_id, fighter_id, club_id, age_at_event, age_group_id, belt_group_id, weight_class_id) VALUES (?, ?, ?, 13, ?, ?, ?)')
+    .run(compId, entered, clubId, first('age_groups'), first('belt_groups'), first('weight_classes')).lastInsertRowid);
+
+  // A coach can't remove an entered athlete; once the entry is decided they're archived, card gone.
+  const coach = await login(app, 'coach@test.test');
+  const remove = async (agent, path) => agent.post(path).type('form').send({ _csrf: await csrfOf(agent, '/club') });
+  await remove(coach, `/club/fighters/${entered}/delete`);
+  assert.equal(db.prepare('SELECT archived_at FROM fighters WHERE id = ?').get(entered).archived_at, null);
+  db.prepare("UPDATE registrations SET status = 'rejected' WHERE id = ?").run(regId);
+  await remove(coach, `/club/fighters/${entered}/delete`);
+  assert.ok(db.prepare('SELECT archived_at FROM fighters WHERE id = ?').get(entered).archived_at, 'kept for its past entry');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fighter_documents WHERE fighter_id = ?').get(entered).n, 0);
+  assert.doesNotMatch((await coach.get('/club')).text, /Ada/);
+  assert.equal((await coach.get(`/club/fighters/${entered}/edit`)).status, 404);
+
+  // Admins list, add, edit and remove a club's athletes, only through that club.
+  const admin = await login(app, 'admin@test.test');
+  const page = `/admin/clubs/${clubId}/athletes`;
+  assert.match((await admin.get(page)).text, /Bea[\s\S]*Edit/);
+  assert.doesNotMatch((await admin.get(page)).text, /Ada/);
+  await admin.post(page).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Cai', last_name: 'Lim', gender: 'M', date_of_birth: '2011-02-03', belt_rank: '2' });
+  const cai = db.prepare("SELECT * FROM fighters WHERE first_name = 'Cai'").get();
+  assert.equal(cai.club_id, clubId);
+  await admin.post(`${page}/${unused}`).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Bella', last_name: 'Tan', gender: 'F', date_of_birth: '2012-06-01', belt_rank: '1' });
+  assert.deepEqual(Object.values(db.prepare('SELECT first_name, date_of_birth FROM fighters WHERE id = ?').get(unused)), ['Bella', '2012-06-01']);
+  // Entered: the name changes, the birth date stays.
+  db.prepare("UPDATE registrations SET status = 'pending', fighter_id = ? WHERE id = ?").run(unused, regId);
+  await admin.post(`${page}/${unused}`).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Belle', last_name: 'Tan', gender: 'F', date_of_birth: '2010-01-01', belt_rank: '3' });
+  assert.deepEqual(Object.values(db.prepare('SELECT first_name, date_of_birth, belt_rank FROM fighters WHERE id = ?').get(unused)), ['Belle', '2012-06-01', 1]);
+  await remove(admin, `${page}/${unused}/delete`);
+  assert.ok(db.prepare('SELECT 1 FROM fighters WHERE id = ?').get(unused), 'entered: refused');
+  await remove(admin, `${page}/${cai.id}/delete`);
+  assert.equal(db.prepare('SELECT 1 FROM fighters WHERE id = ?').get(cai.id), undefined, 'no entries: deleted');
+  const lion = athlete('Leo', otherClub);
+  assert.equal((await admin.get(`${page}/${lion}/edit`)).status, 404, 'another club\'s athlete');
+
+  // Accounts: the add forms fold into one card.
+  const accounts = (await admin.get('/admin/accounts')).text;
+  assert.match(accounts, /<h2>Add an account<\/h2>[\s\S]*id="add-admin"[\s\S]*id="add-coach"[\s\S]*id="add-official"/);
+});

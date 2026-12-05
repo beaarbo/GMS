@@ -1147,6 +1147,13 @@ function migrateAnnounced(db) {
   })();
 }
 
+function migrateArchivedAthletes(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'fighters', 'archived_at', 'TEXT');
+    db.pragma('user_version = 44');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1191,6 +1198,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 41) migrateEventDays(db);
   if (db.pragma('user_version', { simple: true }) < 42) migrateEntryFee(db);
   if (db.pragma('user_version', { simple: true }) < 43) migrateAnnounced(db);
+  if (db.pragma('user_version', { simple: true }) < 44) migrateArchivedAthletes(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

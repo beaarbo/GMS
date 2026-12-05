@@ -624,7 +624,6 @@
   "Two-step login was turned off for your account.": "アカウントの2段階ログインがオフになりました。",
   "An admin turned off two-step login for your account. Set it up again on My account.": "管理者があなたのアカウントの2段階ログインをオフにしました。マイアカウントで再設定してください。",
   "This athlete has an active registration. Withdraw it before editing, so their division stays correct.": "この選手には有効なエントリーがあります。部門が正しく保たれるよう、取り下げてから編集してください。",
-  "This athlete has registration history and cannot be removed.": "この選手にはエントリー履歴があるため削除できません。",
   "This reset link has expired or was already used. Please ask for a new one from the login page.": "この再設定リンクは期限切れか、すでに使われています。ログインページから新しいリンクを依頼してください。",
   "Too many attempts": "試行回数が多すぎます",
   "Too many attempts from this connection. Please wait 15 minutes and try again.": "この接続からの試行が多すぎます。15分待ってからもう一度お試しください。",
@@ -766,5 +765,8 @@
   "Your account and your personal details were deleted. Your club keeps its athletes and their entries. If this wasn't you, contact the organiser.": "アカウントと個人情報を削除しました。クラブの選手とそのエントリーはクラブに残ります。お心当たりがない場合は主催者にご連絡ください。",
   "Photos: shown on your athlete list, on the athlete card printed for competition day, and to the organisers and officials who check them in. They never appear on public pages.": "写真：選手一覧、大会当日に印刷する選手カード、そして受付をする主催者と役員に表示されます。公開ページには表示されません。",
   "Entry fee: {fee}": "参加費：{fee}",
-  "Registration opens soon": "まもなく受付開始"
+  "Registration opens soon": "まもなく受付開始",
+  "This athlete is entered in a competition. Withdraw the entry first, then remove them.": "この選手は大会にエントリーしています。先にエントリーを取り下げてから削除してください。",
+  "Athlete removed. Their past results stay on the competitions they took part in.": "選手を削除しました。過去の結果は参加した大会に残ります。",
+  "Remove {name}? Their past results stay on the competitions they took part in.": "{name} を削除しますか？過去の結果は参加した大会に残ります。"
 }

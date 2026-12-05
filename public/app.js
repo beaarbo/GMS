@@ -465,11 +465,11 @@ document.addEventListener('change', (event) => {
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeAll(null); });
 }());
 
-// Opening a link to a section inside a folded card (<details class="fold">) unfolds it.
+// Opening a link to a section inside a folded card (<details class="fold">) or fold (division-edit) unfolds it.
 (() => {
   const unfold = () => {
     const target = window.location.hash && document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
-    const fold = target && target.closest('details.fold');
+    const fold = target && target.closest('details.fold, details.division-edit');
     if (fold) fold.open = true;
   };
   unfold();

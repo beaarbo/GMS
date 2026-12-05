@@ -1,5 +1,5 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
+<p class="breadcrumb"><a href="<%= locals.home || '/club' %>"><%= locals.homeLabel || t('Athletes') %></a></p>
 <div class="card narrow">
   <h1><%= t(title) %></h1>
   <%- include('../partials/errors') %>
@@ -19,7 +19,7 @@
     <div class="form-row">
       <div class="field">
         <label for="gender"><%= t('Gender') %></label>
-        <select id="gender" name="gender" required>
+        <select id="gender" name="gender" required<%= locals.locked ? ' disabled' : '' %>>
           <option value=""><%= t('Select') %></option>
           <% Object.entries(GENDERS).forEach(([value, label]) => { %>
             <option value="<%= value %>" <%= fighter.gender === value ? 'selected' : '' %>><%= t(label) %></option>
@@ -28,22 +28,23 @@
       </div>
       <div class="field">
         <label for="date_of_birth"><%= t('Date of birth') %></label>
-        <input id="date_of_birth" name="date_of_birth" type="date" value="<%= fighter.date_of_birth || '' %>" max="<%= today() %>" required>
+        <input id="date_of_birth" name="date_of_birth" type="date" value="<%= fighter.date_of_birth || '' %>" max="<%= today() %>" required<%= locals.locked ? ' disabled' : '' %>>
       </div>
     </div>
     <div class="field">
       <label for="belt_rank"><%= t('Belt') %></label>
-      <select id="belt_rank" name="belt_rank" required>
+      <select id="belt_rank" name="belt_rank" required<%= locals.locked ? ' disabled' : '' %>>
         <option value=""><%= t('Select') %></option>
         <% BELTS.forEach((b) => { %>
           <option value="<%= b.rank %>" <%= Number(fighter.belt_rank) === b.rank ? 'selected' : '' %>><%= t(b.name) %></option>
         <% }) %>
       </select>
     </div>
+    <% if (locals.locked) { %><p class="hint">Entered in a competition, so only the name can change. Withdraw or reject the entry to change the rest.</p><% } %>
     <p class="hint"><%= t('Weight is entered for each competition, when you register the athlete.') %></p>
     <div class="actions">
       <button class="btn" type="submit"><%= t('Save athlete') %></button>
-      <a class="btn secondary" href="/club"><%= t('Cancel') %></a>
+      <a class="btn secondary" href="<%= locals.home || '/club' %>"><%= t('Cancel') %></a>
     </div>
   </form>
 </div>

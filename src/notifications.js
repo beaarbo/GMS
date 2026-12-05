@@ -274,10 +274,10 @@ function notifyBoutListPublished(ctx, competition) {
 function cardHoldUps(db, competitionId, clubId) {
   const names = (rows) => rows.map((r) => `${r.first_name} ${r.last_name}`);
   const missing = loadSettings(db).requireDocument
-    ? names(db.prepare('SELECT first_name, last_name FROM fighters f WHERE f.club_id = ? AND NOT EXISTS (SELECT 1 FROM fighter_documents d WHERE d.fighter_id = f.id) ORDER BY last_name, first_name LIMIT 30').all(clubId))
+    ? names(db.prepare('SELECT first_name, last_name FROM fighters f WHERE f.club_id = ? AND f.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM fighter_documents d WHERE d.fighter_id = f.id) ORDER BY last_name, first_name LIMIT 30').all(clubId))
     : [];
   const refused = names(db.prepare(
-    `SELECT DISTINCT f.first_name, f.last_name FROM fighters f WHERE f.club_id = ? AND (
+    `SELECT DISTINCT f.first_name, f.last_name FROM fighters f WHERE f.club_id = ? AND f.archived_at IS NULL AND (
        f.id IN (SELECT fighter_id FROM registrations WHERE competition_id = ? AND status = 'rejected' AND card_problem = 1)
        OR f.id IN (SELECT m.fighter_id FROM poomsae_members m JOIN poomsae_entries e ON e.id = m.entry_id WHERE e.competition_id = ? AND e.status = 'rejected' AND e.card_problem = 1))
      ORDER BY f.last_name, f.first_name LIMIT 30`

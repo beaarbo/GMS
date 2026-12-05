@@ -759,6 +759,38 @@ function hasEntryHistory(db, fighterId) {
   return hasEntryIn(db, fighterId, ['pending', 'approved', 'rejected']);
 }
 
+// Saves the athlete form. Returns true when the new belt needs the other kind of
+// document, so the old one was deleted.
+function updateFighter(db, fighter, values) {
+  db.prepare(
+    `UPDATE fighters SET first_name = @first_name, last_name = @last_name, gender = @gender,
+       date_of_birth = @date_of_birth, belt_rank = @belt_rank WHERE id = @id`
+  ).run({ ...values, id: fighter.id });
+  // The card was checked against the old name, birth date and belt.
+  if (['first_name', 'last_name', 'date_of_birth', 'belt_rank'].some((k) => String(values[k]) !== String(fighter[k]))) clearCardCheck(db, fighter.id);
+  // A grading card can't prove a black belt, or the other way round.
+  if (documentTypeFor(values.belt_rank) === documentTypeFor(fighter.belt_rank)) return false;
+  db.prepare('DELETE FROM fighter_documents WHERE fighter_id = ?').run(fighter.id);
+  return true;
+}
+
+// Removes an athlete from their club. One with entries still pending or approved stays
+// ('active'); one with past entries is archived, keeping results and bout lists whole, and
+// loses their card and photo; anyone else is deleted.
+function removeFighter(db, fighterId) {
+  if (hasActiveRegistration(db, fighterId)) return 'active';
+  if (!hasEntryHistory(db, fighterId)) {
+    db.prepare('DELETE FROM fighters WHERE id = ?').run(fighterId);
+    return 'deleted';
+  }
+  db.transaction(() => {
+    db.prepare("UPDATE fighters SET archived_at = datetime('now') WHERE id = ?").run(fighterId);
+    db.prepare('DELETE FROM fighter_documents WHERE fighter_id = ?').run(fighterId);
+    db.prepare('DELETE FROM fighter_photos WHERE fighter_id = ?').run(fighterId);
+  })();
+  return 'archived';
+}
+
 // How a club appears beside its athletes on bout lists, results and screens:
 // its country code first when it has one, as in "SGP · Tigers Taekwondo Club".
 const clubLabel = (alias) => `CASE WHEN ${alias}.country != '' THEN ${alias}.country || ' · ' || ${alias}.name ELSE ${alias}.name END`;
@@ -3570,6 +3602,8 @@ module.exports = {
   hasApprovedRegistration,
   hasActiveRegistration,
   hasEntryHistory,
+  removeFighter,
+  updateFighter,
   listPoomsaeEntries,
   getPoomsaeEntry,
   enterPoomsae,

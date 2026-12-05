@@ -240,7 +240,7 @@ router.get('/', (req, res) => {
       clubs: count('SELECT COUNT(*) AS n FROM clubs'),
       coaches: count("SELECT COUNT(*) AS n FROM users WHERE role = 'coach' AND club_id IS NOT NULL"),
       officials: count("SELECT COUNT(*) AS n FROM users WHERE role = 'official'"),
-      athletes: count('SELECT COUNT(*) AS n FROM fighters'),
+      athletes: count('SELECT COUNT(*) AS n FROM fighters WHERE archived_at IS NULL'),
       news: count('SELECT COUNT(*) AS n FROM news_posts'),
     },
     upcoming: competitions.filter((c) => c.status !== 'draft' && c.last_day && c.last_day >= today()).sort((a, b) => a.event_date.localeCompare(b.event_date)).slice(0, 4)

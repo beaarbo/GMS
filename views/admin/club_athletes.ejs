@@ -1,0 +1,54 @@
+<%- include('../partials/top') %>
+<p class="breadcrumb"><a href="/admin/clubs">Clubs and coaches</a></p>
+<div class="page-head">
+  <div>
+    <h1 class="club-name"><%- include('../partials/club_icon', { clubId: club.id, name: club.name, size: 'md' }) %><%= club.name %> athletes</h1>
+    <p class="sub"><%= athletes.length %> athlete<%= athletes.length === 1 ? '' : 's' %></p>
+  </div>
+  <a class="btn" href="/admin/clubs/<%= club.id %>/athletes/new">Add athlete</a>
+</div>
+
+<% if (athletes.length === 0) { %>
+  <%- include('../partials/empty', { message: 'This club has no athletes yet.' }) %>
+<% } else { %>
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Athlete</th><th>Gender</th><th>Born</th><th>Belt</th><th>Card</th><th></th></tr></thead>
+        <tbody>
+          <% athletes.forEach((f) => { %>
+            <tr>
+              <td><strong><%= f.last_name %>, <%= f.first_name %></strong><% if (!f.has_photo) { %><div class="hint">No photo</div><% } %></td>
+              <td><%= GENDERS[f.gender] %></td>
+              <td><%= f.date_of_birth %></td>
+              <td><%= (BELTS.find((b) => b.rank === f.belt_rank) || {}).name %></td>
+              <td>
+                <% if (!f.document_type) { %><span class="badge rejected">Missing</span>
+                <% } else if (f.card_checked_at) { %><span class="badge approved">Checked</span>
+                <% } else { %><span class="badge pending">Not checked</span><% } %>
+              </td>
+              <td>
+                <div class="actions">
+                  <a class="btn secondary small" href="/admin/clubs/<%= club.id %>/athletes/<%= f.id %>/edit">Edit</a>
+                  <% if (f.entered) { %><span class="hint">Entered</span><% } else { %>
+                    <form method="post" action="/admin/clubs/<%= club.id %>/athletes/<%= f.id %>/delete" data-confirm="Remove <%= f.first_name %> <%= f.last_name %> from <%= club.name %>?<%= f.kept ? ' Their past results stay.' : '' %>">
+                      <input type="hidden" name="_csrf" value="<%= csrf %>">
+                      <button class="btn danger small" type="submit">Remove</button>
+                    </form>
+                  <% } %>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% } %>
+
+<%- include('../partials/how_page', { points: [
+  'Admins can add, edit and remove any club’s athletes. The club uploads cards and photos from its own Athletes page.',
+  'While an athlete is entered in a competition, only their name can be changed and they can’t be removed. Withdraw or reject the entry first.',
+  'Removing an athlete with past entries keeps them in those competitions’ bout lists and results, and deletes their card and photo.',
+] }) %>
+<%- include('../partials/bottom') %>

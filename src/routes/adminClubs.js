@@ -1,8 +1,8 @@
 // Admin management of clubs and of coach applications to join them.
 const express = require('express');
-const { createClub, createClubAdmin, resetClubAdminPassword, saveClubIcon, approveApplication, rejectApplication, removeCoach } = require('../services');
+const { createClub, createClubAdmin, resetClubAdminPassword, saveClubIcon, approveApplication, rejectApplication, removeCoach, hasActiveRegistration, hasEntryHistory, updateFighter, removeFighter } = require('../services');
 const { notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved, sendClubAccountInvite } = require('../notifications');
-const { clean, requireRole, notFound, wrap, readWhatsapp } = require('./helpers');
+const { clean, requireRole, notFound, wrap, readWhatsapp, readFighter } = require('./helpers');
 const { COUNTRY_OPTIONS, readCountry } = require('../countries');
 const { detectIconType } = require('../documents');
 
@@ -74,7 +74,7 @@ router.get('/', (req, res) => {
       .all(),
     clubs: db
       .prepare(
-        `SELECT c.*, (SELECT COUNT(*) FROM fighters f WHERE f.club_id = c.id) AS fighter_count
+        `SELECT c.*, (SELECT COUNT(*) FROM fighters f WHERE f.club_id = c.id AND f.archived_at IS NULL) AS fighter_count
          FROM clubs c ORDER BY c.name`
       )
       .all()
@@ -178,6 +178,94 @@ router.post('/:id(\\d+)/delete', (req, res) => {
     }
   }
   return res.redirect('/admin/clubs');
+});
+
+// A club's athletes, for admins: list, add, edit and remove, as the club itself can.
+// While an athlete has an active entry only their name can change, so their division holds.
+const clubOf = (req) => req.app.locals.db.prepare('SELECT id, name FROM clubs WHERE id = ?').get(req.params.id);
+const clubFighter = (req) => req.app.locals.db
+  .prepare('SELECT * FROM fighters WHERE id = ? AND club_id = ? AND archived_at IS NULL').get(req.params.fighterId, req.params.id);
+const athletesPath = (club) => `/admin/clubs/${club.id}/athletes`;
+
+function athleteForm(res, club, fighter, { errors = [], status = 200, locked = false } = {}) {
+  return res.status(status).render('club/fighter_form', {
+    title: fighter.id ? 'Edit athlete' : 'Add athlete',
+    fighter,
+    errors,
+    locked,
+    home: athletesPath(club),
+    homeLabel: `${club.name} athletes`,
+    action: fighter.id ? `${athletesPath(club)}/${fighter.id}` : athletesPath(club),
+  });
+}
+
+router.get('/:id(\\d+)/athletes', (req, res) => {
+  const { db } = req.app.locals;
+  const club = clubOf(req);
+  if (!club) return notFound(res);
+  const athletes = db.prepare(
+    `SELECT f.*, d.doc_type AS document_type, d.checked_at AS card_checked_at,
+       (SELECT 1 FROM fighter_photos p WHERE p.fighter_id = f.id) AS has_photo
+     FROM fighters f LEFT JOIN fighter_documents d ON d.fighter_id = f.id
+     WHERE f.club_id = ? AND f.archived_at IS NULL ORDER BY f.last_name, f.first_name`
+  ).all(club.id).map((f) => ({ ...f, entered: hasActiveRegistration(db, f.id), kept: hasEntryHistory(db, f.id) }));
+  return res.render('admin/club_athletes', { title: `${club.name} athletes`, club, athletes });
+});
+
+router.get('/:id(\\d+)/athletes/new', (req, res) => {
+  const club = clubOf(req);
+  return club ? athleteForm(res, club, {}) : notFound(res);
+});
+
+router.post('/:id(\\d+)/athletes', (req, res) => {
+  const club = clubOf(req);
+  if (!club) return notFound(res);
+  const { values, errors } = readFighter(req.body);
+  if (errors.length > 0) return athleteForm(res, club, values, { errors, status: 400 });
+  req.app.locals.db.prepare(
+    `INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank)
+     VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank)`
+  ).run({ ...values, club_id: club.id });
+  req.logActivity('athlete.added', `Added ${values.first_name} ${values.last_name} to ${club.name}`);
+  req.flash('success', `${values.first_name} ${values.last_name} added. The club uploads their card from its Athletes page.`);
+  return res.redirect(athletesPath(club));
+});
+
+router.get('/:id(\\d+)/athletes/:fighterId(\\d+)/edit', (req, res) => {
+  const club = clubOf(req);
+  const fighter = club && clubFighter(req);
+  if (!fighter) return notFound(res);
+  return athleteForm(res, club, fighter, { locked: hasActiveRegistration(req.app.locals.db, fighter.id) });
+});
+
+router.post('/:id(\\d+)/athletes/:fighterId(\\d+)', (req, res) => {
+  const { db } = req.app.locals;
+  const club = clubOf(req);
+  const fighter = club && clubFighter(req);
+  if (!fighter) return notFound(res);
+  const locked = hasActiveRegistration(db, fighter.id);
+  // Entered: keep the stored gender, birth date and belt whatever was sent.
+  const body = locked ? { ...req.body, gender: fighter.gender, date_of_birth: fighter.date_of_birth, belt_rank: fighter.belt_rank } : req.body;
+  const { values, errors } = readFighter(body);
+  if (errors.length > 0) return athleteForm(res, club, { ...values, id: fighter.id }, { errors, status: 400, locked });
+  const cardDropped = updateFighter(db, fighter, values);
+  req.logActivity('athlete.updated', `Updated ${values.first_name} ${values.last_name} (${club.name})`);
+  req.flash('success', cardDropped ? 'Athlete updated. Their new belt needs the other kind of document, so the club must upload one.' : 'Athlete updated.');
+  return res.redirect(athletesPath(club));
+});
+
+router.post('/:id(\\d+)/athletes/:fighterId(\\d+)/delete', (req, res) => {
+  const club = clubOf(req);
+  const fighter = club && clubFighter(req);
+  if (!fighter) return notFound(res);
+  const outcome = removeFighter(req.app.locals.db, fighter.id);
+  if (outcome === 'active') {
+    req.flash('error', 'This athlete is entered in a competition. Withdraw or reject the entry first.');
+  } else {
+    req.logActivity('athlete.removed', `Removed ${fighter.first_name} ${fighter.last_name} from ${club.name}${outcome === 'archived' ? ' (kept in past results)' : ''}`);
+    req.flash('success', outcome === 'archived' ? 'Athlete removed. Their past results stay.' : 'Athlete removed.');
+  }
+  return res.redirect(athletesPath(club));
 });
 
 function applicationText(db, id) {

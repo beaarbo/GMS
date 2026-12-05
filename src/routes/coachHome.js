@@ -49,7 +49,7 @@ router.get('/', (req, res) => {
     ? db.prepare(
       `SELECT COUNT(*) AS total,
          COALESCE(SUM(NOT EXISTS (SELECT 1 FROM fighter_documents d WHERE d.fighter_id = f.id)), 0) AS missing
-       FROM fighters f WHERE f.club_id = ?`
+       FROM fighters f WHERE f.club_id = ? AND f.archived_at IS NULL`
     ).get(clubId)
     : null;
 
