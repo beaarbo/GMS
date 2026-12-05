@@ -29,7 +29,7 @@ async function csrfFrom(agent, path) {
   return page.text.match(/name="_csrf" value="([^"]+)"/)[1];
 }
 
-test('the new-competition form can include the logo and files', async () => {
+test('creating a competition still takes a logo and files sent with it', async () => {
   const db = openDb(':memory:');
   await ensureAdmin(db, 'admin@test.test', PASSWORD);
   const app = createApp({ db, sessionSecret: 'test-secret', publicUrl: 'https://gms.test' });
@@ -38,8 +38,8 @@ test('the new-competition form can include the logo and files', async () => {
   await admin.post('/login').type('form').send({ _csrf: loginToken, email: 'admin@test.test', password: PASSWORD });
 
   const form = await admin.get('/admin/competitions/new');
-  assert.match(form.text, /enctype="multipart\/form-data"/);
-  assert.match(form.text, /name="files" type="file"[^>]*multiple/);
+  // The form itself asks only for the basics; the rest is on Details and Logo and files.
+  assert.doesNotMatch(form.text, /name="files"|<textarea[^>]*name="description"|name="registration_deadline"/);
   const _csrf = form.text.match(/name="_csrf" value="([^"]+)"/)[1];
 
   const fill = (req) => req
@@ -64,7 +64,7 @@ test('the new-competition form can include the logo and files', async () => {
   const ok = await fill(admin.post('/admin/competitions'))
     .attach('logo', PNG, 'logo.png').attach('files', PDF, 'Prospectus.pdf').attach('files', ZIP, 'Entry form.xlsx');
   assert.equal(ok.status, 302);
-  const id = Number(ok.headers.location.match(/competitions\/(\d+)\/files/)[1]);
+  const id = Number(ok.headers.location.match(/competitions\/(\d+)\/edit/)[1]);
   const comp = db.prepare('SELECT name, status, description FROM competitions WHERE id = ?').get(id);
   assert.deepEqual(comp, { name: 'Harbour Cup', status: 'draft', description: 'Open to all clubs.' });
   assert.deepEqual(db.prepare('SELECT event_date FROM competition_dates WHERE competition_id = ? ORDER BY event_date').all(id).map((r) => r.event_date), [`${YEAR}-05-02`, `${YEAR}-05-03`]);
@@ -103,13 +103,9 @@ test('a competition needs a logo and description to open, and shows its files', 
     registration_deadline: `${YEAR}-02-01`, registration_deadline_time: '17:00',
   };
   let _csrf = await csrfFrom(admin, '/admin/competitions/new');
-  const noDescription = await admin.post('/admin/competitions').type('form').send({ _csrf, ...fields });
-  assert.equal(noDescription.status, 400);
-  assert.match(noDescription.text, /Enter a description/);
-
   const created = await admin.post('/admin/competitions').type('form').send({ _csrf, ...fields, description: 'Kyorugi only.\n\nInfo: https://gms.test/info' });
   assert.equal(created.status, 302);
-  const id = Number(created.headers.location.match(/competitions\/(\d+)\/files/)[1]);
+  const id = Number(created.headers.location.match(/competitions\/(\d+)\/edit/)[1]);
   const files = `/admin/competitions/${id}/files`;
 
   // Publishing without a logo is refused and leads to the upload page.
@@ -204,4 +200,44 @@ test('a competition shows up to ten photos, added on creation or from Logo and f
   const remove = await admin.post(`/admin/competitions/${id}/photos/${photoId}/delete`).type('form').send({ _csrf: removeCsrf });
   assert.equal(remove.status, 302);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM competition_photos').get().n, 9);
+});
+
+test('a new competition starts from the basics: deadline, description headings and the organiser logo', async () => {
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  db.prepare("INSERT INTO site_logo (id, content_type, data, uploaded_at) VALUES (1, 'image/png', ?, datetime('now'))").run(PNG);
+  const app = createApp({ db, sessionSecret: 'test-secret', publicUrl: 'https://gms.test' });
+  const admin = request.agent(app);
+  const loginToken = await csrfFrom(admin, '/login');
+  await admin.post('/login').type('form').send({ _csrf: loginToken, email: 'admin@test.test', password: PASSWORD });
+
+  let _csrf = await csrfFrom(admin, '/admin/competitions/new');
+  const created = await admin.post('/admin/competitions').type('form')
+    .send({ _csrf, name: 'Summer Open', venue: 'Hall', events: 'kyorugi', event_dates: `${YEAR}-06-10` });
+  assert.equal(created.status, 302);
+  const id = Number(created.headers.location.match(/competitions\/(\d+)\/edit$/)[1]);
+  const comp = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
+  assert.equal(comp.registration_deadline, `${YEAR}-05-27`, 'two weeks before the first day');
+  assert.match(comp.description, /^About the competition:/);
+  assert.equal(db.prepare('SELECT content_type FROM competition_logos WHERE competition_id = ?').get(id).content_type, 'image/png', 'the organiser logo');
+
+  // Details shows who each age group takes, and the headings alone don't open it.
+  const details = (await admin.get(`/admin/competitions/${id}/edit`)).text;
+  assert.match(details, /Who each age group takes/);
+  assert.match(details, new RegExp(`<td>Cadet</td><td class="nowrap">12–14</td><td class="nowrap">${YEAR - 14}–${YEAR - 12}</td>`));
+  assert.match(details, /<li class="todo">A description/);
+  assert.match((await admin.get(`/admin/competitions/${id}/setup`)).text, /Who each age group takes/);
+  _csrf = await csrfFrom(admin, `/admin/competitions/${id}/edit`);
+  await admin.post(`/admin/competitions/${id}/status`).type('form').send({ _csrf, status: 'open' });
+  assert.equal(db.prepare('SELECT status FROM competitions WHERE id = ?').get(id).status, 'draft');
+
+  const saved = await admin.post(`/admin/competitions/${id}`).type('form').send({
+    _csrf, name: 'Summer Open', venue: 'Hall', events: 'kyorugi', event_dates: `${YEAR}-06-10`, registration_deadline: comp.registration_deadline,
+    registration_deadline_time: '23:59', age_basis: 'year', entry_fee: 'SGD 30 per athlete',
+    description: `${comp.description.replace('About the competition:', 'About the competition:\nOpen to all clubs.')}`,
+  });
+  assert.equal(saved.status, 302);
+  await admin.post(`/admin/competitions/${id}/status`).type('form').send({ _csrf, status: 'open' });
+  assert.equal(db.prepare('SELECT status FROM competitions WHERE id = ?').get(id).status, 'open');
+  assert.match((await request(app).get(`/competitions/${id}`)).text, /Entry fee: SGD 30 per athlete/);
 });

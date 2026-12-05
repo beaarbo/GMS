@@ -1,0 +1,19 @@
+<%# Who each age group takes on this event date: birth years (competition year rule) or
+    birth dates (exact age rule), from bornRange. Admin pages only, so English.
+    groups: [{ title, rows: [{ name, min_age, max_age }] }], eventDate, bases, basis (the saved rule). %>
+<% const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); %>
+<% const bornText = (g, b) => { const r = bornRange(g, eventDate, b); const open = g.max_age >= 99; if (b === 'year') { const from = r.from.slice(0, 4); const to = r.to.slice(0, 4); return open ? `${to} or earlier` : from === to ? from : `${from}–${to}`; } return open ? `${longDate(r.to)} or earlier` : `${longDate(r.from)} – ${longDate(r.to)}`; }; %>
+<% const ruleName = { year: 'by competition year', date: 'by exact age' }; %>
+<div class="table-wrap">
+  <table class="born-ranges">
+    <thead><tr><th>Age group</th><th>Ages</th><% bases.forEach((b) => { %><th>Born, <%= ruleName[b] %><%= bases.length > 1 && b === basis ? ' (saved)' : '' %></th><% }) %></tr></thead>
+    <tbody>
+      <% groups.forEach((set) => { %>
+        <% if (groups.length > 1) { %><tr><th colspan="<%= 2 + bases.length %>"><%= set.title %></th></tr><% } %>
+        <% set.rows.forEach((g) => { %>
+          <tr><td><%= g.name %></td><td class="nowrap"><%= g.max_age >= 99 ? `${g.min_age}+` : `${g.min_age}–${g.max_age}` %></td><% bases.forEach((b) => { %><td class="nowrap"><%= bornText(g, b) %></td><% }) %></tr>
+        <% }) %>
+      <% }) %>
+    </tbody>
+  </table>
+</div>

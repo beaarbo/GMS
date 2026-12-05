@@ -135,6 +135,19 @@ function competitionAge(dateOfBirth, eventDate, basis = 'year') {
   return eventDate.slice(5) < dateOfBirth.slice(5) ? age - 1 : age;
 }
 
+// Who an age group takes: the first and last birth dates (ISO) that give an age from
+// min_age to max_age on the event date, by the same rule as competitionAge. A date
+// that doesn't exist that year (29 Feb) counts as the month's last day.
+function bornRange(group, eventDate, basis = 'year') {
+  const year = Number(eventDate.slice(0, 4));
+  if (basis === 'year') return { from: `${year - group.max_age}-01-01`, to: `${year - group.min_age}-12-31` };
+  const month = Number(eventDate.slice(5, 7));
+  const on = (y) => new Date(Date.UTC(y, month - 1, Math.min(Number(eventDate.slice(8, 10)), new Date(Date.UTC(y, month, 0)).getUTCDate())));
+  const from = on(year - group.max_age - 1);
+  from.setUTCDate(from.getUTCDate() + 1);
+  return { from: from.toISOString().slice(0, 10), to: on(year - group.min_age).toISOString().slice(0, 10) };
+}
+
 // Turns "-45, -48, +48" into ordered classes. "-45" means up to and including
 // 45 kg; "+48" is the open class above the last limit.
 function parseWeightLimits(text) {
@@ -273,6 +286,7 @@ function validateSetup({ ageGroups, beltGroups }) {
 }
 
 module.exports = {
+  bornRange,
   WT_PSS_REFERENCE,
   wtPssReference,
   readPssSize,

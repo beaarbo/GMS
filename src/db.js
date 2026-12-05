@@ -1130,6 +1130,14 @@ function migrateEventDays(db) {
   })();
 }
 
+// Entry fees (v42): free text shown on the competition page, such as "SGD 30 per event".
+function migrateEntryFee(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'competitions', 'entry_fee', "TEXT NOT NULL DEFAULT ''");
+    db.pragma('user_version = 42');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1172,6 +1180,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 39) migrateClubInvites(db);
   if (db.pragma('user_version', { simple: true }) < 40) migratePssSettings(db);
   if (db.pragma('user_version', { simple: true }) < 41) migrateEventDays(db);
+  if (db.pragma('user_version', { simple: true }) < 42) migrateEntryFee(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

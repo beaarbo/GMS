@@ -18,6 +18,8 @@ const {
   getEventDates,
   saveEventDates,
   createCompetition,
+  DESCRIPTION_TEMPLATE,
+  describedCompetition,
   deadlinePassed,
   hasBoutList,
   deleteBoutList,
@@ -101,7 +103,7 @@ const { createDemoCompetition, removeDemoData, loadDemo } = require('../demo');
 const { resultsPath, poomsaeDrawSummary, readPoomsaeSchedule, drawReadyPoomsae } = require('./competitionDay');
 const { createBackup, pruneBackups, listBackups } = require('../backups');
 const { readMapLocation } = require('../maps');
-const { EVENT_TYPES, POOMSAE_FORMATS, MAX_CUT, hasKyorugi, hasPoomsae, validatePoomsaeAgeGroups } = require('../poomsae');
+const { EVENT_TYPES, POOMSAE_FORMATS, MAX_CUT, AGE_FAMILIES, hasKyorugi, hasPoomsae, validatePoomsaeAgeGroups } = require('../poomsae');
 
 const router = express.Router();
 router.use(requireRole('admin'));
@@ -122,6 +124,7 @@ function readCompetition(body, lockedFirstDay = null) {
     registration_deadline: clean(body.registration_deadline, 10),
     registration_deadline_time: clean(body.registration_deadline_time, 5) || '23:59',
     venue: clean(body.venue),
+    entry_fee: clean(body.entry_fee, 200),
     map_query: '',
     description: typeof body.description === 'string' ? body.description.replace(/\r\n?/g, '\n').trim().slice(0, 5000) : '',
     age_basis: body.age_basis === 'date' ? 'date' : 'year',
@@ -276,7 +279,25 @@ router.post('/demo/remove', requireOwner, (req, res) => {
 });
 
 // The form's own fields a new draft takes from the competition it starts from (?from=).
-const STARTING_FIELDS = ['venue', 'description', 'age_basis', 'max_per_club_division', 'events', 'poomsae_format', 'poomsae_cut', 'map_query', 'registration_deadline_time'];
+const STARTING_FIELDS = ['venue', 'description', 'age_basis', 'max_per_club_division', 'events', 'poomsae_format', 'poomsae_cut', 'map_query', 'registration_deadline_time', 'entry_fee'];
+
+// What a new draft gets for the details the short New competition form doesn't ask
+// (they're set on Setup › Details): the starting competition's, else the Settings
+// defaults, a description to fill in, and a deadline two weeks before the first day
+// (not before today). Anything the form does send wins.
+function newCompetitionDefaults(site, from, body) {
+  const base = from
+    ? Object.fromEntries(STARTING_FIELDS.map((f) => [f, from[f] === null || from[f] === undefined ? '' : String(from[f])]))
+    : { ...Object.fromEntries(Object.entries(site.defaults.competition).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])), description: DESCRIPTION_TEMPLATE };
+  const firstDay = toArray(body.event_dates).map((d) => clean(d, 10)).filter(isValidDate).sort()[0];
+  if (firstDay) {
+    const twoWeeks = new Date(`${firstDay}T00:00:00Z`);
+    twoWeeks.setUTCDate(twoWeeks.getUTCDate() - 14);
+    const notBeforeToday = [twoWeeks.toISOString().slice(0, 10), today()].sort()[1];
+    base.registration_deadline = notBeforeToday > firstDay ? firstDay : notBeforeToday;
+  }
+  return { ...base, ...body };
+}
 const startingPoint = (db, id) => (/^\d+$/.test(String(id || '')) ? db.prepare('SELECT * FROM competitions WHERE id = ?').get(Number(id)) || null : null);
 const pastCompetitions = (db) => db.prepare('SELECT id, name, event_date FROM competitions ORDER BY event_date DESC, id DESC').all();
 
@@ -341,10 +362,10 @@ function readPhotos(files, errors, room) {
 
 router.post('/competitions', (req, res) => {
   const { db } = req.app.locals;
-  const { values, errors } = readCompetition(req.body || {});
+  const from = startingPoint(db, req.body.copy_from);
+  const { values, errors } = readCompetition(newCompetitionDefaults(req.site, from, req.body || {}));
   const uploads = readNewCompetitionFiles(req);
   const allErrors = [...errors, ...uploads.errors];
-  const from = startingPoint(db, req.body.copy_from);
   if (allErrors.length > 0) {
     // Browsers can't refill file fields, so the admin has to choose them again.
     if (uploads.anyChosen) allErrors.push('Nothing was saved, so choose the logo and files again.');
@@ -362,6 +383,9 @@ router.post('/competitions', (req, res) => {
     const newId = createCompetition(db, values);
     if (uploads.logo) saveCompetitionLogo(db, newId, uploads.logo);
     if (from) copyCompetitionSetup(db, from.id, newId);
+    // No logo of its own: the organiser's from Settings, so it doesn't hold up opening.
+    const siteLogo = !hasCompetitionLogo(db, newId) && db.prepare('SELECT content_type, data FROM site_logo WHERE id = 1').get();
+    if (siteLogo) saveCompetitionLogo(db, newId, { data: siteLogo.data, contentType: siteLogo.content_type });
     uploads.attachments.forEach((file) => addCompetitionFile(db, newId, { ...file, userId: req.user.id }));
     uploads.photos.forEach((photo) => addCompetitionPhoto(db, newId, { ...photo, userId: req.user.id }));
     return newId;
@@ -374,9 +398,9 @@ router.post('/competitions', (req, res) => {
   const added = [uploads.logo && 'the logo', uploads.attachments.length > 0 && `${uploads.attachments.length} file${uploads.attachments.length === 1 ? '' : 's'}`, uploads.photos.length > 0 && `${uploads.photos.length} photo${uploads.photos.length === 1 ? '' : 's'}`].filter(Boolean);
   req.flash(
     'success',
-    `Competition created as a draft${from ? ` from the setup of ${from.name}` : ''}${added.length > 0 ? ` with ${added.join(' and ')}` : ''}. ${uploads.logo || from ? 'Check the files and divisions' : 'Upload its logo, check the divisions'}, then publish it.`
+    `Competition created as a draft${from ? ` from the setup of ${from.name}` : ''}${added.length > 0 ? ` with ${added.join(' and ')}` : ''}. Fill in the rest of its details below, then work through the Registration list to open it.`
   );
-  return res.redirect(`/admin/competitions/${id}/files`);
+  return res.redirect(`/admin/competitions/${id}/edit`);
 });
 
 router.use('/competitions/:id(\\d+)', loadCompetition);
@@ -384,13 +408,15 @@ router.use('/competitions/:id(\\d+)', loadCompetition);
 router.get('/competitions/:id(\\d+)/edit', (req, res) => {
   res.render('admin/comp_form', {
     title: 'Edit competition',
-    competition: { ...req.competition, event_dates: getEventDates(req.app.locals.db, req.competition.id) },
+    // An empty description starts as the headings to fill in.
+    competition: { ...req.competition, event_dates: getEventDates(req.app.locals.db, req.competition.id), description: req.competition.description || DESCRIPTION_TEMPLATE },
     errors: [],
     action: `/admin/competitions/${req.competition.id}`,
     locked: countRegistrations(req.app.locals.db, req.competition.id) > 0,
     formatLocked: hasPoomsaeResults(req.app.locals.db, req.competition.id),
     registration: registrationReadiness(req.app.locals.db, req.competition),
     ...eventDayFields(req.app.locals.db, req.competition),
+    ageRanges: bornGroups(req.app.locals.db, req.competition),
   });
 });
 
@@ -404,10 +430,23 @@ function eventDayFields(db, competition) {
   };
 }
 
+// The age groups Details and Setup list with the birth dates each takes (partials/born_ranges).
+function bornGroups(db, competition) {
+  const setup = loadDivisionSetup(db, competition.id);
+  const groups = hasKyorugi(competition) ? [{ title: 'Kyorugi', rows: setup.ageGroups }] : [];
+  if (hasPoomsae(competition)) {
+    Object.entries(AGE_FAMILIES).forEach(([family, label]) => {
+      const rows = setup.poomsaeAgeGroups.filter((g) => (g.family || 'individual') === family);
+      if (rows.length > 0) groups.push({ title: `Poomsae: ${label.toLowerCase()}`, rows });
+    });
+  }
+  return groups.filter((g) => g.rows.length > 0);
+}
+
 // What the Registration card on Setup shows: what's ready before registration can open.
 function registrationReadiness(db, competition) {
   const hasLogo = hasCompetitionLogo(db, competition.id);
-  const hasDescription = Boolean(String(competition.description || '').trim());
+  const hasDescription = describedCompetition(competition.description);
   const passed = deadlinePassed(competition);
   return { hasLogo, hasDescription, deadlinePassed: passed, ready: hasLogo && hasDescription && !passed, drawn: hasBoutList(db, competition.id) };
 }
@@ -446,6 +485,7 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
       locked,
       formatLocked,
       ...eventDayFields(db, req.competition),
+      ageRanges: bornGroups(db, req.competition),
     });
   }
   const { event_dates: eventDates, ...fields } = values;
@@ -460,7 +500,7 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
       `UPDATE competitions SET name = @name, registration_deadline = @registration_deadline,
          registration_deadline_time = @registration_deadline_time, venue = @venue, description = @description, age_basis = @age_basis,
          max_per_club_division = @max_per_club_division, events = @events,
-         poomsae_format = @poomsae_format, poomsae_cut = @poomsae_cut, map_query = @map_query WHERE id = @id`
+         poomsae_format = @poomsae_format, poomsae_cut = @poomsae_cut, map_query = @map_query, entry_fee = @entry_fee WHERE id = @id`
     ).run({ ...fields, id: req.competition.id });
     saveEventDates(db, req.competition.id, eventDates);
     const current = eventDayFields(db, req.competition).wholeDays;
@@ -510,7 +550,7 @@ router.post('/competitions/:id(\\d+)/status', (req, res) => {
     req.flash('error', 'Clear the poomsae scores and brackets before reopening registration.');
     return res.redirect(back);
   }
-  if (status === 'open' && (!hasCompetitionLogo(db, req.competition.id) || !req.competition.description.trim())) {
+  if (status === 'open' && (!hasCompetitionLogo(db, req.competition.id) || !describedCompetition(req.competition.description))) {
     req.flash('error', `${req.competition.name} needs a logo and a description before clubs can register. Add them first.`);
     return res.redirect(hasCompetitionLogo(db, req.competition.id) ? `/admin/competitions/${req.competition.id}/edit` : filesPath(req.competition));
   }
@@ -697,7 +737,7 @@ function pssRows(db, competitionId) {
 function setupPage(res, competition, { status = 200, ageRows, poomsaeRows, beltRows, errors = [], locked = false }) {
   const { db } = res.app.locals;
   return res.status(status).render('admin/setup', {
-    title: 'Division setup', competition, ageRows, poomsaeRows, beltRows, errors, locked,
+    title: 'Division setup', competition, ageRows, poomsaeRows, beltRows, errors, locked, ageRanges: bornGroups(db, competition),
     pss: hasKyorugi(competition) ? pssRows(db, competition.id) : [], pssSource: WT_PSS_REFERENCE.source,
   });
 }

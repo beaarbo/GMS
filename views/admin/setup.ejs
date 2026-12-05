@@ -12,6 +12,13 @@
   <div class="notice info">Clubs have registered, so divisions are locked to keep existing placements correct.</div>
 <% } %>
 
+<% if (ageRanges.length > 0) { %>
+  <details class="card fold" id="born">
+    <summary><h2>Who each age group takes</h2></summary>
+    <p class="sub">The birth dates each saved age group takes for this competition (<%= competition.age_basis === 'date' ? 'exact age on the first day' : 'competition year minus birth year' %>, set on <a href="/admin/competitions/<%= competition.id %>/edit">Details</a>). Save changes below to update it.</p>
+    <%- include('../partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: [competition.age_basis], basis: competition.age_basis }) %>
+  </details>
+<% } %>
 <form method="post" action="/admin/competitions/<%= competition.id %>/setup">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <% if (hasPoomsae(competition)) { %>

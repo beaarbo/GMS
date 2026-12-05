@@ -86,7 +86,7 @@ test('a new draft can start from a past competition, and deadline reminders name
   const created = await admin.post('/admin/competitions').field('_csrf', await csrfOf(admin, '/admin/competitions/new')).field('copy_from', String(pastId))
     .field('name', 'Autumn Open').field('event_dates', `${YEAR}-10-01`).field('registration_deadline', `${YEAR}-09-01`).field('registration_deadline_time', '23:59')
     .field('venue', 'Big Hall').field('description', 'Our yearly open.').field('age_basis', 'event').field('events', 'both').field('poomsae_format', 'score').field('poomsae_cut', '8');
-  const newId = Number(created.headers.location.match(/competitions\/(\d+)\/files/)[1]);
+  const newId = Number(created.headers.location.match(/competitions\/(\d+)\/edit/)[1]);
   const fresh = db.prepare('SELECT * FROM competitions WHERE id = ?').get(newId);
   assert.deepEqual([fresh.status, fresh.bout_courts, fresh.bout_minutes, fresh.court_order], ['draft', 5, 7, 'poomsae']);
   const setupOf = (id) => S.loadDivisionSetup(db, id);

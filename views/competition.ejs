@@ -10,6 +10,7 @@
         <p class="sub"><%- eventDays.map((e) => `<strong>${escapeHtml(t(e.name))}</strong>: ${escapeHtml(e.label ? tLabel(e.label) : hasBoutList ? t('see the bout list') : t('day to be confirmed'))}`).join(' · ') %></p>
       <% } %>
       <p class="sub"><%= t('Registration deadline: {date}', { date: deadlineText(competition) }) %> · <%= open ? timeLeft(competition) : t('Closed') %></p>
+      <% if (competition.entry_fee) { %><p class="sub"><%= t('Entry fee: {fee}', { fee: competition.entry_fee }) %></p><% } %>
     </div>
   </div>
   <% if (user && user.club_id) { %>

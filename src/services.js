@@ -385,18 +385,30 @@ function saveEventDates(db, competitionId, dates) {
   })();
 }
 
+// A new competition's description starts as these headings, to fill in or delete. Only
+// the headings, or nothing, doesn't count as a description (opening needs one).
+const DESCRIPTION_TEMPLATE = [
+  'About the competition:', '', '',
+  'Schedule (weigh-in and start times):', '', '',
+  'Rules and eligibility:', '', '',
+  'What to bring:', '', '',
+  'Contact:', '',
+].join('\n');
+const TEMPLATE_HEADINGS = new Set(DESCRIPTION_TEMPLATE.split('\n').filter(Boolean));
+const describedCompetition = (text) => String(text || '').split('\n').some((line) => line.trim() && !TEMPLATE_HEADINGS.has(line.trim()));
+
 // Anything the form leaves out comes from the Settings page's competition defaults.
 function createCompetition(db, { event_dates: eventDates, ...fields }) {
   const { defaults } = loadSettings(db);
   return db.transaction(() => {
     const id = db
       .prepare(
-        `INSERT INTO competitions (name, event_date, registration_deadline, registration_deadline_time, venue, description, age_basis, status, max_per_club_division, events, poomsae_format, poomsae_cut, map_query,
+        `INSERT INTO competitions (name, event_date, registration_deadline, registration_deadline_time, venue, description, age_basis, status, max_per_club_division, events, poomsae_format, poomsae_cut, map_query, entry_fee,
            bout_courts, bout_start, bout_minutes, bout_rest_minutes, poomsae_courts, poomsae_start, poomsae_minutes, poomsae_rest_minutes, poomsae_judges)
-         VALUES (@name, @event_date, @registration_deadline, @registration_deadline_time, @venue, @description, @age_basis, @status, @max_per_club_division, @events, @poomsae_format, @poomsae_cut, @map_query,
+         VALUES (@name, @event_date, @registration_deadline, @registration_deadline_time, @venue, @description, @age_basis, @status, @max_per_club_division, @events, @poomsae_format, @poomsae_cut, @map_query, @entry_fee,
            @bout_courts, @bout_start, @bout_minutes, @bout_rest_minutes, @poomsae_courts, @poomsae_start, @poomsae_minutes, @poomsae_rest_minutes, @poomsae_judges)`
       )
-      .run({ description: '', status: 'draft', registration_deadline_time: '23:59', events: 'kyorugi', map_query: '', ...defaults.competition, ...fields }).lastInsertRowid;
+      .run({ description: '', status: 'draft', registration_deadline_time: '23:59', events: 'kyorugi', map_query: '', entry_fee: '', ...defaults.competition, ...fields }).lastInsertRowid;
     saveEventDates(db, id, eventDates || [fields.event_date]);
     saveDivisionSetup(db, id, { ageGroups: defaults.kyorugiAgeGroups, beltGroups: DEFAULT_BELT_GROUPS });
     savePoomsaeAgeGroups(db, id, defaults.poomsaeAgeGroups);
@@ -1193,7 +1205,7 @@ function competitionStage(db, competition) {
   const go = (href, label, staff = false) => ({ href, label, staff });
 
   if (competition.status === 'draft') {
-    if (!hasCompetitionLogo(db, id) || !String(competition.description || '').trim()) {
+    if (!hasCompetitionLogo(db, id) || !describedCompetition(competition.description)) {
       return at('draft', 'Draft', 'It needs a logo and a description before registration can open.', go(`${base}/files`, 'Add logo and description'));
     }
     return at('draft', 'Draft', 'Check the age and weight classes, then open registration. Classes lock at the first entry.', go(`${base}/edit#open-registration`, 'Open registration'));
@@ -3471,6 +3483,8 @@ function cleanUpDocuments(db, days) {
 }
 
 module.exports = {
+  DESCRIPTION_TEMPLATE,
+  describedCompetition,
   savePssSettings,
   officialExpired,
   copyCompetitionSetup,

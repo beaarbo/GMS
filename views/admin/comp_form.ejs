@@ -52,9 +52,10 @@
       </div>
       <div class="actions"><button class="btn secondary" type="submit">Use its setup</button></div>
     </form>
-    <% if (locals.from) { %><div class="notice info">Starting from <%= from.name %>: its details are filled in below, and saving also copies its age and weight classes, poomsae age groups, schedule settings and logo. Give it a new name and dates.</div><% } %>
+    <% if (locals.from) { %><div class="notice info">Starting from <%= from.name %>: saving copies its details, age and weight classes, poomsae age groups, schedule settings and logo. Give it a new name and dates.</div><% } %>
   <% } %>
-  <form method="post" action="<%= action %>"<%- creating ? ' enctype="multipart/form-data"' : '' %>>
+  <% if (creating) { %><p class="sub">Just the basics for now. Saving makes a draft that only admins see; you fill in the rest (deadline, description, logo, classes) on its Details page before opening registration.</p><% } %>
+  <form method="post" action="<%= action %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <% if (creating && locals.from) { %><input type="hidden" name="copy_from" value="<%= from.id %>"><% } %>
     <div class="field">
@@ -65,12 +66,14 @@
       <label for="venue">Venue</label>
       <input id="venue" name="venue" value="<%= competition.venue || '' %>" required>
     </div>
+    <% if (!creating) { %>
     <div class="field">
       <label for="map_query">Map location <span class="hint">(optional)</span></label>
       <input id="map_query" name="map_query" maxlength="300" value="<%= competition.map_query || '' %>" placeholder="For example: OCBC Arena, 5 Stadium Drive, Singapore">
       <p class="hint">Type the address or place name as you would in Google Maps, or paste a full Google Maps link (open the place in Google Maps on a computer and copy the address bar). The competition page shows it on a small map.</p>
       <% if (competition.map_query) { %><%- include('../partials/map', { query: competition.map_query, label: competition.venue }) %><% } %>
     </div>
+    <% } %>
     <div class="field">
       <label for="events">Events</label>
       <select id="events" name="events" <%= locked ? 'disabled' : '' %>>
@@ -78,6 +81,7 @@
       </select>
       <p class="hint">Poomsae has individual, pair and team events. Fixed once clubs have entered.</p>
     </div>
+    <% if (!creating) { %>
     <div class="form-row">
       <div class="field">
         <label for="poomsae_format">Poomsae format</label>
@@ -91,6 +95,7 @@
       </div>
     </div>
     <p class="hint">Only for poomsae. <strong>Ranked by score</strong>: the highest scores win the medals. <strong>Single elimination</strong>: entries face each other in a bracket, drawn at random with clubs kept apart. <strong>Score round, then single elimination</strong>: a division with more entries than the number above is scored first, and the top ones go into a bracket seeded by their rank; smaller divisions go straight to the bracket. <%= locals.formatLocked ? 'Fixed now that poomsae has scores or brackets.' : '' %></p>
+    <% } %>
     <%# With JavaScript, public/app.js shows a calendar instead of these boxes (data-date-picker), and fills in the same event_dates fields. %>
     <fieldset class="date-list" data-date-picker data-max="14">
       <legend>Event dates</legend>
@@ -114,6 +119,7 @@
       </div>
       <p class="hint">Which day each event is on, from the days above. The competition page shows it, so families can plan before the draw. Custom means divisions have their own days, set on the Bout list.</p>
     <% } %>
+    <% if (!creating) { %>
     <div class="form-row">
       <div class="field">
         <label for="registration_deadline">Registration deadline</label>
@@ -131,6 +137,10 @@
         <option value="year" <%= competition.age_basis === 'year' ? 'selected' : '' %>>Competition year minus birth year</option>
         <option value="date" <%= competition.age_basis === 'date' ? 'selected' : '' %>>Exact age on the first event day</option>
       </select>
+      <% if (locals.ageRanges && ageRanges.length > 0 && competition.event_date) { %>
+        <p class="hint">Who each age group takes with the first day on <%= new Date(competition.event_date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) %>, by each rule (age groups are set on <a href="/admin/competitions/<%= competition.id %>/setup">Age and weight classes</a>):</p>
+        <%- include('../partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: ['year', 'date'], basis: competition.age_basis }) %>
+      <% } %>
     </div>
     <div class="field">
       <label for="max_per_club_division">Most athletes from one club per division <span class="hint">(optional)</span></label>
@@ -138,30 +148,16 @@
       <p class="hint">For example 2: a club can enter at most two athletes in each division (each gender, age, belt and weight). Leave blank for no limit. Lowering it later keeps entries already made.</p>
     </div>
     <div class="field">
-      <label for="description">Description</label>
-      <textarea id="description" name="description" rows="8" maxlength="5000" required><%= competition.description || '' %></textarea>
-      <p class="hint">Shown on the competition page. Plain text: leave a blank line between paragraphs, and web addresses become links.</p>
+      <label for="entry_fee">Entry fee <span class="hint">(optional)</span></label>
+      <input id="entry_fee" name="entry_fee" maxlength="200" value="<%= competition.entry_fee || '' %>" placeholder="For example: SGD 30 per athlete per event">
+      <p class="hint">Shown on the competition page. How and when to pay can go in the description.</p>
     </div>
-    <% if (creating) { %>
-      <div class="field">
-        <label for="logo">Logo <span class="hint">(needed before you publish)</span></label>
-        <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" data-logo-preview="logo-preview">
-        <p class="hint">JPG, PNG or WebP, up to 1 MB. A square picture works best.</p>
-        <div class="logo-preview" id="logo-preview" aria-live="polite" hidden></div>
-      </div>
-      <div class="field">
-        <label for="files">Files for clubs <span class="hint">(optional)</span></label>
-        <input id="files" name="files" type="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp" multiple>
-        <p class="hint">Choose up to <%= maxNewFiles %> at once, such as the prospectus, rules or forms: PDF, Word (.docx), Excel (.xlsx), JPG, PNG or WebP, up to 10 MB each. Each is titled with its file name. You can add more, or retitle one by attaching it again, later from Logo and files.</p>
-      </div>
-      <div class="field">
-        <label for="photos">Photos <span class="hint">(optional)</span></label>
-        <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple data-photo-preview="photos-preview" data-room="<%= maxPhotos %>">
-        <p class="hint">Up to <%= maxPhotos %> pictures for the competition page: JPG, PNG or WebP, up to 5 MB each. Anyone who can see the competition can see them.</p>
-        <div class="photo-grid photo-preview" id="photos-preview" aria-live="polite" hidden></div>
-      </div>
-    <% } else { %>
-      <p class="hint">To change the logo, photos or attached files, use <a href="/admin/competitions/<%= competition.id %>/files">Logo and files</a>.</p>
+    <div class="field">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="14" maxlength="5000" required><%= competition.description || '' %></textarea>
+      <p class="hint">Shown on the competition page. Write under each heading, and delete any heading you don't need. Plain text: leave a blank line between paragraphs, and web addresses become links.</p>
+    </div>
+    <p class="hint">To change the logo, photos or attached files, use <a href="/admin/competitions/<%= competition.id %>/files">Logo and files</a>.</p>
     <% } %>
     <div class="actions">
       <button class="btn" type="submit">Save</button>

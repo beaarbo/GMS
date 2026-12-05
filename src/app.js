@@ -5,7 +5,7 @@ const express = require('express');
 const helmet = require('helmet');
 const multer = require('multer');
 const session = require('express-session');
-const { BELTS, GENDERS, beltName, formatEventDates, WT_KYORUGI_GROUPS, wtGroupFor } = require('./divisions');
+const { BELTS, GENDERS, beltName, formatEventDates, WT_KYORUGI_GROUPS, wtGroupFor, bornRange } = require('./divisions');
 const { EVENT_TYPES, POOMSAE_EVENTS, POOMSAE_GENDERS, POOMSAE_FORMATS, MAX_CUT, JUDGE_COUNTS, AGE_FAMILIES, hasKyorugi, hasPoomsae, poomsaeDivisionTitle, formatScore, placeText } = require('./poomsae');
 const { mapEmbedUrl, mapOpenUrl } = require('./maps');
 const { WIN_TYPES } = require('./bracket');
@@ -317,6 +317,7 @@ function createApp({
       GENDERS,
       WT_KYORUGI_GROUPS,
       wtGroupFor,
+      bornRange,
       EVENT_TYPES,
       POOMSAE_EVENTS,
       AGE_FAMILIES,
