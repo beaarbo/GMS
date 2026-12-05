@@ -33,13 +33,17 @@
           </div>
         </article>
       <% } %>
-      <%# One card per court: its screen shows both events. Staff also get the mats, the judges' seats and the scores screen. %>
-      <% [...new Set(d.courts.map((c) => c.court))].forEach((court) => { const parts = d.courts.filter((c) => c.court === court); const kyorugi = parts.find((c) => c.kind !== 'poomsae'); const poomsae = parts.find((c) => c.kind === 'poomsae'); %>
+      <%# One card per court: its screen shows both events. Staff get the scores screen in its place on a court with poomsae (each judge's marks live), and the mats and judges' seats. %>
+      <% [...new Set(d.courts.map((c) => c.court))].forEach((court) => { const parts = d.courts.filter((c) => c.court === court); const kyorugi = parts.find((c) => c.kind !== 'poomsae'); const poomsae = parts.find((c) => c.kind === 'poomsae'); const scores = staff && poomsae; %>
         <article class="card">
           <h3 class="card-title"><%= t('Court {n}', { n: court }) %></h3>
           <p class="sub"><%= t('{done} of {total} finished', { done: parts.reduce((n, c) => n + c.done, 0), total: parts.reduce((n, c) => n + c.total, 0) }) %><%= kyorugi && poomsae ? ` · ${t('kyorugi and poomsae')}` : poomsae ? ` · ${t('poomsae')}` : '' %></p>
           <div class="actions">
-            <a class="btn" href="/screens/<%= competition.id %>/court/<%= d.day %>/<%= court %>"><%= t('Open screen') %></a>
+            <% if (scores) { %>
+              <a class="btn" href="/screens/<%= competition.id %>/poomsae/<%= d.day %>/<%= court %>/scoreboard"><%= t('Scores screen') %></a>
+            <% } else { %>
+              <a class="btn" href="/screens/<%= competition.id %>/court/<%= d.day %>/<%= court %>"><%= t('Open screen') %></a>
+            <% } %>
             <% if (staff) { %>
               <details class="menu">
                 <summary class="btn secondary"><%= t('Officials') %></summary>
@@ -47,7 +51,6 @@
                   <% if (kyorugi) { %><a href="/admin/competitions/<%= competition.id %>/mat/<%= d.day %>/<%= court %>"><%= t('Kyorugi mat') %></a><% } %>
                   <% if (poomsae) { %>
                     <a href="/admin/competitions/<%= competition.id %>/poomsae/mat/<%= d.day %>/<%= court %>"><%= t('Poomsae mat') %></a>
-                    <a href="/screens/<%= competition.id %>/poomsae/<%= d.day %>/<%= court %>/scoreboard"><%= t('Scores screen') %></a>
                     <% for (let j = 1; j <= competition.poomsae_judges; j += 1) { %><a href="/admin/competitions/<%= competition.id %>/poomsae/judge/<%= d.day %>/<%= court %>/<%= j %>"><%= t('Judge {n}', { n: j }) %></a><% } %>
                   <% } %>
                 </div>

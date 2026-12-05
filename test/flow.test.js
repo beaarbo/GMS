@@ -3668,10 +3668,13 @@ test('courts as they free up: a poomsae division loads onto a court as a whole, 
   await post(admin, `${review}/order`, { division: 'all' }, review);
   const division = () => db.prepare('SELECT * FROM poomsae_divisions WHERE competition_id = ?').get(compId);
   assert.equal(division().list_court, null, 'no court until a mat loads it');
-  // Every court still has its live screen, before anything is loaded.
+  // Every court still has its live screen, before anything is loaded. On a poomsae court
+  // staff get the scores screen in place of the court screen; coaches and visitors keep it.
   const screens = (await admin.get(`/screens/${compId}`)).text;
-  assert.match(screens, new RegExp(`/screens/${compId}/court/1/1"`));
-  assert.match(screens, new RegExp(`/screens/${compId}/court/1/2"`));
+  assert.match(screens, new RegExp(`href="/screens/${compId}/poomsae/1/1/scoreboard">Scores screen`));
+  assert.match(screens, new RegExp(`href="/screens/${compId}/poomsae/1/2/scoreboard">Scores screen`));
+  assert.doesNotMatch(screens, new RegExp(`/screens/${compId}/court/1/1"`));
+  assert.equal((await admin.get(`/screens/${compId}/poomsae/1/2/scoreboard`)).status, 200);
   assert.equal((await admin.get(`/screens/${compId}/court/1/2`)).status, 200);
   assert.equal((await admin.get(`/screens/${compId}/main/1`)).status, 200);
 

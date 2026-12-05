@@ -252,7 +252,10 @@ router.get('/:id(\\d+)/poomsae/:day(\\d+)/:court(\\d+)/scoreboard', screenCompet
   const day = Number(req.params.day);
   const court = Number(req.params.court);
   const queue = poomsaeCourtQueue(db, competition, day, court);
-  if (queue.items.length === 0) return notFound(res);
+  // With courts as they free up, a poomsae court of the day may have nothing loaded yet:
+  // it still has its screen (as the Live screens list links it), waiting for the first sheet.
+  const waiting = freePoomsaeDays(db, competition).has(day) && court >= 1 && court <= poomsaeCourtCount(competition);
+  if (queue.items.length === 0 && !waiting) return notFound(res);
   const withState = (item) => itemPerformances(item).map((p) => ({ ...p, state: performanceState(db, competition, p.entryId, p.boutId) }));
   const nowSides = queue.now ? withState(queue.now) : [];
   const started = nowSides.some((p) => p.state.sent.some((n) => n > 0));
