@@ -753,5 +753,7 @@
   "{name}: {division}, court {court}": "{name}：{division}、第{court}コート",
   "{name}, bout {number}, court {court}": "{name}、第{number}試合、第{court}コート",
   "{name}, bout {number}": "{name}、第{number}試合",
-  "Called to the warm-up area": "ウォームアップエリアに呼び出されました"
+  "Called to the warm-up area": "ウォームアップエリアに呼び出されました",
+  "day to be confirmed": "大会日は未定",
+  "see the bout list": "対戦表を参照"
 }

@@ -106,6 +106,14 @@
         <% } %>
       </div>
     </fieldset>
+    <%# Each event's day, the same choice as Bout list › Draw and schedule, so it can be set while registration is open. %>
+    <% if (competition.id && locals.dayOptions && dayOptions.length > 1 && (hasKyorugi(competition) || hasPoomsae(competition))) { %>
+      <div class="form-row">
+        <% if (hasKyorugi(competition)) { %><%- include('../partials/event_day', { event: 'kyorugi', id: 'details-k-day', choice: wholeDays.kyorugi }) %><% } %>
+        <% if (hasPoomsae(competition)) { %><%- include('../partials/event_day', { event: 'poomsae', id: 'details-p-day', choice: wholeDays.poomsae }) %><% } %>
+      </div>
+      <p class="hint">Which day each event is on, from the days above. The competition page shows it, so families can plan before the draw. Custom means divisions have their own days, set on the Bout list.</p>
+    <% } %>
     <div class="form-row">
       <div class="field">
         <label for="registration_deadline">Registration deadline</label>

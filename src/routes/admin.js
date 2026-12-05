@@ -390,8 +390,19 @@ router.get('/competitions/:id(\\d+)/edit', (req, res) => {
     locked: countRegistrations(req.app.locals.db, req.competition.id) > 0,
     formatLocked: hasPoomsaeResults(req.app.locals.db, req.competition.id),
     registration: registrationReadiness(req.app.locals.db, req.competition),
+    ...eventDayFields(req.app.locals.db, req.competition),
   });
 });
+
+// Each event's day for the Details form, beside the event dates (the same choice as
+// Bout list › Draw and schedule): the saved days as options, and each event's choice.
+function eventDayFields(db, competition) {
+  const dates = getEventDates(db, competition.id);
+  return {
+    dayOptions: dates.map((date, i) => ({ value: i + 1, label: `Day ${i + 1} (${formatDay(date)})` })),
+    wholeDays: { kyorugi: eventDayChoice(db, competition, 'kyorugi'), poomsae: eventDayChoice(db, competition, 'poomsae') },
+  };
+}
 
 // What the Registration card on Setup shows: what's ready before registration can open.
 function registrationReadiness(db, competition) {
@@ -416,6 +427,16 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
     },
     locked ? req.competition.event_date : null
   );
+  // Each event's day (kyorugi_day / poomsae_day), checked against the dates being saved:
+  // blank spreads the event across the days, Custom (or no field) leaves it as it is.
+  const wholeDays = {};
+  ['kyorugi', 'poomsae'].forEach((event) => {
+    const value = req.body[`${event}_day`];
+    if (value === undefined || value === 'custom') return;
+    const day = value === '' ? null : Number(value);
+    if (day !== null && !(Number.isInteger(day) && day >= 1 && day <= (values.event_dates || []).length)) errors.push('Choose one of the competition days for each event.');
+    else wholeDays[event] = day;
+  });
   if (errors.length > 0) {
     return res.status(400).render('admin/comp_form', {
       title: 'Edit competition',
@@ -424,6 +445,7 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
       action: `/admin/competitions/${req.competition.id}`,
       locked,
       formatLocked,
+      ...eventDayFields(db, req.competition),
     });
   }
   const { event_dates: eventDates, ...fields } = values;
@@ -441,8 +463,11 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
          poomsae_format = @poomsae_format, poomsae_cut = @poomsae_cut, map_query = @map_query WHERE id = @id`
     ).run({ ...fields, id: req.competition.id });
     saveEventDates(db, req.competition.id, eventDates);
-    // Keeps the draw, but moves bouts onto the new list of days.
-    if (hasBoutList(db, req.competition.id)) applyAllSchedules(db, req.competition.id);
+    const current = eventDayFields(db, req.competition).wholeDays;
+    const dayChanges = Object.entries(wholeDays).filter(([event, day]) => (current[event] || null) !== day);
+    dayChanges.forEach(([event, day]) => saveEventDay(db, req.competition.id, event, day));
+    // Keeps the draw, but moves bouts onto the new list of days (and each event's day).
+    if (hasBoutList(db, req.competition.id) || dayChanges.length > 0) applyAllSchedules(db, req.competition.id);
   })();
   const changes = [];
   if (values.name !== req.competition.name) changes.push(`name to ${values.name}`);

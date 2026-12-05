@@ -753,5 +753,7 @@
   "{name}: {division}, court {court}": "{name}: {division}, {court}코트",
   "{name}, bout {number}, court {court}": "{name}, {number}경기, {court}코트",
   "{name}, bout {number}": "{name}, {number}경기",
-  "Called to the warm-up area": "워밍업 구역으로 호출됨"
+  "Called to the warm-up area": "워밍업 구역으로 호출됨",
+  "day to be confirmed": "경기일 미정",
+  "see the bout list": "대진표 참고"
 }

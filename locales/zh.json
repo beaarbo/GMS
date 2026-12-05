@@ -753,5 +753,7 @@
   "{name}: {division}, court {court}": "{name}：{division}，第 {court} 场地",
   "{name}, bout {number}, court {court}": "{name}，第 {number} 场，第 {court} 场地",
   "{name}, bout {number}": "{name}，第 {number} 场",
-  "Called to the warm-up area": "请到热身区报到"
+  "Called to the warm-up area": "请到热身区报到",
+  "day to be confirmed": "比赛日待定",
+  "see the bout list": "见对阵表"
 }

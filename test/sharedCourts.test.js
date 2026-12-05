@@ -157,10 +157,28 @@ test('Draw and schedule puts a whole event on one day, and a division\'s own day
   });
   const chosen = async (event) => (await admin.get(bouts)).text.match(new RegExp(`name="${event}_day"[\\s\\S]*?<option value="([^"]*)" selected`))[1];
 
+  // Families see each event's day on the public page: to be confirmed until one is chosen.
+  const publicLine = async () => (await request(app).get(`/competitions/${id}`)).text.match(/<strong>Kyorugi<\/strong>[^<]*<strong>Poomsae<\/strong>[^<]*/)[0];
+  assert.equal(await publicLine(), '<strong>Kyorugi</strong>: day to be confirmed · <strong>Poomsae</strong>: day to be confirmed');
+
+  // Setup › Details sets the same choice, as the Bout list isn't open before registration closes.
+  const details = (await admin.get(`/admin/competitions/${id}/edit`)).text;
+  assert.match(details, /name="kyorugi_day"/);
+  assert.match(details, /name="poomsae_day"/);
+  const saveDetails = (kyorugiDay, poomsaeDay) => admin.post(`/admin/competitions/${id}`).type('form').send({
+    _csrf: csrf, name: 'Day Cup', venue: 'Hall', events: 'both', poomsae_format: 'elimination', poomsae_cut: '16',
+    event_dates: [`${YEAR}-12-01`, `${YEAR}-12-02`], registration_deadline: `${YEAR}-11-01`, registration_deadline_time: '23:59',
+    age_basis: 'year', description: 'Two days', kyorugi_day: kyorugiDay, poomsae_day: poomsaeDay,
+  });
+  assert.equal((await saveDetails('1', '')).status, 302);
+  assert.match(await publicLine(), /^<strong>Kyorugi<\/strong>: Day 1 \(\w{3} 1 Dec\) · <strong>Poomsae<\/strong>: day to be confirmed$/);
+  assert.equal((await saveDetails('3', '')).status, 400, 'a day the competition doesn\'t have');
+
   // Both events on day 2, then drawn there.
   await both('draw', '2', '2');
   assert.deepEqual(days(), { kyorugi: 2, poomsae: 2 });
   assert.equal(await chosen('kyorugi'), '2');
+  assert.match(await publicLine(), /^<strong>Kyorugi<\/strong>: Day 2 \(\w{3} 2 Dec\) · <strong>Poomsae<\/strong>: Day 2 \(\w{3} 2 Dec\)$/);
 
   // A kyorugi division on its own day: the kyorugi choice shows Custom, poomsae stays.
   const k = db.prepare('SELECT gender, age_group_id, belt_group_id, weight_class_id FROM bouts WHERE competition_id = ? LIMIT 1').get(id);

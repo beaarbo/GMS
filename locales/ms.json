@@ -753,5 +753,7 @@
   "{name}: {division}, court {court}": "{name}: {division}, Gelanggang {court}",
   "{name}, bout {number}, court {court}": "{name}, Perlawanan {number}, Gelanggang {court}",
   "{name}, bout {number}": "{name}, Perlawanan {number}",
-  "Called to the warm-up area": "Dipanggil ke kawasan memanaskan badan"
+  "Called to the warm-up area": "Dipanggil ke kawasan memanaskan badan",
+  "day to be confirmed": "hari belum ditetapkan",
+  "see the bout list": "lihat senarai perlawanan"
 }

@@ -1,9 +1,9 @@
 const express = require('express');
 const {
   loadDivisionSetup, listNews, getNews, today, listCompetitionPhotos, getCompetitionPhoto, clubCompetitors, getCompetitionLogo, listCompetitionFiles, getCompetitionFile,
-  getEventDates, competitionResults, competitionProgramme, liveDayOf,
+  getEventDates, competitionResults, competitionProgramme, liveDayOf, eventDayChoice,
 } = require('../services');
-const { formatEventDates } = require('../divisions');
+const { formatEventDates, formatDay } = require('../divisions');
 const { hasKyorugi, hasPoomsae } = require('../poomsae');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const { writeClubCompetitorsPdf } = require('../clubPdf');
@@ -65,10 +65,21 @@ router.get('/competitions/:id(\\d+)', (req, res) => {
   // On a competition day with something published, the bout screen for that day (Live courts).
   const hasBoutList = competitionProgramme(db, competition, { published: true }).length > 0;
   const liveDay = liveDayOf(db, competition);
+  // Over several days, the day each event is on, once the organiser has put it on one
+  // (Bout list › Draw and schedule), so families can plan before the draw. An event spread
+  // across the days has no one day: "to be confirmed", or the bout list once it's out.
+  const dates = getEventDates(db, competition.id);
+  const eventDays = dates.length < 2 ? [] : [['kyorugi', 'Kyorugi'], ['poomsae', 'Poomsae']]
+    .filter(([event]) => (event === 'kyorugi' ? hasKyorugi(competition) : hasPoomsae(competition)))
+    .map(([event, name]) => {
+      const day = eventDayChoice(db, competition, event);
+      return { name, label: Number.isInteger(day) ? `Day ${day} (${formatDay(dates[day - 1])})` : null };
+    });
   return res.render('competition', {
     title: competition.name,
     competition,
     liveDay,
+    eventDays,
     setup: loadDivisionSetup(db, competition.id),
     files: listCompetitionFiles(db, competition.id),
     photos: listCompetitionPhotos(db, competition.id),
