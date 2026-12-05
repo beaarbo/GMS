@@ -127,7 +127,7 @@ function loadSettings(db) {
       kyorugiAgeGroups: parseJson(raw.default_kyorugi_ages, DEFAULT_AGE_GROUPS),
       poomsaeAgeGroups: parseJson(raw.default_poomsae_ages, DEFAULT_POOMSAE_AGE_GROUPS),
       competition: {
-        age_basis: raw.default_age_basis === 'date' ? 'date' : 'year',
+        age_basis: 'year',
         max_per_club_division: int(raw.default_max_per_club),
         bout_courts: int(raw.default_bout_courts),
         bout_start: raw.default_bout_start,
@@ -264,7 +264,7 @@ function readSiteSettings(body) {
 function readCompetitionDefaults(body, { kyorugiAges, poomsaeAges }) {
   const text = (name, max = 10) => String(body[name] ?? '').trim().slice(0, max);
   const values = {
-    default_age_basis: body.default_age_basis === 'date' ? 'date' : 'year',
+    default_age_basis: 'year',
     default_max_per_club: text('default_max_per_club', 3),
     default_bout_courts: text('default_bout_courts', 3),
     default_bout_start: text('default_bout_start', 5),

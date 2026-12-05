@@ -76,7 +76,7 @@ test('new competitions start from the saved defaults', async () => {
   const c = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   assert.deepEqual(
     [c.age_basis, c.max_per_club_division, c.bout_courts, c.bout_start, c.bout_minutes, c.bout_rest_minutes, c.poomsae_format, c.poomsae_cut, c.poomsae_judges, c.poomsae_courts],
-    ['date', 2, 4, '08:30', 6, 15, 'cut', 8, 5, 2]
+    ['year', 2, 4, '08:30', 6, 15, 'cut', 8, 5, 2]
   );
   assert.deepEqual(db.prepare('SELECT name FROM age_groups WHERE competition_id = ?').all(id).map((g) => g.name), ['Open']);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM weight_classes WHERE competition_id = ? AND gender = 'M'").get(id).n, 2);

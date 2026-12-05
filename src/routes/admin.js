@@ -127,7 +127,7 @@ function readCompetition(body, lockedFirstDay = null) {
     entry_fee: clean(body.entry_fee, 200),
     map_query: '',
     description: typeof body.description === 'string' ? body.description.replace(/\r\n?/g, '\n').trim().slice(0, 5000) : '',
-    age_basis: body.age_basis === 'date' ? 'date' : 'year',
+    age_basis: 'year',
     events: EVENT_TYPES[body.events] ? body.events : 'kyorugi',
     poomsae_format: POOMSAE_FORMATS[body.poomsae_format] ? body.poomsae_format : 'score',
     poomsae_cut: clean(body.poomsae_cut, 3) === '' ? 16 : Number(clean(body.poomsae_cut, 3)),
@@ -1560,7 +1560,7 @@ function csvCell(value, { userText = false } = {}) {
 }
 
 router.get('/competitions/:id(\\d+)/export.csv', (req, res) => {
-  const header = ['Gender', 'Age group', 'Belt group', 'Weight class', 'Last name', 'First name', 'Club', 'Date of birth', 'Age', 'Belt'];
+  const header = ['Gender', 'Age group', 'Belt group', 'Weight class', 'Last name', 'First name', 'Club', 'Year of birth', 'Age', 'Belt'];
   const rows = approvedOrPending(req.app.locals.db, req.competition.id)
     .filter((r) => r.status === 'approved')
     .map((r) =>
@@ -1572,7 +1572,7 @@ router.get('/competitions/:id(\\d+)/export.csv', (req, res) => {
         csvCell(r.last_name, { userText: true }),
         csvCell(r.first_name, { userText: true }),
         csvCell(r.club_name, { userText: true }),
-        csvCell(r.date_of_birth),
+        csvCell(String(r.date_of_birth).slice(0, 4)),
         csvCell(r.age_at_event),
         csvCell(beltName(r.belt_rank)),
       ].join(',')

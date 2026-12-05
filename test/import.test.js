@@ -46,11 +46,11 @@ test('preview finds the header, skips invalid rows and duplicates', () => {
   assert.equal(entries[2].duplicate, true);
   assert.equal(entries[3].duplicate, true);
   assert.equal(entries[4].errors.length, 4);
-  assert.deepEqual(ready[1], { first_name: 'Ben', last_name: 'Cruz', gender: 'M', date_of_birth: '2011-03-24', belt_rank: 1 });
+  assert.deepEqual(ready[1], { first_name: 'Ben', last_name: 'Cruz', gender: 'M', date_of_birth: '2011-01-01', belt_rank: 1 });
 });
 
 test('preview explains a missing column or an unusable file', async () => {
-  assert.throws(() => previewImport([['First name', 'Last name', 'Gender', 'Belt']], { todayIso: TODAY }), /missing these columns: Date of birth/);
+  assert.throws(() => previewImport([['First name', 'Last name', 'Gender', 'Belt']], { todayIso: TODAY }), /missing these columns: Year of birth/);
   assert.throws(() => previewImport([['Name', 'Age']], { todayIso: TODAY }), /No header row/);
   await assert.rejects(readRows(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 1, 2])), (e) => e instanceof ImportError && /\.xls/.test(e.message));
   await assert.rejects(readRows(Buffer.from('PK\u0003\u0004 not really a zip')), ImportError);
@@ -58,7 +58,7 @@ test('preview explains a missing column or an unusable file', async () => {
 
 test('the template reads back as the expected header row', async () => {
   const rows = await readRows(await templateXlsx());
-  assert.deepEqual(rows[0], ['First name', 'Last name', 'Gender', 'Date of birth', 'Belt']);
+  assert.deepEqual(rows[0], ['First name', 'Last name', 'Gender', 'Year of birth', 'Belt']);
 });
 
 async function csrfFrom(agent, path) {
@@ -97,9 +97,9 @@ test('a coach imports athletes from a spreadsheet after a preview', async () => 
   assert.match(template.headers['content-disposition'], /athlete-import-template\.xlsx/);
 
   const sheet = await writeExcelFile([
-    ['First name', 'Last name', 'Gender', 'Date of birth', 'Belt'],
+    ['First name', 'Last name', 'Gender', 'Year of birth', 'Belt'],
     ['Ana', 'Reyes', 'F', { value: new Date(Date.UTC(2012, 2, 24)), type: Date, format: 'dd/mm/yyyy' }, 'Black'],
-    ['Ben', 'Cruz', 'M', '24/03/2011', 'Blue'],
+    ['Ben', 'Cruz', 'M', 2011, 'Blue'],
     ['Zed', '', 'X', '', 'Green'],
   ]).toBuffer();
   const preview = await upload(agent, sheet, 'roster.xlsx');
@@ -114,8 +114,8 @@ test('a coach imports athletes from a spreadsheet after a preview', async () => 
   assert.equal(done.status, 302);
   const saved = db.prepare('SELECT club_id, first_name, date_of_birth, belt_rank FROM fighters ORDER BY first_name').all();
   assert.deepEqual(saved, [
-    { club_id: clubId, first_name: 'Ana', date_of_birth: '2012-03-24', belt_rank: 3 },
-    { club_id: clubId, first_name: 'Ben', date_of_birth: '2011-03-24', belt_rank: 1 },
+    { club_id: clubId, first_name: 'Ana', date_of_birth: '2012-01-01', belt_rank: 3 },
+    { club_id: clubId, first_name: 'Ben', date_of_birth: '2011-01-01', belt_rank: 1 },
   ]);
   const log = db.prepare("SELECT summary FROM activity_log WHERE action = 'athlete.imported'").get();
   assert.match(log.summary, /Imported 2 athletes into Tigers/);

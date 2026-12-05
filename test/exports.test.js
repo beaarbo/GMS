@@ -60,7 +60,7 @@ test('the entries and results workbooks hold every entry and medallist, as plain
   const [kyorugi] = entriesSheets(db, competition);
   assert.equal(kyorugi.sheet, 'Kyorugi');
   const rows = await readSheet(await toXlsx([kyorugi]));
-  assert.deepEqual(rows[0].slice(0, 5), ['Club', 'Last name', 'First name', 'Gender', 'Date of birth']);
+  assert.deepEqual(rows[0].slice(0, 5), ['Club', 'Last name', 'First name', 'Gender', 'Year of birth']);
   // A club name starting with "=" stays text, never a formula.
   assert.deepEqual(rows.slice(1).map((r) => [r[0], r[1], r[11]]), [['=Lions', 'Lee', 'Waiting'], ['Tigers', 'Reyes', 'Waiting']]);
   // An athlete moved at the weigh-in shows where they came from, as on the weigh-in list.

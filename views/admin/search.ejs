@@ -65,7 +65,7 @@
               <tr>
                 <td><a href="/admin/clubs/<%= f.club_id %>/athletes/<%= f.id %>/edit"><strong><%= f.last_name %>, <%= f.first_name %></strong></a></td>
                 <td><a href="/admin/clubs/<%= f.club_id %>/athletes"><%= f.club_name %></a></td>
-                <td class="nowrap"><%= f.date_of_birth %></td>
+                <td class="nowrap"><%= String(f.date_of_birth).slice(0, 4) %></td>
                 <td><%= (BELTS.find((b) => b.rank === f.belt_rank) || {}).name %></td>
               </tr>
             <% }) %>

@@ -1167,6 +1167,18 @@ function migrateArchivedAthletes(db) {
   })();
 }
 
+// Athletes are now added with their birth year only, so the exact-age rule goes: every
+// competition without entries counts age by year. Ones with entries keep what they had.
+function migrateYearOfBirth(db) {
+  db.transaction(() => {
+    db.prepare(`UPDATE competitions SET age_basis = 'year' WHERE age_basis = 'date'
+      AND NOT EXISTS (SELECT 1 FROM registrations r WHERE r.competition_id = competitions.id)
+      AND NOT EXISTS (SELECT 1 FROM poomsae_entries e WHERE e.competition_id = competitions.id)`).run();
+    db.prepare("DELETE FROM site_settings WHERE key = 'default_age_basis'").run();
+    db.pragma('user_version = 45');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1212,6 +1224,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 42) migrateEntryFee(db);
   if (db.pragma('user_version', { simple: true }) < 43) migrateAnnounced(db);
   if (db.pragma('user_version', { simple: true }) < 44) migrateArchivedAthletes(db);
+  if (db.pragma('user_version', { simple: true }) < 45) migrateYearOfBirth(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

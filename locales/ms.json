@@ -453,7 +453,6 @@
   "Withdraw your request to {club}?": "Tarik balik permintaan anda ke {club}?",
   "Withdraw {name}?": "Tarik diri {name}?",
   "Withdrawn by the organiser": "Ditarik diri oleh penganjur",
-  "YYYY-MM-DD, for example 2012-03-24. DD/MM/YYYY and Excel date cells also work.": "YYYY-MM-DD, contohnya 2012-03-24. DD/MM/YYYY dan sel tarikh Excel juga boleh.",
   "You are not in a club yet.": "Anda belum menyertai mana-mana kelab.",
   "You can apply again here:": "Anda boleh memohon semula di sini:",
   "You can apply to a club here:": "Anda boleh memohon ke kelab di sini:",
@@ -589,7 +588,6 @@
   "Choose a file to upload.": "Pilih fail untuk dimuat naik.",
   "Choose a photo to upload.": "Pilih foto untuk dimuat naik.",
   "Club icon saved.": "Ikon kelab disimpan.",
-  "Date of birth is not a valid past date.": "Tarikh lahir bukan tarikh lepas yang sah.",
   "Edit athlete": "Sunting atlet",
   "Enter a valid email address.": "Masukkan alamat e-mel yang sah.",
   "Gender must be M or F.": "Jantina mesti M atau F.",
@@ -598,7 +596,6 @@
   "Incorrect email, account name or password.": "E-mel, nama akaun atau kata laluan salah.",
   "Link not valid": "Pautan tidak sah",
   "No athletes were imported. They are already in your club, or the rows were not valid.": "Tiada atlet diimport. Mereka sudah ada dalam kelab anda, atau baris tidak sah.",
-  "No header row found. The first row needs the columns: First name, Last name, Gender, Date of birth, Belt.": "Baris tajuk tidak dijumpai. Baris pertama memerlukan lajur: First name, Last name, Gender, Date of birth, Belt.",
   "Not allowed": "Tidak dibenarkan",
   "Notifications saved.": "Pemberitahuan disimpan.",
   "Page not found": "Halaman tidak dijumpai",
@@ -768,5 +765,10 @@
   "Registration opens soon": "Pendaftaran dibuka tidak lama lagi",
   "This athlete is entered in a competition. Withdraw the entry first, then remove them.": "Atlet ini telah didaftarkan dalam pertandingan. Tarik balik penyertaan dahulu, kemudian keluarkan mereka.",
   "Athlete removed. Their past results stay on the competitions they took part in.": "Atlet telah dikeluarkan. Keputusan lepas mereka kekal dalam pertandingan yang mereka sertai.",
-  "Remove {name}? Their past results stay on the competitions they took part in.": "Keluarkan {name}? Keputusan lepas mereka kekal dalam pertandingan yang mereka sertai."
+  "Remove {name}? Their past results stay on the competitions they took part in.": "Keluarkan {name}? Keputusan lepas mereka kekal dalam pertandingan yang mereka sertai.",
+  "No header row found. The first row needs the columns: First name, Last name, Gender, Year of birth, Belt.": "Baris tajuk tidak dijumpai. Baris pertama memerlukan lajur: First name, Last name, Gender, Year of birth, Belt.",
+  "Year of birth": "Tahun lahir",
+  "The year, for example 2012. A whole date also works; only its year is kept.": "Tahunnya, contohnya 2012. Tarikh penuh juga boleh; hanya tahunnya disimpan.",
+  "Enter a valid year of birth, for example 2012.": "Masukkan tahun lahir yang sah, contohnya 2012.",
+  "Year of birth is not a valid year.": "Tahun lahir bukan tahun yang sah."
 }

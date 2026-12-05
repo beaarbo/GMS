@@ -453,7 +453,6 @@
   "Withdraw your request to {club}?": "{club} への申請を取り下げますか？",
   "Withdraw {name}?": "{name} のエントリーを取り下げますか？",
   "Withdrawn by the organiser": "主催者により取り下げ",
-  "YYYY-MM-DD, for example 2012-03-24. DD/MM/YYYY and Excel date cells also work.": "YYYY-MM-DD（例：2012-03-24）。DD/MM/YYYY や Excel の日付セルも使えます。",
   "You are not in a club yet.": "まだ道場に所属していません。",
   "You can apply again here:": "こちらから再申請できます：",
   "You can apply to a club here:": "こちらから道場に申請できます：",
@@ -589,7 +588,6 @@
   "Choose a file to upload.": "アップロードするファイルを選んでください。",
   "Choose a photo to upload.": "アップロードする写真を選んでください。",
   "Club icon saved.": "道場アイコンを保存しました。",
-  "Date of birth is not a valid past date.": "生年月日が正しい過去の日付ではありません。",
   "Edit athlete": "選手を編集",
   "Enter a valid email address.": "正しいメールアドレスを入力してください。",
   "Gender must be M or F.": "性別は M または F にしてください。",
@@ -598,7 +596,6 @@
   "Incorrect email, account name or password.": "メールアドレス、アカウント名、またはパスワードが正しくありません。",
   "Link not valid": "無効なリンク",
   "No athletes were imported. They are already in your club, or the rows were not valid.": "選手は取り込まれませんでした。すでに道場にいるか、行が正しくありません。",
-  "No header row found. The first row needs the columns: First name, Last name, Gender, Date of birth, Belt.": "見出し行がありません。1行目に First name、Last name、Gender、Date of birth、Belt の列が必要です。",
   "Not allowed": "許可されていません",
   "Notifications saved.": "通知設定を保存しました。",
   "Page not found": "ページが見つかりません",
@@ -768,5 +765,10 @@
   "Registration opens soon": "まもなく受付開始",
   "This athlete is entered in a competition. Withdraw the entry first, then remove them.": "この選手は大会にエントリーしています。先にエントリーを取り下げてから削除してください。",
   "Athlete removed. Their past results stay on the competitions they took part in.": "選手を削除しました。過去の結果は参加した大会に残ります。",
-  "Remove {name}? Their past results stay on the competitions they took part in.": "{name} を削除しますか？過去の結果は参加した大会に残ります。"
+  "Remove {name}? Their past results stay on the competitions they took part in.": "{name} を削除しますか？過去の結果は参加した大会に残ります。",
+  "No header row found. The first row needs the columns: First name, Last name, Gender, Year of birth, Belt.": "見出し行がありません。1行目に First name、Last name、Gender、Year of birth、Belt の列が必要です。",
+  "Year of birth": "生まれ年",
+  "The year, for example 2012. A whole date also works; only its year is kept.": "年を入力します（例：2012）。日付全体でも構いません。年だけが保存されます。",
+  "Enter a valid year of birth, for example 2012.": "正しい生まれ年を入力してください（例：2012）。",
+  "Year of birth is not a valid year.": "生まれ年が正しい年ではありません。"
 }

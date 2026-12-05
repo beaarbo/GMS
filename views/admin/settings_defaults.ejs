@@ -16,13 +16,6 @@
     <h2>Rules</h2>
     <div class="form-row">
       <div class="field">
-        <label for="default_age_basis">Age rule</label>
-        <select id="default_age_basis" name="default_age_basis">
-          <option value="year" <%= values.default_age_basis === 'year' ? 'selected' : '' %>>Competition year minus birth year</option>
-          <option value="date" <%= values.default_age_basis === 'date' ? 'selected' : '' %>>Exact age on the first event day</option>
-        </select>
-      </div>
-      <div class="field">
         <label for="default_max_per_club">Most entries per club in one division <span class="hint">(optional)</span></label>
         <input id="default_max_per_club" name="default_max_per_club" type="number" min="1" max="50" inputmode="numeric" value="<%= values.default_max_per_club %>" placeholder="No limit">
       </div>

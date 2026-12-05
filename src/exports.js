@@ -34,16 +34,16 @@ function entriesSheets(db, competition) {
     .prepare(`${REGISTRATION_SELECT} WHERE r.competition_id = ? ORDER BY c.name, f.last_name, f.first_name`)
     .all(competition.id);
   if (registrations.length > 0 || competition.events !== 'poomsae') {
-    sheets.push(sheet('Kyorugi', ['Club', 'Last name', 'First name', 'Gender', 'Date of birth', 'Age', 'Belt', 'Age group', 'Belt group', 'Weight class', 'Status', 'Weigh-in'],
-      registrations.map((r) => [r.club_name, r.last_name, r.first_name, GENDERS[r.gender], r.date_of_birth, r.age_at_event, beltName(r.belt_rank), r.age_group, r.belt_group, r.weight_class, statusLabel(r), r.status === 'approved' ? weighLabel(r) : '']),
+    sheets.push(sheet('Kyorugi', ['Club', 'Last name', 'First name', 'Gender', 'Year of birth', 'Age', 'Belt', 'Age group', 'Belt group', 'Weight class', 'Status', 'Weigh-in'],
+      registrations.map((r) => [r.club_name, r.last_name, r.first_name, GENDERS[r.gender], String(r.date_of_birth).slice(0, 4), r.age_at_event, beltName(r.belt_rank), r.age_group, r.belt_group, r.weight_class, statusLabel(r), r.status === 'approved' ? weighLabel(r) : '']),
       [22, 16, 16, 9, 13, 6, 8, 16, 12, 12, 11, 18]));
   }
   const entries = listPoomsaeEntries(db, competition.id);
   if (entries.length > 0 || competition.events !== 'kyorugi') {
-    sheets.push(sheet('Poomsae', ['Club', 'Event', 'Division gender', 'Age group', 'Belt group', 'Athletes', 'Dates of birth', 'Status', 'Score'],
+    sheets.push(sheet('Poomsae', ['Club', 'Event', 'Division gender', 'Age group', 'Belt group', 'Athletes', 'Years of birth', 'Status', 'Score'],
       entries.map((e) => {
         const dates = db.prepare('SELECT f.date_of_birth FROM poomsae_members m JOIN fighters f ON f.id = m.fighter_id WHERE m.entry_id = ? ORDER BY f.last_name, f.first_name').all(e.id);
-        return [e.club_name, POOMSAE_EVENTS[e.event].label, POOMSAE_GENDERS[e.gender], e.age_group, e.belt_group, e.names, dates.map((d) => d.date_of_birth).join(', '), statusLabel(e), e.score === null ? '' : formatScore(e.score)];
+        return [e.club_name, POOMSAE_EVENTS[e.event].label, POOMSAE_GENDERS[e.gender], e.age_group, e.belt_group, e.names, dates.map((d) => String(d.date_of_birth).slice(0, 4)).join(', '), statusLabel(e), e.score === null ? '' : formatScore(e.score)];
       }),
       [22, 11, 14, 16, 12, 34, 26, 11, 8]));
   }

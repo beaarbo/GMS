@@ -245,7 +245,7 @@ router.post('/:id(\\d+)/athletes/:fighterId(\\d+)', (req, res) => {
   if (!fighter) return notFound(res);
   const locked = hasActiveRegistration(db, fighter.id);
   // Entered: keep the stored gender, birth date and belt whatever was sent.
-  const body = locked ? { ...req.body, gender: fighter.gender, date_of_birth: fighter.date_of_birth, belt_rank: fighter.belt_rank } : req.body;
+  const body = locked ? { ...req.body, gender: fighter.gender, date_of_birth: fighter.date_of_birth, birth_year: '', belt_rank: fighter.belt_rank } : req.body;
   const { values, errors } = readFighter(body);
   if (errors.length > 0) return athleteForm(res, club, { ...values, id: fighter.id }, { errors, status: 400, locked });
   const cardDropped = updateFighter(db, fighter, values);

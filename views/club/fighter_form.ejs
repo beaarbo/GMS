@@ -27,8 +27,8 @@
         </select>
       </div>
       <div class="field">
-        <label for="date_of_birth"><%= t('Date of birth') %></label>
-        <input id="date_of_birth" name="date_of_birth" type="date" value="<%= fighter.date_of_birth || '' %>" max="<%= today() %>" required<%= locals.locked ? ' disabled' : '' %>>
+        <label for="birth_year"><%= t('Year of birth') %></label>
+        <input id="birth_year" name="birth_year" type="number" inputmode="numeric" min="<%= Number(today().slice(0, 4)) - 100 %>" max="<%= today().slice(0, 4) %>" placeholder="2012" value="<%= fighter.birth_year || String(fighter.date_of_birth || '').slice(0, 4) %>" required<%= locals.locked ? ' disabled' : '' %>>
       </div>
     </div>
     <div class="field">

@@ -146,14 +146,12 @@
     </div>
     <p class="hint">Registration closes by itself at this time. To reopen it, set a later deadline.</p>
     <div class="field">
-      <label for="age_basis">How age is calculated</label>
-      <select id="age_basis" name="age_basis" <%= locked ? 'disabled' : '' %>>
-        <option value="year" <%= competition.age_basis === 'year' ? 'selected' : '' %>>Competition year minus birth year</option>
-        <option value="date" <%= competition.age_basis === 'date' ? 'selected' : '' %>>Exact age on the first event day</option>
-      </select>
+      <%# Athletes are added with a birth year only, so age is always counted by year (World
+          Taekwondo's rule). A competition saved with the old exact-age rule and entries keeps it. %>
+      <p><strong>How age is calculated:</strong> <%= competition.age_basis === 'date' ? 'Exact age on the first event day (kept, as this competition already has entries)' : 'Competition year minus birth year, World Taekwondo’s rule' %></p>
       <% if (locals.ageRanges && ageRanges.length > 0 && competition.event_date) { %>
-        <p class="hint">Who each age group takes with the first day on <%= new Date(competition.event_date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) %>, by each rule (age groups are set on <a href="/admin/competitions/<%= competition.id %>/setup">Age and weight classes</a>):</p>
-        <%- include('../partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: ['year', 'date'], basis: competition.age_basis }) %>
+        <p class="hint">Who each age group takes with the first day in <%= competition.event_date.slice(0, 4) %> (age groups are set on <a href="/admin/competitions/<%= competition.id %>/setup">Age and weight classes</a>):</p>
+        <%- include('../partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: [competition.age_basis || 'year'], basis: competition.age_basis || 'year' }) %>
       <% } %>
     </div>
     <div class="field">

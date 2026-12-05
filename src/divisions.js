@@ -125,6 +125,15 @@ function formatEventDates(dates, locale = 'en-GB') {
   );
 }
 
+// Athletes are added with their year of birth only, stored as 1 January of it, since ages
+// count by year (competition year minus birth year). Takes a year ("2012", 2012) or a whole
+// date and gives that ISO date, or null outside the last 100 years.
+function readBirthYear(value, thisYear = new Date().getFullYear()) {
+  const year = Number(String(value ?? '').trim().slice(0, 4));
+  if (!/^\d{4}/.test(String(value ?? '').trim()) || year > thisYear || year < thisYear - 100) return null;
+  return `${year}-01-01`;
+}
+
 // basis 'year': competition year minus birth year (the World Taekwondo method).
 // basis 'date': exact age in completed years on the first day of the event.
 function competitionAge(dateOfBirth, eventDate, basis = 'year') {
@@ -303,6 +312,7 @@ module.exports = {
   formatDay,
   formatEventDates,
   competitionAge,
+  readBirthYear,
   parseWeightLimits,
   formatWeightLimits,
   findAgeGroup,

@@ -453,7 +453,6 @@
   "Withdraw your request to {club}?": "确定撤回加入 {club} 的请求？",
   "Withdraw {name}?": "确定撤回 {name}？",
   "Withdrawn by the organiser": "主办方已撤回",
-  "YYYY-MM-DD, for example 2012-03-24. DD/MM/YYYY and Excel date cells also work.": "YYYY-MM-DD，例如 2012-03-24。DD/MM/YYYY 和 Excel 日期单元格也可以。",
   "You are not in a club yet.": "您尚未加入道馆。",
   "You can apply again here:": "您可以在此重新申请：",
   "You can apply to a club here:": "您可以在此申请加入道馆：",
@@ -589,7 +588,6 @@
   "Choose a file to upload.": "请选择要上传的文件。",
   "Choose a photo to upload.": "请选择要上传的照片。",
   "Club icon saved.": "道馆图标已保存。",
-  "Date of birth is not a valid past date.": "出生日期不是有效的过去日期。",
   "Edit athlete": "编辑运动员",
   "Enter a valid email address.": "请输入有效的邮箱地址。",
   "Gender must be M or F.": "性别必须是 M 或 F。",
@@ -598,7 +596,6 @@
   "Incorrect email, account name or password.": "邮箱、账户名或密码不正确。",
   "Link not valid": "链接无效",
   "No athletes were imported. They are already in your club, or the rows were not valid.": "未导入任何运动员。他们已在您的道馆中，或这些行无效。",
-  "No header row found. The first row needs the columns: First name, Last name, Gender, Date of birth, Belt.": "未找到标题行。第一行需要以下列：First name、Last name、Gender、Date of birth、Belt。",
   "Not allowed": "不允许",
   "Notifications saved.": "通知设置已保存。",
   "Page not found": "找不到页面",
@@ -768,5 +765,10 @@
   "Registration opens soon": "即将开放报名",
   "This athlete is entered in a competition. Withdraw the entry first, then remove them.": "该运动员已报名比赛。请先撤回报名，再将其移除。",
   "Athlete removed. Their past results stay on the competitions they took part in.": "运动员已移除。其过往成绩仍保留在所参加的比赛中。",
-  "Remove {name}? Their past results stay on the competitions they took part in.": "移除 {name}？其过往成绩仍保留在所参加的比赛中。"
+  "Remove {name}? Their past results stay on the competitions they took part in.": "移除 {name}？其过往成绩仍保留在所参加的比赛中。",
+  "No header row found. The first row needs the columns: First name, Last name, Gender, Year of birth, Belt.": "未找到标题行。第一行需要以下列：First name、Last name、Gender、Year of birth、Belt。",
+  "Year of birth": "出生年份",
+  "The year, for example 2012. A whole date also works; only its year is kept.": "填写年份，例如 2012。也可以填写完整日期，只保留年份。",
+  "Enter a valid year of birth, for example 2012.": "请输入有效的出生年份，例如 2012。",
+  "Year of birth is not a valid year.": "出生年份不是有效的年份。"
 }

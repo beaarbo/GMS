@@ -69,7 +69,7 @@ test('an entry is approved only once its card is checked, on Check cards, which 
   // Check cards shows the card beside what it must match, first athlete first.
   const page = (await admin.get(cards)).text;
   assert.match(page, new RegExp(`<img class="card-check-image" src="/admin/fighters/${ana.id}/document"`));
-  assert.match(page, /Lee, Ana[\s\S]*Date of birth[\s\S]*Black Belt[\s\S]*Kyorugi[\s\S]*Poomsae|Lee, Ana[\s\S]*Date of birth[\s\S]*Kyorugi/);
+  assert.match(page, /Lee, Ana[\s\S]*Year of birth[\s\S]*Black Belt[\s\S]*Kyorugi[\s\S]*Poomsae|Lee, Ana[\s\S]*Year of birth[\s\S]*Kyorugi/);
   assert.match(page, /1 of 2/);
   const card = await admin.get(`/admin/fighters/${ana.id}/document`);
   assert.match(card.headers['content-security-policy'], /frame-ancestors 'self'/, 'the card can be shown in the page');

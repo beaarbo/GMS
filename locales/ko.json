@@ -453,7 +453,6 @@
   "Withdraw your request to {club}?": "{club}에 대한 요청을 취소할까요?",
   "Withdraw {name}?": "{name}의 신청을 취소할까요?",
   "Withdrawn by the organiser": "주최 측이 취소함",
-  "YYYY-MM-DD, for example 2012-03-24. DD/MM/YYYY and Excel date cells also work.": "YYYY-MM-DD, 예: 2012-03-24. DD/MM/YYYY와 Excel 날짜 셀도 가능합니다.",
   "You are not in a club yet.": "아직 도장에 소속되어 있지 않습니다.",
   "You can apply again here:": "여기에서 다시 신청할 수 있습니다:",
   "You can apply to a club here:": "여기에서 도장 가입을 신청할 수 있습니다:",
@@ -589,7 +588,6 @@
   "Choose a file to upload.": "업로드할 파일을 선택하세요.",
   "Choose a photo to upload.": "업로드할 사진을 선택하세요.",
   "Club icon saved.": "도장 아이콘을 저장했습니다.",
-  "Date of birth is not a valid past date.": "생년월일이 올바른 과거 날짜가 아닙니다.",
   "Edit athlete": "선수 수정",
   "Enter a valid email address.": "올바른 이메일 주소를 입력하세요.",
   "Gender must be M or F.": "성별은 M 또는 F여야 합니다.",
@@ -598,7 +596,6 @@
   "Incorrect email, account name or password.": "이메일, 계정 이름 또는 비밀번호가 올바르지 않습니다.",
   "Link not valid": "유효하지 않은 링크",
   "No athletes were imported. They are already in your club, or the rows were not valid.": "가져온 선수가 없습니다. 이미 도장에 있거나 행이 올바르지 않습니다.",
-  "No header row found. The first row needs the columns: First name, Last name, Gender, Date of birth, Belt.": "머리글 행이 없습니다. 첫 행에 First name, Last name, Gender, Date of birth, Belt 열이 필요합니다.",
   "Not allowed": "허용되지 않음",
   "Notifications saved.": "알림 설정을 저장했습니다.",
   "Page not found": "페이지를 찾을 수 없음",
@@ -768,5 +765,10 @@
   "Registration opens soon": "곧 참가 신청 시작",
   "This athlete is entered in a competition. Withdraw the entry first, then remove them.": "이 선수는 대회에 참가 신청되어 있습니다. 먼저 신청을 철회한 뒤 삭제하세요.",
   "Athlete removed. Their past results stay on the competitions they took part in.": "선수를 삭제했습니다. 지난 결과는 참가한 대회에 그대로 남습니다.",
-  "Remove {name}? Their past results stay on the competitions they took part in.": "{name} 선수를 삭제할까요? 지난 결과는 참가한 대회에 그대로 남습니다."
+  "Remove {name}? Their past results stay on the competitions they took part in.": "{name} 선수를 삭제할까요? 지난 결과는 참가한 대회에 그대로 남습니다.",
+  "No header row found. The first row needs the columns: First name, Last name, Gender, Year of birth, Belt.": "머리글 행이 없습니다. 첫 행에 First name, Last name, Gender, Year of birth, Belt 열이 필요합니다.",
+  "Year of birth": "출생 연도",
+  "The year, for example 2012. A whole date also works; only its year is kept.": "연도를 입력하세요(예: 2012). 전체 날짜도 가능하며 연도만 저장됩니다.",
+  "Enter a valid year of birth, for example 2012.": "올바른 출생 연도를 입력하세요(예: 2012).",
+  "Year of birth is not a valid year.": "출생 연도가 올바른 연도가 아닙니다."
 }

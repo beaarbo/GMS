@@ -34,14 +34,14 @@
   <h2><%= t('Rows in the sheet') %></h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th class="num"><%= t('Row') %></th><th><%= t('Name') %></th><th><%= t('Gender') %></th><th><%= t('Date of birth') %></th><th><%= t('Belt') %></th><th><%= t('Status') %></th></tr></thead>
+      <thead><tr><th class="num"><%= t('Row') %></th><th><%= t('Name') %></th><th><%= t('Gender') %></th><th><%= t('Year of birth') %></th><th><%= t('Belt') %></th><th><%= t('Status') %></th></tr></thead>
       <tbody>
         <% entries.forEach((e) => { const a = e.athlete; %>
           <tr>
             <td class="num"><%= e.row %></td>
             <td><strong><%= a.last_name || '?' %>, <%= a.first_name || '?' %></strong></td>
             <td><%= a.gender ? t(GENDERS[a.gender]) : e.shown.gender %></td>
-            <td class="nowrap"><%= a.date_of_birth ? formatDate(a.date_of_birth) : e.shown.date_of_birth %></td>
+            <td class="nowrap"><%= a.date_of_birth ? a.date_of_birth.slice(0, 4) : e.shown.date_of_birth %></td>
             <td><%= a.belt_rank ? t(beltName(a.belt_rank)) : e.shown.belt %></td>
             <td>
               <% if (e.errors.length > 0) { %>

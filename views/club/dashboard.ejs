@@ -24,7 +24,7 @@
   <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th><%= t('Name') %></th><th class="wide-only"><%= t('Gender') %></th><th class="wide-only"><%= t('Date of birth') %></th><th class="wide-only"><%= t('Belt') %></th><th><%= t('Document') %></th><th></th></tr></thead>
+        <thead><tr><th><%= t('Name') %></th><th class="wide-only"><%= t('Gender') %></th><th class="wide-only"><%= t('Year of birth') %></th><th class="wide-only"><%= t('Belt') %></th><th><%= t('Document') %></th><th></th></tr></thead>
         <tbody>
           <% fighters.forEach((f) => { %>
             <tr>
@@ -35,7 +35,7 @@
                 </a>
               </td>
               <td class="wide-only"><%= t(GENDERS[f.gender]) %></td>
-              <td class="wide-only nowrap"><%= formatDate(f.date_of_birth) %></td>
+              <td class="wide-only nowrap"><%= String(f.date_of_birth).slice(0, 4) %></td>
               <td class="wide-only"><%= t(beltName(f.belt_rank)) %></td>
               <td>
                 <% if (f.document_type) { %>

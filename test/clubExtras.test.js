@@ -176,12 +176,12 @@ test('coaches remove athletes (archived once they have entries), and admins mana
   await admin.post(page).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Cai', last_name: 'Lim', gender: 'M', date_of_birth: '2011-02-03', belt_rank: '2' });
   const cai = db.prepare("SELECT * FROM fighters WHERE first_name = 'Cai'").get();
   assert.equal(cai.club_id, clubId);
-  await admin.post(`${page}/${unused}`).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Bella', last_name: 'Tan', gender: 'F', date_of_birth: '2012-06-01', belt_rank: '1' });
-  assert.deepEqual(Object.values(db.prepare('SELECT first_name, date_of_birth FROM fighters WHERE id = ?').get(unused)), ['Bella', '2012-06-01']);
+  await admin.post(`${page}/${unused}`).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Bella', last_name: 'Tan', gender: 'F', birth_year: '2013', belt_rank: '1' });
+  assert.deepEqual(Object.values(db.prepare('SELECT first_name, date_of_birth FROM fighters WHERE id = ?').get(unused)), ['Bella', '2013-01-01']);
   // Entered: the name changes, the birth date stays.
   db.prepare("UPDATE registrations SET status = 'pending', fighter_id = ? WHERE id = ?").run(unused, regId);
   await admin.post(`${page}/${unused}`).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Belle', last_name: 'Tan', gender: 'F', date_of_birth: '2010-01-01', belt_rank: '3' });
-  assert.deepEqual(Object.values(db.prepare('SELECT first_name, date_of_birth, belt_rank FROM fighters WHERE id = ?').get(unused)), ['Belle', '2012-06-01', 1]);
+  assert.deepEqual(Object.values(db.prepare('SELECT first_name, date_of_birth, belt_rank FROM fighters WHERE id = ?').get(unused)), ['Belle', '2013-01-01', 1]);
   await remove(admin, `${page}/${unused}/delete`);
   assert.ok(db.prepare('SELECT 1 FROM fighters WHERE id = ?').get(unused), 'entered: refused');
   await remove(admin, `${page}/${cai.id}/delete`);
@@ -236,4 +236,30 @@ test('Competitions searches competitions only; Clubs and coaches searches clubs 
   assert.match(found, /Clubs \(1\)[\s\S]*Harbour Tigers/);
   assert.doesNotMatch(found, /Harbour Open/, 'no competitions here');
   assert.match(found, /href="\/admin\/clubs" aria-current="page"/);
+});
+
+test('v45 moves competitions without entries to the birth-year age rule and reads years of birth', () => {
+  const { migrate } = require('../src/db');
+  const { readBirthYear } = require('../src/divisions');
+  assert.equal(readBirthYear('2012'), '2012-01-01');
+  assert.equal(readBirthYear('2012-06-30'), '2012-01-01');
+  assert.equal(readBirthYear('12'), null);
+  assert.equal(readBirthYear(String(new Date().getFullYear() + 1)), null);
+
+  const db = openDb(':memory:');
+  const club = S.createClub(db, { name: 'Tigers', city: 'City' });
+  const [empty, entered] = ['Empty Cup', 'Entered Cup'].map((name) => S.createCompetition(db, { name, event_date: `${YEAR}-04-01`, registration_deadline: `${YEAR}-03-01`, venue: 'Hall' }));
+  const fighter = db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Ada', 'Tan', 'F', '2012-05-01', 1)").run(club).lastInsertRowid;
+  const first = (table) => db.prepare(`SELECT id FROM ${table} WHERE competition_id = ? LIMIT 1`).get(entered).id;
+  db.prepare('INSERT INTO registrations (competition_id, fighter_id, club_id, age_at_event, age_group_id, belt_group_id, weight_class_id) VALUES (?, ?, ?, 13, ?, ?, ?)')
+    .run(entered, fighter, club, first('age_groups'), first('belt_groups'), first('weight_classes'));
+  db.prepare("UPDATE competitions SET age_basis = 'date'").run();
+  db.prepare("INSERT OR REPLACE INTO site_settings (key, value) VALUES ('default_age_basis', 'date')").run();
+  db.pragma('user_version = 44');
+
+  migrate(db);
+  const basis = (id) => db.prepare('SELECT age_basis FROM competitions WHERE id = ?').get(id).age_basis;
+  assert.equal(basis(empty), 'year');
+  assert.equal(basis(entered), 'date', 'a competition with entries keeps its rule');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key = 'default_age_basis'").get().n, 0);
 });

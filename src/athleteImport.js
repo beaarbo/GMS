@@ -4,7 +4,7 @@
 // club's existing athletes so duplicates can be skipped.
 const { readSheet } = require('read-excel-file/node');
 const writeExcelFile = require('write-excel-file/node').default;
-const { BELTS, GENDERS, isValidDate } = require('./divisions');
+const { BELTS, GENDERS, isValidDate, readBirthYear } = require('./divisions');
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const MAX_IMPORT_ROWS = 300;
@@ -14,7 +14,7 @@ const COLUMNS = [
   { key: 'first_name', title: 'First name', aliases: ['firstname', 'givenname', 'first'] },
   { key: 'last_name', title: 'Last name', aliases: ['lastname', 'surname', 'familyname', 'last'] },
   { key: 'gender', title: 'Gender', aliases: ['gender', 'sex'] },
-  { key: 'date_of_birth', title: 'Date of birth', aliases: ['dateofbirth', 'dob', 'birthdate', 'birthday'] },
+  { key: 'date_of_birth', title: 'Year of birth', aliases: ['yearofbirth', 'birthyear', 'yob', 'year', 'dateofbirth', 'dob', 'birthdate', 'birthday'] },
   { key: 'belt', title: 'Belt', aliases: ['belt', 'beltcolour', 'beltcolor', 'beltrank', 'rank'] },
 ];
 
@@ -121,6 +121,14 @@ function parseDate(value) {
   return null;
 }
 
+// A year (2012, "2012") or any date the sheet may hold, kept as 1 January of its year.
+// A number from 1900 to this year is a year; a bigger one is an Excel date serial.
+function parseBirthYear(value, todayIso) {
+  const thisYear = Number(todayIso.slice(0, 4));
+  if (typeof value === 'number' && value >= 1900 && value <= thisYear) return readBirthYear(value, thisYear);
+  return readBirthYear(/^\s*\d{4}\s*$/.test(String(value ?? '')) ? value : parseDate(value), thisYear);
+}
+
 function parseGender(value) {
   const text = String(value ?? '').trim().toLowerCase();
   if (['m', 'male', 'boy'].includes(text)) return 'M';
@@ -142,7 +150,7 @@ function cellText(value) {
 
 function duplicateKey(athlete) {
   const name = (s) => s.toLowerCase().replace(/\s+/g, ' ');
-  return `${name(athlete.first_name)}|${name(athlete.last_name)}|${athlete.date_of_birth}`;
+  return `${name(athlete.first_name)}|${name(athlete.last_name)}|${String(athlete.date_of_birth).slice(0, 4)}`;
 }
 
 // Checks one athlete's values, the same rules as the add-athlete form.
@@ -153,7 +161,7 @@ function athleteErrors(athlete, todayIso) {
   if (!athlete.last_name) errors.push('Last name is missing.');
   else if (athlete.last_name.length > MAX_NAME_LENGTH) errors.push(`Last name is over ${MAX_NAME_LENGTH} characters.`);
   if (!GENDERS[athlete.gender]) errors.push('Gender must be M or F.');
-  if (!isValidDate(athlete.date_of_birth) || athlete.date_of_birth >= todayIso) errors.push('Date of birth is not a valid past date.');
+  if (!athlete.date_of_birth || athlete.date_of_birth > todayIso) errors.push('Year of birth is not a valid year.');
   if (!BELTS.some((b) => b.rank === athlete.belt_rank)) errors.push(`Belt must be ${BELTS.map((b) => b.name).join(', ')}.`);
   return errors;
 }
@@ -182,7 +190,7 @@ function previewImport(rows, { existing = [], todayIso }) {
       first_name: cellText(raw.first_name).replace(/\s+/g, ' '),
       last_name: cellText(raw.last_name).replace(/\s+/g, ' '),
       gender: parseGender(raw.gender),
-      date_of_birth: parseDate(raw.date_of_birth),
+      date_of_birth: parseBirthYear(raw.date_of_birth, todayIso),
       belt_rank: parseBelt(raw.belt),
     };
     const entry = {
@@ -215,7 +223,7 @@ const INSTRUCTIONS = [
   ['One athlete per row, under the header row. Keep the header row as it is.'],
   ['First name, Last name', 'As they should appear on the bout list.'],
   ['Gender', 'M or F.'],
-  ['Date of birth', 'A date, or text as YYYY-MM-DD, for example 2012-03-24. DD/MM/YYYY also works.'],
+  ['Year of birth', 'The year, for example 2012. A whole date also works; only its year is kept.'],
   ['Belt', BELTS.map((b) => b.name).join(', ')],
   [''],
   ['Weight is chosen for each competition when you register the athlete, so it is not in this sheet.'],

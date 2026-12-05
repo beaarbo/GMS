@@ -20,7 +20,7 @@
             <tr>
               <td><strong><%= f.last_name %>, <%= f.first_name %></strong><% if (!f.has_photo) { %><div class="hint">No photo</div><% } %></td>
               <td><%= GENDERS[f.gender] %></td>
-              <td><%= f.date_of_birth %></td>
+              <td><%= String(f.date_of_birth).slice(0, 4) %></td>
               <td><%= (BELTS.find((b) => b.rank === f.belt_rank) || {}).name %></td>
               <td>
                 <% if (!f.document_type) { %><span class="badge rejected">Missing</span>

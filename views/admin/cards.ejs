@@ -34,7 +34,7 @@
       <%# What the card must match. %>
       <dl class="card-check-facts">
         <dt>Name</dt><dd><%= f.first_name %> <%= f.last_name %></dd>
-        <dt>Date of birth</dt><dd><%= formatDate(f.date_of_birth) %><%= age !== null && age !== undefined ? ` (${age} at the event)` : '' %></dd>
+        <dt>Year of birth</dt><dd><%= String(f.date_of_birth).slice(0, 4) %><%= age !== null && age !== undefined ? ` (${age} at the event)` : '' %></dd>
         <dt>Belt</dt><dd><%= beltName(f.belt_rank) %></dd>
         <dt>Needs</dt><dd><%= documentLabel(documentTypeFor(f.belt_rank)) %></dd>
       </dl>
@@ -83,7 +83,7 @@
 <% } %>
 
 <%- include('../partials/how_page', { points: [
-  'An entry can only be approved once its athlete\'s card has been checked here. A checked card stays checked at later competitions, until the coach uploads a new one or changes the athlete\'s name, date of birth or belt.',
+  'An entry can only be approved once its athlete\'s card has been checked here. A checked card stays checked at later competitions, until the coach uploads a new one or changes the athlete\'s name, year of birth or belt.',
   'Approving checks the card and approves the athlete\'s kyorugi entry and poomsae entries. A pair or team is approved once every athlete in it has a checked card.',
   'Rejecting refuses the athlete\'s entries with the reason you choose. When the coach uploads a new card, they come back here for review.',
 ] }) %>

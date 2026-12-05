@@ -779,7 +779,9 @@ function hasEntryHistory(db, fighterId) {
 
 // Saves the athlete form. Returns true when the new belt needs the other kind of
 // document, so the old one was deleted.
-function updateFighter(db, fighter, values) {
+function updateFighter(db, fighter, saved) {
+  // Same birth year: keep the stored date (older athletes have a whole one), so nothing changes.
+  const values = { ...saved, date_of_birth: String(saved.date_of_birth).slice(0, 4) === String(fighter.date_of_birth).slice(0, 4) ? fighter.date_of_birth : saved.date_of_birth };
   db.prepare(
     `UPDATE fighters SET first_name = @first_name, last_name = @last_name, gender = @gender,
        date_of_birth = @date_of_birth, belt_rank = @belt_rank WHERE id = @id`
