@@ -1,0 +1,5 @@
+<%# The admin search box: competitions, clubs and athletes, on /admin/search. %>
+<form class="search-box" method="get" action="/admin/search" role="search">
+  <input name="q" type="search" value="<%= locals.q || '' %>" placeholder="Competition, club or athlete" aria-label="Search competitions, clubs and athletes" maxlength="100">
+  <button class="btn secondary" type="submit">Search</button>
+</form>

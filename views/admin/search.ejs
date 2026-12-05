@@ -1,0 +1,82 @@
+<%- include('../partials/top') %>
+<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<div class="page-head">
+  <div>
+    <h1>Search</h1>
+    <p class="sub">Find a competition (by name or venue), a club (by name, email or country code) or an athlete (by name).</p>
+  </div>
+</div>
+<section class="card"><%- include('../partials/admin_search', { q }) %></section>
+
+<% if (results) { %>
+  <% const none = !results.competitions.length && !results.clubs.length && !results.athletes.length; %>
+  <% if (none) { %>
+    <%- include('../partials/empty', { message: 'Nothing matches. Try part of a name.' }) %>
+  <% } %>
+
+  <% if (results.competitions.length) { %>
+    <section class="card">
+      <h2>Competitions (<%= results.competitions.length %>)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Competition</th><th>Dates</th><th>Venue</th><th>Status</th></tr></thead>
+          <tbody>
+            <% results.competitions.forEach((c) => { %>
+              <tr>
+                <td><a href="/admin/competitions/<%= c.id %>/<%= c.status === 'draft' ? 'edit' : c.status === 'open' ? 'registrations' : 'results' %>"><strong><%= c.name %></strong></a></td>
+                <td class="nowrap"><%= eventDatesText(c) %></td>
+                <td><%= c.venue %></td>
+                <td><span class="badge <%= c.status %>"><%= c.status === 'draft' && c.announced_at ? 'Announced' : statusLabel(c.status) %></span></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  <% } %>
+
+  <% if (results.clubs.length) { %>
+    <section class="card">
+      <h2>Clubs (<%= results.clubs.length %>)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Club</th><th>Athletes</th></tr></thead>
+          <tbody>
+            <% results.clubs.forEach((club) => { %>
+              <tr>
+                <td><a class="club-name" href="/admin/clubs/<%= club.id %>/athletes"><%- include('../partials/club_icon', { clubId: club.id, name: club.name, size: 'sm' }) %><strong><%= club.name %></strong></a><% if (club.country) { %> <span class="badge draft"><%= club.country %></span><% } %></td>
+                <td><%= club.athletes %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  <% } %>
+
+  <% if (results.athletes.length) { %>
+    <section class="card">
+      <h2>Athletes (<%= results.athletes.length %>)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Athlete</th><th>Club</th><th>Born</th><th>Belt</th></tr></thead>
+          <tbody>
+            <% results.athletes.forEach((f) => { %>
+              <tr>
+                <td><a href="/admin/clubs/<%= f.club_id %>/athletes/<%= f.id %>/edit"><strong><%= f.last_name %>, <%= f.first_name %></strong></a></td>
+                <td><a href="/admin/clubs/<%= f.club_id %>/athletes"><%= f.club_name %></a></td>
+                <td class="nowrap"><%= f.date_of_birth %></td>
+                <td><%= (BELTS.find((b) => b.rank === f.belt_rank) || {}).name %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  <% } %>
+
+  <% if ([results.competitions, results.clubs, results.athletes].some((list) => list.length === limit)) { %>
+    <p class="hint">Showing the first <%= limit %> of each. Type more of the name to narrow it down.</p>
+  <% } %>
+<% } %>
+<%- include('../partials/bottom') %>

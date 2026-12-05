@@ -193,3 +193,25 @@ test('coaches remove athletes (archived once they have entries), and admins mana
   const accounts = (await admin.get('/admin/accounts')).text;
   assert.match(accounts, /<h2>Add an account<\/h2>[\s\S]*id="add-admin"[\s\S]*id="add-coach"[\s\S]*id="add-official"/);
 });
+
+test('admins search competitions, clubs and athletes in one box', async () => {
+  const db = openDb(':memory:');
+  await S.ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: mailer() });
+  S.createCompetition(db, { name: 'Harbour Open', event_date: `${YEAR}-04-01`, registration_deadline: `${YEAR}-03-01`, venue: 'Marina Hall' });
+  const clubId = S.createClub(db, { name: 'Harbour Tigers' });
+  const add = (first, last, archived = null) => db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank, archived_at) VALUES (?, ?, ?, 'F', '2012-05-01', 1, ?)").run(clubId, first, last, archived);
+  add('Mei', 'Lim');
+  add('Gone', 'Lim', '2026-01-01');
+  const admin = await login(app, 'admin@test.test');
+  const search = async (q) => (await admin.get(`/admin/search?q=${encodeURIComponent(q)}`)).text;
+
+  const harbour = await search('harbour');
+  assert.match(harbour, /Competitions \(1\)[\s\S]*Harbour Open[\s\S]*Clubs \(1\)[\s\S]*Harbour Tigers/);
+  assert.match(await search('marina'), /Harbour Open/, 'by venue');
+  const mei = await search('lim mei');
+  assert.match(mei, /Athletes \(1\)[\s\S]*Lim, Mei[\s\S]*Harbour Tigers/, 'surname first works too');
+  assert.doesNotMatch(mei, /Gone/, 'removed athletes stay out');
+  assert.match(await search('%'), /Nothing matches/, '% is plain text');
+  assert.match((await admin.get('/admin')).text, /action="\/admin\/search"/);
+});

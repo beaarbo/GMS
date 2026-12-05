@@ -5,7 +5,10 @@
     <h1>Competitions</h1>
     <p class="sub">Create competitions, open and close registration, and run each one. <a href="/">See the public competitions page</a></p>
   </div>
-  <a class="btn" href="/admin/competitions/new">New competition</a>
+  <div class="actions">
+    <%- include('../partials/admin_search') %>
+    <a class="btn" href="/admin/competitions/new">New competition</a>
+  </div>
 </div>
 
 <% if (competitions.length === 0) { %>

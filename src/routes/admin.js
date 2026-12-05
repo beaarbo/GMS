@@ -251,6 +251,29 @@ router.get('/', (req, res) => {
   });
 });
 
+// One search over competitions, clubs and athletes (by name, either order). instr, not
+// LIKE, so % and _ in what's typed are plain text.
+router.get('/search', (req, res) => {
+  const { db } = req.app.locals;
+  const q = clean(req.query.q, 100);
+  const has = (...cols) => cols.map((c) => `instr(lower(${c}), lower(@q)) > 0`).join(' OR ');
+  const limit = 50;
+  const results = q ? {
+    competitions: db.prepare(`SELECT * FROM competitions WHERE ${has('name', 'venue')} ORDER BY event_date DESC LIMIT ${limit}`).all({ q }),
+    clubs: db.prepare(
+      `SELECT c.id, c.name, c.country, (SELECT COUNT(*) FROM fighters f WHERE f.club_id = c.id AND f.archived_at IS NULL) AS athletes
+       FROM clubs c WHERE ${has('c.name', 'c.affiliate_email', 'c.country')} ORDER BY c.name LIMIT ${limit}`
+    ).all({ q }),
+    athletes: db.prepare(
+      `SELECT f.id, f.first_name, f.last_name, f.date_of_birth, f.belt_rank, f.club_id, c.name AS club_name
+       FROM fighters f JOIN clubs c ON c.id = f.club_id
+       WHERE f.archived_at IS NULL AND (${has("f.first_name || ' ' || f.last_name", "f.last_name || ' ' || f.first_name")})
+       ORDER BY f.last_name, f.first_name LIMIT ${limit}`
+    ).all({ q }),
+  } : null;
+  res.render('admin/search', { title: q ? `Search: ${q}` : 'Search', q, results, limit });
+});
+
 router.get('/competitions', (req, res) => {
   res.render('admin/competitions', { title: 'Competitions', competitions: competitionsWithCounts(req.app.locals.db), demo: loadDemo(req.app.locals.db) });
 });
