@@ -241,3 +241,45 @@ test('a new competition starts from the basics: deadline, description headings a
   assert.equal(db.prepare('SELECT status FROM competitions WHERE id = ?').get(id).status, 'open');
   assert.match((await request(app).get(`/competitions/${id}`)).text, /Entry fee: SGD 30 per athlete/);
 });
+
+test('a draft can be announced to everyone before registration opens', async () => {
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  db.prepare("INSERT INTO site_logo (id, content_type, data, uploaded_at) VALUES (1, 'image/png', ?, datetime('now'))").run(PNG);
+  const app = createApp({ db, sessionSecret: 'test-secret', publicUrl: 'https://gms.test' });
+  const admin = request.agent(app);
+  const loginToken = await csrfFrom(admin, '/login');
+  await admin.post('/login').type('form').send({ _csrf: loginToken, email: 'admin@test.test', password: PASSWORD });
+  const _csrf = await csrfFrom(admin, '/admin/competitions/new');
+  const created = await admin.post('/admin/competitions').type('form').send({ _csrf, name: 'Winter Open', venue: 'Hall', events: 'kyorugi', event_dates: `${YEAR}-12-10` });
+  const id = Number(created.headers.location.match(/competitions\/(\d+)\/edit$/)[1]);
+  const visitor = request(app);
+  const announce = (value) => admin.post(`/admin/competitions/${id}/announce`).type('form').send({ _csrf, announce: value });
+  const announcedAt = () => db.prepare('SELECT announced_at FROM competitions WHERE id = ?').get(id).announced_at;
+
+  await announce('1');
+  assert.equal(announcedAt(), null, 'not with only the description headings');
+  db.prepare("UPDATE competitions SET description = 'Open to all clubs.' WHERE id = ?").run(id);
+  assert.equal((await visitor.get(`/competitions/${id}`)).status, 404);
+  assert.match((await admin.get(`/admin/competitions/${id}/edit`)).text, /Announce without opening registration/);
+
+  await announce('1');
+  assert.ok(announcedAt());
+  const page = await visitor.get(`/competitions/${id}`);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Registration opens soon/);
+  assert.ok((await visitor.get('/')).text.includes('Winter Open'), 'listed on the home page');
+  assert.equal(db.prepare('SELECT status FROM competitions WHERE id = ?').get(id).status, 'draft', 'still closed to entries');
+  assert.equal((await visitor.get(`/competitions/${id}/logo`)).status, 200);
+
+  await announce('0');
+  assert.equal(announcedAt(), null);
+  assert.equal((await visitor.get(`/competitions/${id}`)).status, 404, 'hidden again');
+
+  await announce('1');
+  await admin.post(`/admin/competitions/${id}/status`).type('form').send({ _csrf, status: 'open' });
+  assert.equal(db.prepare('SELECT status FROM competitions WHERE id = ?').get(id).status, 'open');
+  assert.doesNotMatch((await visitor.get(`/competitions/${id}`)).text, /Registration opens soon/);
+  assert.deepEqual(db.prepare("SELECT summary FROM activity_log WHERE action = 'competition.announced' ORDER BY id").all().map((r) => r.summary),
+    ['Announced Winter Open', 'Hid again Winter Open', 'Announced Winter Open']);
+});

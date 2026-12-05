@@ -765,5 +765,6 @@
   "Your account was deleted": "アカウントが削除されました",
   "Your account and your personal details were deleted. Your club keeps its athletes and their entries. If this wasn't you, contact the organiser.": "アカウントと個人情報を削除しました。クラブの選手とそのエントリーはクラブに残ります。お心当たりがない場合は主催者にご連絡ください。",
   "Photos: shown on your athlete list, on the athlete card printed for competition day, and to the organisers and officials who check them in. They never appear on public pages.": "写真：選手一覧、大会当日に印刷する選手カード、そして受付をする主催者と役員に表示されます。公開ページには表示されません。",
-  "Entry fee: {fee}": "参加費：{fee}"
+  "Entry fee: {fee}": "参加費：{fee}",
+  "Registration opens soon": "まもなく受付開始"
 }

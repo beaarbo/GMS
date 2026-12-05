@@ -558,7 +558,8 @@ router.post('/competitions/:id(\\d+)/status', (req, res) => {
     req.flash('error', 'The registration deadline has passed. Set a later deadline first.');
     return res.redirect(`${base}/edit`);
   }
-  db.prepare('UPDATE competitions SET status = ? WHERE id = ?').run(status, req.competition.id);
+  // Back to draft hides it again; announcing is a separate step (below).
+  db.prepare(`UPDATE competitions SET status = ?${status === 'draft' ? ', announced_at = NULL' : ''} WHERE id = ?`).run(status, req.competition.id);
   const actions = { open: 'Opened registration for', closed: 'Closed registration for', draft: 'Moved to draft:' };
   req.logActivity('competition.status', `${actions[status]} ${req.competition.name}`, req.competition.id);
   // Then straight on to the next job: entries to review, the weigh-in or the draw.
@@ -572,6 +573,24 @@ router.post('/competitions/:id(\\d+)/status', (req, res) => {
   }[status];
   req.flash('success', next[1]);
   return res.redirect(next[0]);
+});
+
+// Announce a draft: everyone sees its page (and it's listed) before registration
+// opens; it stays a draft, so nobody can enter. Needs what its public page shows: a logo
+// and a description. announce=0 hides it again.
+router.post('/competitions/:id(\\d+)/announce', (req, res) => {
+  const { db } = req.app.locals;
+  const base = `/admin/competitions/${req.competition.id}`;
+  if (req.competition.status !== 'draft') return res.redirect(`${base}/edit`);
+  const announce = req.body.announce === '1';
+  if (announce && (!hasCompetitionLogo(db, req.competition.id) || !describedCompetition(req.competition.description))) {
+    req.flash('error', `${req.competition.name} needs a logo and a description before it can be announced. Add them first.`);
+    return res.redirect(`${base}/edit#open-registration`);
+  }
+  db.prepare(`UPDATE competitions SET announced_at = ${announce ? "datetime('now')" : 'NULL'} WHERE id = ?`).run(req.competition.id);
+  req.logActivity('competition.announced', `${announce ? 'Announced' : 'Hid again'} ${req.competition.name}`, req.competition.id);
+  req.flash('success', announce ? 'Announced. Everyone can see the competition page now; clubs can enter once you open registration.' : 'Hidden again. Only admins can see the competition now.');
+  return res.redirect(`${base}/edit#open-registration`);
 });
 
 function filesPage(req, res, status = 200, error = null) {

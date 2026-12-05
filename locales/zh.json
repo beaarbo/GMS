@@ -765,5 +765,6 @@
   "Your account was deleted": "您的账户已删除",
   "Your account and your personal details were deleted. Your club keeps its athletes and their entries. If this wasn't you, contact the organiser.": "您的账户和个人资料已被删除。您的俱乐部保留其运动员及其报名。如果这不是您本人操作，请联系主办方。",
   "Photos: shown on your athlete list, on the athlete card printed for competition day, and to the organisers and officials who check them in. They never appear on public pages.": "照片：显示在您的运动员名单、比赛日打印的运动员卡上，并供为其签到的主办方和裁判查看。照片绝不会出现在公开页面上。",
-  "Entry fee: {fee}": "报名费：{fee}"
+  "Entry fee: {fee}": "报名费：{fee}",
+  "Registration opens soon": "即将开放报名"
 }

@@ -18,7 +18,7 @@
       <div class="title-row">
         <%- include('../partials/comp_logo', { competition: c, size: 'md' }) %>
         <div>
-          <h2><%= c.name %> <span class="badge <%= c.status %>"><%= statusLabel(c.status) %></span></h2>
+          <h2><%= c.name %> <span class="badge <%= c.status %>"><%= c.status === 'draft' && c.announced_at ? 'Announced' : statusLabel(c.status) %></span></h2>
           <p class="sub"><%= EVENT_TYPES[c.events] %> · <%= eventDatesText(c) %> · <%= c.venue %> · Registration deadline: <%= deadlineText(c) %><% if (isRegistrationOpen(c)) { %> (<%= timeLeft(c) %>)<% } %></p>
         </div>
       </div>

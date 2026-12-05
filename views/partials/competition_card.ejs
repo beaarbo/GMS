@@ -8,7 +8,7 @@
 <article class="card">
   <div class="title-row">
     <%- include('comp_logo', { competition: c, size: 'md' }) %>
-    <span class="badge <%= cardOpen ? 'open' : 'closed' %>"><%= c.finished ? t('Finished') : cardOpen ? `${t('Open')} · ${timeLeft(c)}` : t('Registration closed') %></span>
+    <span class="badge <%= cardOpen ? 'open' : 'closed' %>"><%= c.finished ? t('Finished') : cardOpen ? `${t('Open')} · ${timeLeft(c)}` : c.status === 'draft' ? t('Registration opens soon') : t('Registration closed') %></span>
   </div>
   <h3 class="card-title"><a class="title-link" href="/competitions/<%= c.id %>"><%= c.name %></a></h3>
   <p class="sub"><%= eventDatesText(c) %> · <%= c.venue %></p>

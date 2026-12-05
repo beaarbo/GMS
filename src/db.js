@@ -1138,6 +1138,15 @@ function migrateEntryFee(db) {
   })();
 }
 
+// Announced drafts (v43): shown to everyone before registration opens. Still drafts,
+// so nobody can enter; announced_at is when an admin announced it (NULL: hidden).
+function migrateAnnounced(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'competitions', 'announced_at', 'TEXT');
+    db.pragma('user_version = 43');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1181,6 +1190,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 40) migratePssSettings(db);
   if (db.pragma('user_version', { simple: true }) < 41) migrateEventDays(db);
   if (db.pragma('user_version', { simple: true }) < 42) migrateEntryFee(db);
+  if (db.pragma('user_version', { simple: true }) < 43) migrateAnnounced(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

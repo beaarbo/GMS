@@ -9,11 +9,12 @@
       <% if (eventDays.length > 0) { %>
         <p class="sub"><%- eventDays.map((e) => `<strong>${escapeHtml(t(e.name))}</strong>: ${escapeHtml(e.label ? tLabel(e.label) : hasBoutList ? t('see the bout list') : t('day to be confirmed'))}`).join(' · ') %></p>
       <% } %>
-      <p class="sub"><%= t('Registration deadline: {date}', { date: deadlineText(competition) }) %> · <%= open ? timeLeft(competition) : t('Closed') %></p>
+      <p class="sub"><%= t('Registration deadline: {date}', { date: deadlineText(competition) }) %> · <%= open ? timeLeft(competition) : competition.status === 'draft' ? t('Registration opens soon') : t('Closed') %></p>
       <% if (competition.entry_fee) { %><p class="sub"><%= t('Entry fee: {fee}', { fee: competition.entry_fee }) %></p><% } %>
     </div>
   </div>
-  <% if (user && user.club_id) { %>
+  <% if (competition.status === 'draft') { %>
+  <% } else if (user && user.club_id) { %>
     <a class="btn" href="/club/competitions/<%= competition.id %>"><%= open ? t('Enter athletes') : t('Your entries') %></a>
   <% } else if (user && user.role === 'coach') { %>
     <a class="btn" href="/coach"><%= t('Join a club to enter') %></a>

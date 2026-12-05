@@ -1208,7 +1208,8 @@ function competitionStage(db, competition) {
     if (!hasCompetitionLogo(db, id) || !describedCompetition(competition.description)) {
       return at('draft', 'Draft', 'It needs a logo and a description before registration can open.', go(`${base}/files`, 'Add logo and description'));
     }
-    return at('draft', 'Draft', 'Check the age and weight classes, then open registration. Classes lock at the first entry.', go(`${base}/edit#open-registration`, 'Open registration'));
+    if (competition.announced_at) return at('draft', 'Announced', 'Clubs and visitors can see it, but not enter yet. Open registration when you are ready.', go(`${base}/edit#open-registration`, 'Open registration'));
+    return at('draft', 'Draft', 'Check the age and weight classes, then open registration (or announce it first). Classes lock at the first entry.', go(`${base}/edit#open-registration`, 'Open registration'));
   }
 
   const pending = n("SELECT COUNT(*) AS n FROM registrations WHERE competition_id = ? AND status = 'pending'")

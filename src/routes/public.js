@@ -23,12 +23,12 @@ router.get('/', (req, res) => {
   // Upcoming until the competition's last day has passed, as on the coach Home page.
   const lastDay = '(SELECT MAX(d.event_date) FROM competition_dates d WHERE d.competition_id = c.id)';
   const competitions = db
-    .prepare(`SELECT c.* FROM competitions c WHERE c.status IN ('open', 'closed') AND ${lastDay} >= ? ORDER BY c.event_date, c.id`)
+    .prepare(`SELECT c.* FROM competitions c WHERE (c.status != 'draft' OR c.announced_at IS NOT NULL) AND ${lastDay} >= ? ORDER BY c.event_date, c.id`)
     .all(today())
     .map((c) => ({ ...c, photos: listCompetitionPhotos(db, c.id), hasResults: competitionResults(db, c, { published: true }).divisions.length > 0, liveDay: liveDayOf(db, c) }));
   // Finished ones, newest first, each with a link to its results once any are published.
   const past = db
-    .prepare(`SELECT c.* FROM competitions c WHERE c.status IN ('open', 'closed') AND ${lastDay} < ? ORDER BY ${lastDay} DESC, c.id DESC`)
+    .prepare(`SELECT c.* FROM competitions c WHERE (c.status != 'draft' OR c.announced_at IS NOT NULL) AND ${lastDay} < ? ORDER BY ${lastDay} DESC, c.id DESC`)
     .all(today())
     .map((c) => ({ ...c, hasResults: competitionResults(db, c, { published: true }).divisions.length > 0 }));
   // The latest news below the competitions; the News page keeps the rest.
@@ -50,11 +50,11 @@ router.get('/news/:id(\\d+)', (req, res) => {
   return res.render('news_post', { title: post.title, post });
 });
 
-// Drafts are only visible to admins, along with their logo and files.
+// Drafts are only visible to admins, along with their logo and files, until announced.
 function visibleCompetition(req) {
   const competition = req.app.locals.db.prepare('SELECT * FROM competitions WHERE id = ?').get(req.params.id);
   if (!competition) return null;
-  if (competition.status === 'draft' && !(req.user && req.user.role === 'admin')) return null;
+  if (competition.status === 'draft' && !competition.announced_at && !(req.user && req.user.role === 'admin')) return null;
   return competition;
 }
 
@@ -222,7 +222,7 @@ router.get('/competitions/:id(\\d+)/logo', (req, res) => {
   const logo = competition && getCompetitionLogo(req.app.locals.db, competition.id);
   if (!logo) return notFound(res);
   res.setHeader('Content-Type', logo.content_type);
-  res.setHeader('Cache-Control', `${competition.status === 'draft' ? 'private' : 'public'}, max-age=31536000, immutable`);
+  res.setHeader('Cache-Control', `${competition.status === 'draft' && !competition.announced_at ? 'private' : 'public'}, max-age=31536000, immutable`);
   return res.send(logo.data);
 });
 
@@ -232,7 +232,7 @@ router.get('/competitions/:id(\\d+)/photos/:photoId(\\d+)', (req, res) => {
   const photo = competition && getCompetitionPhoto(req.app.locals.db, competition.id, Number(req.params.photoId));
   if (!photo) return notFound(res);
   res.setHeader('Content-Type', photo.content_type);
-  res.setHeader('Cache-Control', `${competition.status === 'draft' ? 'private' : 'public'}, max-age=31536000, immutable`);
+  res.setHeader('Cache-Control', `${competition.status === 'draft' && !competition.announced_at ? 'private' : 'public'}, max-age=31536000, immutable`);
   return res.send(photo.data);
 });
 

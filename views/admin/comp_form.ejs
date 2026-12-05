@@ -18,6 +18,20 @@
         <button class="btn approve" name="status" value="open" type="submit"<%= registration.ready ? '' : ' disabled' %>>Open registration</button>
         <% if (!registration.ready) { %><span class="hint">Finish the list above first.</span><% } %>
       </form>
+      <%# Announcing shows the competition to everyone before registration opens; it stays a draft. %>
+      <% if (competition.announced_at) { %>
+        <p>Announced: everyone can see <a href="/competitions/<%= competition.id %>">its page</a>, marked "Registration opens soon". Clubs can't enter until you open registration.</p>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/announce" data-confirm="Hide this competition again? Only admins will see it.">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="announce" value="0">
+          <button class="btn secondary small" type="submit">Hide again</button>
+        </form>
+      <% } else { %>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/announce">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="announce" value="1">
+          <button class="btn secondary" type="submit"<%= registration.hasLogo && registration.hasDescription ? '' : ' disabled' %>>Announce without opening registration</button>
+          <span class="hint">Shows its page to everyone now, marked "Registration opens soon". Needs the logo and description.</span>
+        </form>
+      <% } %>
     <% } else if (competition.status === 'open') { %>
       <p>Clubs can enter until <%= deadlineText(competition) %>. It closes by itself then, or close it now.</p>
       <form method="post" action="/admin/competitions/<%= competition.id %>/status" data-confirm="Close registration now? Clubs can't enter or change entries after this.">

@@ -16,14 +16,14 @@ router.get('/', (req, res) => {
   const { db } = req.app.locals;
   const clubId = req.user.club_id;
   // Coming up (the last day hasn't passed) and finished in the last 30 days, so results
-  // stay a tap away after the event. Drafts stay hidden.
+  // stay a tap away after the event. Drafts stay hidden until announced.
   const monthAgo = new Date(`${today()}T00:00:00Z`);
   monthAgo.setUTCDate(monthAgo.getUTCDate() - 30);
   const competitions = db
     .prepare(
       `SELECT c.*, (SELECT MAX(d.event_date) FROM competition_dates d WHERE d.competition_id = c.id) AS last_day
        FROM competitions c
-       WHERE c.status IN ('open', 'closed') AND last_day >= ?
+       WHERE (c.status != 'draft' OR c.announced_at IS NOT NULL) AND last_day >= ?
        ORDER BY last_day < ?, c.event_date, c.id`
     )
     .all(monthAgo.toISOString().slice(0, 10), today());
