@@ -122,18 +122,22 @@ function writeBoutListPdf(stream, { competition, divisions, dateLabel }) {
   });
   doc.pipe(stream);
 
-  divisions.forEach((division) => {
-    doc.addPage();
-    drawHeader(doc, { competition, dateLabel }, division);
-    // Staff copies only: a code a court's mat scans to load this division.
-    if (division.qr) {
-      drawQr(doc, division.qr, 10, 12, 72);
-      doc.font('Helvetica').fontSize(6).fillColor(INK).text('Scan at a free court', 10, 86, { width: 72, align: 'center', lineBreak: false });
-    }
-    if (division.performers) drawPerformers(doc, division);
-    else drawBracket(doc, division);
-  });
+  divisions.forEach((division) => addDivisionPage(doc, { competition, dateLabel }, division));
   doc.end();
 }
 
-module.exports = { writeBoutListPdf };
+// One division's page (bracket or performance order) on a new A4 portrait page of `doc`,
+// for the bout list and the paper pack alike.
+function addDivisionPage(doc, { competition, dateLabel }, division) {
+  doc.addPage({ size: 'A4', layout: 'portrait', margins: { top: 10, bottom: 5, left: 5, right: 5 } });
+  drawHeader(doc, { competition, dateLabel }, division);
+  // Staff copies only: a code a court's mat scans to load this division.
+  if (division.qr) {
+    drawQr(doc, division.qr, 10, 12, 72);
+    doc.font('Helvetica').fontSize(6).fillColor(INK).text('Scan at a free court', 10, 86, { width: 72, align: 'center', lineBreak: false });
+  }
+  if (division.performers) drawPerformers(doc, division);
+  else drawBracket(doc, division);
+}
+
+module.exports = { writeBoutListPdf, addDivisionPage };

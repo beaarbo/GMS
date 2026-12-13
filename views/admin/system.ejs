@@ -1,0 +1,61 @@
+<%- include('../partials/top') %>
+<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<div class="page-head">
+  <div>
+    <h1>System</h1>
+    <p class="sub">How the server running the site is doing. Check it before each competition, and whenever something seems slow or missing.</p>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Checks</h2>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <% checks.forEach((c) => { %>
+          <tr>
+            <td class="nowrap"><span class="badge <%= { ok: 'approved', warn: 'pending', bad: 'rejected' }[c.state] %>"><%= { ok: 'OK', warn: 'Check', bad: 'Problem' }[c.state] %></span></td>
+            <td class="nowrap"><strong><%= c.label %></strong></td>
+            <td><%= c.detail %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Running</h2>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Version</th><td><%= version.commit || 'Unknown' %><% if (version.date) { %> <span class="hint">(<%= formatDate(version.date.slice(0, 10)) %>)</span><% } %></td></tr>
+        <tr><th scope="row">Started</th><td><%= startedAt.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) %> <span class="hint">(up <%= uptimeHours < 1 ? 'under an hour' : uptimeHours < 48 ? `${Math.floor(uptimeHours)} hours` : `${Math.floor(uptimeHours / 24)} days` %>)</span></td></tr>
+        <tr><th scope="row">Server time</th><td><%= server.now %> <span class="hint">(<%= server.timeZone %>)</span></td></tr>
+        <tr><th scope="row">Computer</th><td><%= server.os %>, Node <%= server.node %></td></tr>
+        <tr><th scope="row">Phone notifications</th><td><%= server.pushConfigured ? 'On' : 'Off (no VAPID keys)' %></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Data</h2>
+  <p class="stats">
+    <% if (database) { %><span><strong><%= fileSize(database.size) %></strong> database</span><% } %>
+    <span><strong><%= backupCount %></strong> backup<%= backupCount === 1 ? '' : 's' %> (<%= fileSize(backupTotal) %>)</span>
+    <span><strong><%= counts.competitions %></strong> competitions</span>
+    <span><strong><%= counts.clubs %></strong> clubs</span>
+    <span><strong><%= counts.athletes %></strong> athletes</span>
+    <span><strong><%= counts.accounts %></strong> accounts</span>
+    <span><strong><%= counts.sessions %></strong> logged in now</span>
+  </p>
+  <% if (database) { %><p class="hint">Database file: <code><%= database.file %></code></p><% } %>
+</section>
+
+<%- include('../partials/how_page', { points: [
+  'Problem means act now; Check means it works, but needs attention before it fails.',
+  'The version is the code running now. After updating the server (tools/update-site.ps1 on a home server), it changes once the site has restarted.',
+  'Backups and off-site copies are set up on Backups and Settings; email on the Email page.',
+] }) %>
+<%- include('../partials/bottom') %>

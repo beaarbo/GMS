@@ -297,6 +297,14 @@ The app needs a host that runs a long-lived Node process **and** provides a pers
 
 The host must serve the site over HTTPS, because login cookies are HTTPS-only in production. The server logs "Starting in production mode, behind a proxy" when `NODE_ENV` is right. On Railway it trusts the proxy's visitor address automatically, so rate limits apply per visitor; elsewhere set `TRUST_PROXY=1` if the site sits behind one. The admin account is created on first start. The server refuses to start in production if a required setting is missing.
 
+On your own Windows PC (for example behind a Cloudflare Tunnel, with the site started by a scheduled task), pushing to GitHub doesn't update the site. Update it in PowerShell opened as administrator:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\gms\tools\update-site.ps1
+```
+
+It stops the site, pulls, installs, starts it again and waits until `/healthz` answers; if the install fails it goes back to the version it had. `-Dir`, `-Task` and `-Port` change the folder (`C:\gms`), the scheduled task (`GMS site`) and the port (3000). The admin **System** page (under More) then shows the version running, disk space, backups and email.
+
 The database holds personal data, including children's names and dates of birth, so check which data protection rules apply to you.
 
 ### Uptime alert

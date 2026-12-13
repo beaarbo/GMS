@@ -32,6 +32,7 @@ const screenRoutes = require('./routes/screens');
 const adminClubRoutes = require('./routes/adminClubs');
 const adminNewsRoutes = require('./routes/adminNews');
 const adminBackupRoutes = require('./routes/adminBackups');
+const adminSystemRoutes = require('./routes/adminSystem');
 const adminEmailRoutes = require('./routes/adminEmail');
 const adminSettingsRoutes = require('./routes/adminSettings');
 const notificationRoutes = require('./routes/notifications');
@@ -578,6 +579,7 @@ function createApp({
   app.use('/admin/clubs', adminClubRoutes);
   app.use('/admin/news', adminNewsRoutes);
   app.use('/admin/backups', adminBackupRoutes);
+  app.use('/admin/system', adminSystemRoutes);
   app.use('/admin/email', adminEmailRoutes);
   app.use('/admin/settings', adminSettingsRoutes);
   // Weigh-in and results first: officials may use them, the rest of /admin they may not.

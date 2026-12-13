@@ -77,7 +77,7 @@
         <%- link('/admin/clubs', 'Clubs and coaches') %>
         <%- link('/admin/accounts', 'Accounts') %>
         <%# The site's own tools, used less often, under More. %>
-        <% const tools = ['/admin/activity', '/admin/backups', '/admin/email', '/admin/settings']; %>
+        <% const tools = ['/admin/activity', '/admin/backups', '/admin/email', '/admin/settings', '/admin/system']; %>
         <details class="menu<%= tools.some((path) => currentPath.startsWith(path)) ? ' current' : '' %>">
           <summary><%= t('More') %></summary>
           <div class="menu-list">
@@ -85,6 +85,7 @@
             <%- link('/admin/backups', 'Backups') %>
             <%- link('/admin/email', 'Email') %>
             <%- link('/admin/settings', 'Settings') %>
+            <%- link('/admin/system', 'System') %>
           </div>
         </details>
       <% } %>

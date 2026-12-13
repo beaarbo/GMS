@@ -3744,3 +3744,27 @@ test('courts as they free up: a poomsae division loads onto a court as a whole, 
   assert.equal(division().list_court, 2);
   assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'poomsae.loaded' AND summary LIKE '%athlete card%'").get());
 });
+
+test('the paper pack and the System page are for admins', async () => {
+  const { app, db } = await setup();
+  const { compId, admin, club } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['D', 'Bravo'], ['T', 'Charlie']]);
+  const base = `/admin/competitions/${compId}`;
+  await post(admin, `${base}/bouts/generate`, {}, `${base}/bouts`);
+  const pack = await admin.get(`${base}/paper-pack.pdf`).buffer(true).parse((res, done) => {
+    const chunks = [];
+    res.on('data', (c) => chunks.push(c));
+    res.on('end', () => done(null, Buffer.concat(chunks)));
+  });
+  assert.equal(pack.status, 200);
+  assert.equal(pack.headers['content-type'], 'application/pdf');
+  assert.equal(pack.body.subarray(0, 4).toString(), '%PDF');
+  assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'paper_pack.downloaded'").get());
+  assert.match((await admin.get(`${base}/results`)).text, /paper-pack\.pdf/);
+  assert.notEqual((await club.get(`${base}/paper-pack.pdf`)).status, 200);
+
+  const system = await admin.get('/admin/system');
+  assert.equal(system.status, 200);
+  assert.match(system.text, /Scheduled backup/);
+  assert.match(system.text, /Email/);
+  assert.notEqual((await club.get('/admin/system')).status, 200);
+});

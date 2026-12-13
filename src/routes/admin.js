@@ -34,6 +34,9 @@ const {
   readEventDay,
   saveEventDay,
   loadBoutList,
+  listBouts,
+  poomsaeCourtItems,
+  competitionProgramme,
   hasResults,
   setCourtMode,
   uncheckedCards,
@@ -96,6 +99,7 @@ const { ACTIVITY_CATEGORIES, listActivity, countActivity, formatActivityTime } =
 const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyBoutListPublished, notifyDivisionMerged, notifyAccountChange, sendAdminInvite } = require('../notifications');
 const { layoutBracket } = require('../bracket');
 const { writeBoutListPdf } = require('../boutlistPdf');
+const { writePaperPack, runningOrders, athletesByClub } = require('../paperPack');
 const { entriesSheets, placingsSheets, sendXlsx } = require('../exports');
 const { cardAthletes, cardClubs, writeAthleteCards } = require('../athleteCards');
 const { clean, toArray, requireRole, requireOwner, notFound, wrap, passwordError, readSetup, readPoomsaeAges } = require('./helpers');
@@ -1549,6 +1553,33 @@ router.get('/competitions/:id(\\d+)/bouts.pdf', (req, res) => {
     competition: req.competition,
     divisions,
     dateLabel: formatEventDates(getEventDates(req.app.locals.db, req.competition.id)),
+  });
+});
+
+// The competition-day paper pack: running orders with blank result columns, every
+// bracket and performance order, and athletes by club, to carry on if the site goes down.
+router.get('/competitions/:id(\\d+)/paper-pack.pdf', (req, res) => {
+  const { db } = req.app.locals;
+  const competition = req.competition;
+  const eventDates = getEventDates(db, competition.id);
+  const programme = competitionProgramme(db, competition);
+  const orders = runningOrders({
+    bouts: hasKyorugi(competition) ? listBouts(db, competition.id) : [],
+    poomsaeItems: hasPoomsae(competition) ? poomsaeCourtItems(db, competition) : [],
+    freeMode: competition.court_mode === 'free',
+    poomsaeFirst: competition.court_order === 'poomsae',
+    dayLabel: (day) => (eventDates[day - 1] ? `${day} (${formatDay(eventDates[day - 1])})` : String(day)),
+  });
+  req.logActivity('paper_pack.downloaded', `Downloaded the paper pack for ${competition.name}`);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="paper-pack-competition-${competition.id}.pdf"`);
+  return writePaperPack(res, {
+    competition,
+    dateLabel: formatEventDates(eventDates),
+    printedAt: new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
+    orders,
+    programme,
+    clubs: athletesByClub(programme),
   });
 });
 
