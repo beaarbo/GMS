@@ -69,7 +69,7 @@ Consent
 Coaches must have the consent of each athlete, or of a parent or guardian for an athlete under 18, before entering the athlete's details.
 
 Where it is stored
-The site and its database are hosted by Railway. Emails are sent through an email delivery service, and backup copies may be kept with a storage provider. These services may store data outside Singapore. We use them only for running this site, and choose providers that protect personal data to a standard comparable to the PDPA.
+The site and its database run on the organiser's own server in Singapore. Visitors reach it through Cloudflare, which passes the traffic on without keeping the site's data. Emails are sent through an email delivery service, and backup copies may be kept with a storage provider. Cloudflare and these services may handle data outside Singapore. We use them only for running this site, and choose providers that protect personal data to a standard comparable to the PDPA.
 
 How long we keep it
 - Athlete cards can be deleted automatically a set time after the athlete's last competition.

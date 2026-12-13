@@ -188,6 +188,14 @@ function createApp({
   const keptStatic = express.static(publicDir, { maxAge: '365d', immutable: true });
   app.use((req, res, next) => (req.query.v ? keptStatic(req, res, next) : next()));
   app.use(express.static(publicDir));
+  // Everything below is built per request, often for one account. Unless a route says
+  // otherwise, no shared cache may keep it: Cloudflare (in front of the home server) caches
+  // any .pdf, .csv or .xlsx address that doesn't say so, and would hand one club's bout list,
+  // or an admin's athlete cards, to the next person asking for the same address.
+  app.use((req, res, next) => {
+    res.setHeader('Cache-Control', 'private, no-cache');
+    next();
+  });
   // The QR decoder for the weigh-in's Scan card, for browsers without BarcodeDetector.
   app.get('/vendor/jsQR.js', (req, res) => res.sendFile(require.resolve('jsqr/dist/jsQR.js'), { maxAge: '7d' }));
   // Proves the GMS Android app (android/) belongs to this site, so Android opens it full

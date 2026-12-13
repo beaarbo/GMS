@@ -11,7 +11,7 @@ Game Management System: registration for taekwondo competitions, kyorugi (sparri
 - OS: Windows 11
 - Shell: PowerShell 5.1 (no `&&` or `||`; chain commands with `;`)
 - Git is installed at `C:\Program Files\Git\cmd\git.exe`, and the repo's default branch is `main`. Docker is not installed, so the `Dockerfile` hasn't been built here.
-- Deploy target: Railway, from the GitHub repo, with a volume at `/data`. Every push to `main` redeploys. See the README's "Deploy it" section for the environment variables.
+- Live site: https://gmstkd.org, on the organiser's home PC in Singapore (a separate clone at `C:\gms`, settings in its `.env`, data in `C:\gms-data`, reached through a Cloudflare Tunnel, started by the Task Scheduler tasks "GMS site" and "GMS tunnel"). A push to `main` does not update it: stop the task, `git pull`, `npm ci --omit=dev`, start it. Railway (a volume at `/data`, redeploying on every push) is the older host; the README's "Deploy it" lists the environment variables. Because Cloudflare caches any `.pdf`, `.csv` or `.xlsx` address that doesn't say otherwise, app.js makes every dynamic answer `private, no-cache` unless the route sets its own `Cache-Control`.
 
 ## Commands
 

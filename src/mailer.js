@@ -53,7 +53,7 @@ function parseSender(from) {
 function explainMailError({ code, responseCode, status, provider, error = '' }) {
   const message = String(error);
   if (code === 'NOT_CONFIGURED') {
-    return 'Email is not set up. On Railway, add BREVO_API_KEY (or RESEND_API_KEY) and MAIL_FROM to the service\'s Variables and redeploy. SMTP settings work on hosts that allow outgoing email.';
+    return 'Email is not set up. Add BREVO_API_KEY (or RESEND_API_KEY) and MAIL_FROM to the server\'s settings (the .env file, or the host\'s variables) and restart it. SMTP settings work on hosts that allow outgoing email.';
   }
   if (provider) {
     const name = API_PROVIDERS[provider] ? API_PROVIDERS[provider].label : 'The email service';
@@ -75,7 +75,7 @@ function explainMailError({ code, responseCode, status, provider, error = '' }) 
   if (['ETIMEDOUT', 'ECONNECTION', 'ECONNREFUSED'].includes(code) || /timeout|timed out|ETIMEDOUT|ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH/i.test(message)) {
     return provider
       ? 'The server could not reach the email service. Try again in a minute; if it keeps failing, check the service\'s status page.'
-      : 'The server could not reach the mail server. The host or port may be wrong, but most often the host blocks outgoing email (SMTP), as Railway does on some plans. Send through an email service over HTTPS instead: set BREVO_API_KEY (or RESEND_API_KEY) and MAIL_FROM, and redeploy.';
+      : 'The server could not reach the mail server. The host or port may be wrong, but most often the host blocks outgoing email (SMTP), as Railway does on some plans. Send through an email service over HTTPS instead: set BREVO_API_KEY (or RESEND_API_KEY) and MAIL_FROM, and restart the server.';
   }
   if (code === 'EDNS' || /ENOTFOUND|getaddrinfo/i.test(message)) return 'The mail server\'s name could not be found. Check SMTP_HOST for typos, for example smtp.gmail.com.';
   if (code === 'ESOCKET' || /ssl|tls|wrong version number/i.test(message)) {
