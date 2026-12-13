@@ -2,6 +2,6 @@
     and placeholder for another list (Competitions filters itself), and scope ('clubs') for ?in=. %>
 <form class="search-box" method="get" action="<%= locals.action || '/admin/search' %>" role="search">
   <% if (locals.scope && scope !== 'all') { %><input type="hidden" name="in" value="<%= scope %>"><% } %>
-  <input name="q" type="search" value="<%= locals.q || '' %>" placeholder="<%= locals.placeholder || 'Competition, club or athlete' %>" aria-label="<%= locals.placeholder || 'Search competitions, clubs and athletes' %>" maxlength="100">
-  <button class="btn secondary" type="submit">Search</button>
+  <input name="q" type="search" value="<%= locals.q || '' %>" placeholder="<%= t(locals.placeholder || 'Competition, club or athlete') %>" aria-label="<%= t(locals.placeholder || 'Search competitions, clubs and athletes') %>" maxlength="100">
+  <button class="btn secondary" type="submit"><%= t('Search') %></button>
 </form>

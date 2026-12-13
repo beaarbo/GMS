@@ -261,7 +261,7 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
 function taSheetNotice(req, registrationId) {
   const bout = taSheetBouts(req.app.locals.db, req.competition)
     .find((b) => !b.ta_printed_at && [b.blue_registration_id, b.red_registration_id].includes(registrationId));
-  if (bout) req.flash('success', `Both athletes for Bout ${bout.bout_number} (Court ${bout.court}) are ready: print its TA sheet under TA sheets.`);
+  if (bout) req.flash('success', req.t('Both athletes for Bout {bout_number} (Court {court}) are ready: print its TA sheet under TA sheets.', { bout_number: (bout.bout_number), court: (bout.court) }));
 }
 
 // The weigh-in page's live stream: a "change" whenever the competition changes, so its
@@ -312,7 +312,7 @@ router.post('/competitions/:id(\\d+)/weigh-in/:regId(\\d+)/inspection', (req, re
   const inspected = req.body.inspected === '1';
   const result = recordInspection(db, req.competition, registrationId, inspected);
   const name = `${athlete.first_name} ${athlete.last_name}`;
-  if (!result.ok) req.flash('error', `${name}: ${result.error}`);
+  if (!result.ok) req.flash('error', req.t('{name}: {error}', { name: (name), error: (result.error) }));
   else {
     req.logActivity(inspected ? 'weighin.inspected' : 'weighin.inspection_cleared', `${inspected ? 'Ticked' : 'Cleared'} the inspection of ${name} (${athlete.club}): ${req.competition.name}`, req.competition.id);
     req.flash('success', inspected ? `${name} passed inspection.` : `Inspection cleared for ${name}.`);
@@ -340,7 +340,7 @@ router.post('/competitions/:id(\\d+)/weigh-in/:regId(\\d+)', (req, res) => {
   // athlete's last check found them lighter than it, never heavier.
   const mayKeep = decision && decision.competitionId === req.competition.id && decision.registrationId === registrationId && decision.lighter;
   if (req.body.action === 'keep' && !mayKeep) {
-    req.flash('error', `${athlete.first_name} ${athlete.last_name}: weigh them again first.`);
+    req.flash('error', req.t('{first_name} {last_name}: weigh them again first.', { first_name: (athlete.first_name), last_name: (athlete.last_name) }));
     return res.redirect(back);
   }
 
@@ -352,7 +352,7 @@ router.post('/competitions/:id(\\d+)/weigh-in/:regId(\\d+)', (req, res) => {
   const name = `${athlete.first_name} ${athlete.last_name}`;
   const who = `${name} (${athlete.club})`;
   if (!result.ok) {
-    req.flash('error', `${name}: ${result.error}`);
+    req.flash('error', req.t('{name}: {error}', { name: (name), error: (result.error) }));
     return res.redirect(back);
   }
   const log = (summary) => req.logActivity('weighin.recorded', summary, req.competition.id);
@@ -381,28 +381,26 @@ router.post('/competitions/:id(\\d+)/weigh-in/:regId(\\d+)', (req, res) => {
       break;
     case 'kept':
       log(`${who} weighed in under ${result.weightClass} and stays in it`);
-      req.flash('success', `${name} stays in ${result.weightClass}.`);
+      req.flash('success', req.t('{name} stays in {weightClass}.', { name: (name), weightClass: (result.weightClass) }));
       taSheetNotice(req, registrationId);
       break;
     case 'passed':
       log(`${who} made weight for ${result.weightClass}`);
-      req.flash('success', `${name} made weight for ${result.weightClass}.`);
+      req.flash('success', req.t('{name} made weight for {weightClass}.', { name: (name), weightClass: (result.weightClass) }));
       taSheetNotice(req, registrationId);
       break;
     case 'moved':
       log(`Moved ${who} from ${result.from} to ${result.to} at weigh-in`);
-      req.flash('success', `${name} moved to ${result.to}.`);
+      req.flash('success', req.t('{name} moved to {to}.', { name: (name), to: (result.to) }));
       taSheetNotice(req, registrationId);
       break;
     case 'no_show':
     case 'disqualify':
       log(`${result.outcome === 'no_show' ? 'Marked' : 'Disqualified'} ${who}${result.outcome === 'no_show' ? ' as a no-show' : ''} at weigh-in`);
       result.walkovers.forEach((item) => logWalkover(req, db, item));
-      req.flash('success', `${name} ${result.outcome === 'no_show' ? 'marked as a no-show' : 'disqualified'}. ${
-        !result.drawn ? "They won't be drawn."
-          : result.walkovers.length > 0 ? 'Their opponent gets a walkover.'
-            : 'Their opponent gets a walkover once they are known.'
-      }`);
+      req.flash('success', req.t('{name} {value}. {value2}', { name: (name), value: (result.outcome === 'no_show' ? req.t('marked as a no-show') : req.t('disqualified')), value2: (!result.drawn ? req.t("They won't be drawn.")
+          : result.walkovers.length > 0 ? req.t('Their opponent gets a walkover.')
+            : req.t('Their opponent gets a walkover once they are known.')) }));
       break;
     default:
       log(`Undid the weigh-in for ${who}${result.backTo ? `, back to ${result.backTo}` : ''}`);
@@ -520,7 +518,7 @@ router.post('/competitions/:id(\\d+)/calls', (req, res) => {
       const text = callText({ division_key: key, label: called.label, court: called.court });
       req.logActivity('bouts.called', `Called ${text}, day ${day}: ${req.competition.name}`, req.competition.id);
       tellCoaches(req, { day, division_key: clean(key, 60), stage, court: called.court });
-      req.flash('success', `Called ${text}.`);
+      req.flash('success', req.t('Called {text}.', { text: (text) }));
     }
     return res.redirect(callsPath(req.competition, Number.isInteger(day) ? day : null));
   }
@@ -532,7 +530,7 @@ router.post('/competitions/:id(\\d+)/calls', (req, res) => {
     const call = { from_number: number(req.body.from), to_number: number(req.body.to), court: number(req.body.court || 0) };
     req.logActivity('bouts.called', `Called ${callText(call)}, day ${day}: ${req.competition.name}`, req.competition.id);
     tellCoaches(req, { ...call, day });
-    req.flash('success', `Called ${callText(call)}.`);
+    req.flash('success', req.t('Called {value}.', { value: (callText(call)) }));
   }
   return res.redirect(callsPath(req.competition, Number.isInteger(day) ? day : null));
 });
@@ -652,7 +650,7 @@ router.post('/competitions/:id(\\d+)/mat/:day(\\d+)/:court(\\d+)/load', (req, re
   if (!result.ok) req.flash('error', result.error);
   else {
     req.logActivity('bout.loaded', `Loaded Bout ${result.bout.bout_number} (${result.bout.blue} vs ${result.bout.red}) onto Court ${court}${boutId ? ' from its TA sheet' : ''}`, req.competition.id);
-    req.flash('success', `Bout ${result.bout.bout_number} is on Court ${court}.`);
+    req.flash('success', req.t('Bout {bout_number} is on Court {court}.', { bout_number: (result.bout.bout_number), court: (court) }));
   }
   return res.redirect(loadMatPath(req));
 });
@@ -663,7 +661,7 @@ router.post('/competitions/:id(\\d+)/mat/:day(\\d+)/:court(\\d+)/unload', (req, 
   if (!result.ok) req.flash('error', result.error);
   else {
     req.logActivity('bout.unloaded', `Put Bout ${result.bout.bout_number} back to wait for a court (it was on Court ${result.bout.court})`, req.competition.id);
-    req.flash('success', `Bout ${result.bout.bout_number} is waiting for a court again.`);
+    req.flash('success', req.t('Bout {bout_number} is waiting for a court again.', { bout_number: (result.bout.bout_number) }));
   }
   return res.redirect(loadMatPath(req));
 });
@@ -732,7 +730,7 @@ router.post('/competitions/:id(\\d+)/poomsae/mat/:day(\\d+)/:court(\\d+)/load', 
   if (!result.ok) req.flash('error', result.error);
   else {
     req.logActivity('poomsae.loaded', `Loaded ${unitName(result.unit)} onto Court ${court}${req.body.unit ? ' from its division sheet' : fighterId ? ' from an athlete card' : ''}`, req.competition.id);
-    req.flash('success', `${unitName(result.unit)} is on Court ${court}.`);
+    req.flash('success', req.t('{value} is on Court {court}.', { value: (unitName(result.unit)), court: (court) }));
   }
   return res.redirect(poomsaeMatPath(req));
 });
@@ -743,7 +741,7 @@ router.post('/competitions/:id(\\d+)/poomsae/mat/:day(\\d+)/:court(\\d+)/unload'
   if (!result.ok) req.flash('error', result.error);
   else {
     req.logActivity('poomsae.unloaded', `Put ${unitName(result.unit)} back to wait for a court`, req.competition.id);
-    req.flash('success', `${unitName(result.unit)} is waiting for a court again.`);
+    req.flash('success', req.t('{value} is waiting for a court again.', { value: (unitName(result.unit)) }));
   }
   return res.redirect(poomsaeMatPath(req));
 });
@@ -963,7 +961,7 @@ router.post('/competitions/:id(\\d+)/poomsae/division', requireRole('admin'), (r
   const day = dayText === '' ? null : Number(dayText);
   const days = getEventDates(db, competition.id).length;
   if (cut !== null && !(Number.isInteger(cut) && cut >= 2 && cut <= MAX_CUT)) {
-    req.flash('error', `Enter a cut from 2 to ${MAX_CUT}, or leave it blank for the competition's.`);
+    req.flash('error', req.t('Enter a cut from 2 to {MAX_CUT}, or leave it blank for the competition\'s.', { MAX_CUT: (MAX_CUT) }));
   } else if (day !== null && !(Number.isInteger(day) && day >= 1 && day <= days)) {
     req.flash('error', 'Choose one of the competition days.');
   } else {
@@ -976,7 +974,7 @@ router.post('/competitions/:id(\\d+)/poomsae/division', requireRole('admin'), (r
         result.day ? `day ${result.day}` : 'any day',
       ].filter(Boolean);
       req.logActivity('poomsae.division', `Set ${result.title} to ${parts.join(', ')}: ${competition.name}`, competition.id);
-      req.flash('success', `${result.title} saved.${result.kept ? ' Its format stays as it was, because it has a performance list, scores or a bracket.' : ''}`);
+      req.flash('success', req.t('{title} saved.{value}', { title: (result.title), value: (result.kept ? req.t(' Its format stays as it was, because it has a performance list, scores or a bracket.') : '') }));
     }
   }
   return res.redirect(sharedPageReturn(req, `division-${key}`));
@@ -1006,7 +1004,7 @@ router.post('/competitions/:id(\\d+)/poomsae/designated', requireRole('admin'), 
   if (!group) return notFound(res);
   saveDesignatedPoomsae(db, req.competition.id, group.id, names);
   req.logActivity('poomsae.designated', `Set the designated poomsae for ${group.name} to ${names.join(', ') || 'none'}: ${req.competition.name}`, req.competition.id);
-  req.flash('success', `Designated poomsae for ${group.name} saved.${names.length < 2 ? ' Add at least two before drawing.' : ''}`);
+  req.flash('success', req.t('Designated poomsae for {name} saved.{value}', { name: (group.name), value: (names.length < 2 ? req.t(' Add at least two before drawing.') : '') }));
   return res.redirect(sharedPageReturn(req, 'designated-poomsae'));
 });
 
@@ -1049,7 +1047,7 @@ router.post('/competitions/:id(\\d+)/poomsae/order', requireRole('admin'), (req,
   if (!result.ok) req.flash('error', result.error);
   else {
     result.titles.forEach((title) => req.logActivity('poomsae.order', `Drew the poomsae performance order for ${title}: ${req.competition.name}`, req.competition.id));
-    req.flash('success', `${result.titles.length} performance list${result.titles.length === 1 ? '' : 's'} made in a random order and timed.`);
+    req.flash('success', result.titles.length === 1 ? req.t('{length} performance list made in a random order and timed.', { length: (result.titles.length) }) : req.t('{length} performance lists made in a random order and timed.', { length: (result.titles.length) }));
   }
   return res.redirect(sharedPageReturn(req));
 });
@@ -1085,7 +1083,7 @@ router.post('/competitions/:id(\\d+)/poomsae/publish', requireRole('admin'), (re
   db.prepare(`UPDATE competitions SET ${stage.column} = datetime('now') WHERE id = ?`).run(req.competition.id);
   notifyPoomsaePublished(notify, req.competition, stage.what);
   req.logActivity('poomsae.published', `Published the poomsae ${stage.what} for ${req.competition.name}`, req.competition.id);
-  req.flash('success', `Poomsae ${stage.label} published for everyone to see. Coaches with entries have been emailed.`);
+  req.flash('success', req.t('Poomsae {label} published for everyone to see. Coaches with entries have been emailed.', { label: (stage.label) }));
   return res.redirect(sharedPageReturn(req));
 });
 
@@ -1094,7 +1092,7 @@ router.post('/competitions/:id(\\d+)/poomsae/unpublish', requireRole('admin'), (
   if (!stage) return notFound(res);
   req.app.locals.db.prepare(`UPDATE competitions SET ${stage.column} = NULL WHERE id = ?`).run(req.competition.id);
   req.logActivity('poomsae.unpublished', `Hid the poomsae ${stage.what} for ${req.competition.name}`, req.competition.id);
-  req.flash('success', `Poomsae ${stage.label} hidden.`);
+  req.flash('success', req.t('Poomsae {label} hidden.', { label: (stage.label) }));
   return res.redirect(sharedPageReturn(req));
 });
 
@@ -1136,7 +1134,7 @@ router.post('/competitions/:id(\\d+)/poomsae/draw', requireRole('admin'), (req, 
       req.logActivity('poomsae.bracket_drawn', `Drew the poomsae bracket for ${result.title} (${result.entrants} entries): ${competition.name}`, competition.id);
     } else req.flash('error', result.error);
   });
-  if (drawn > 0) req.flash('success', `${drawn} bracket${drawn === 1 ? '' : 's'} drawn.`);
+  if (drawn > 0) req.flash('success', drawn === 1 ? req.t('{drawn} bracket drawn.', { drawn: (drawn) }) : req.t('{drawn} brackets drawn.', { drawn: (drawn) }));
   return res.redirect(sharedPageReturn(req));
 });
 
@@ -1190,7 +1188,7 @@ router.post('/competitions/:id(\\d+)/poomsae/review', requireRole('admin'), (req
     const unchecked = uncheckedCards(db, targets.flatMap((e) => e.athletes.map((a) => a.id)));
     const blocked = targets.filter((e) => e.status !== 'approved' && e.athletes.some((a) => unchecked.has(a.id)));
     if (blocked.length > 0) {
-      req.flash('error', `${blocked.length} poomsae entr${blocked.length === 1 ? 'y has an athlete' : 'ies have athletes'} whose card hasn't been checked yet, so ${blocked.length === 1 ? 'it wasn\'t' : 'they weren\'t'} approved. Use Check cards.`);
+      req.flash('error', blocked.length === 1 ? req.t("1 poomsae entry has an athlete whose card hasn't been checked yet, so that entry wasn't approved. Use Check cards.") : req.t("{length} poomsae entries have athletes whose card hasn't been checked yet, so those entries weren't approved. Use Check cards.", { length: blocked.length }));
       targets = targets.filter((e) => !blocked.includes(e));
     }
   }
@@ -1198,7 +1196,7 @@ router.post('/competitions/:id(\\d+)/poomsae/review', requireRole('admin'), (req
   const changed = [];
   targets.forEach((entry) => {
     const result = reviewPoomsae(db, competition.id, entry.id, decision, clean(req.body[`note_${entry.id}`], 300));
-    if (!result.ok) req.flash('error', `${entry.names}: ${result.error}`);
+    if (!result.ok) req.flash('error', req.t('{names}: {error}', { names: (entry.names), error: (result.error) }));
     else if (result.changed) {
       const note = clean(req.body[`note_${entry.id}`], 300);
       changed.push({ ...entry, review_note: decision === 'rejected' ? note : '' });
@@ -1212,8 +1210,8 @@ router.post('/competitions/:id(\\d+)/poomsae/review', requireRole('admin'), (req
   });
   notifyPoomsaeDecisions(notify, competition, changed, decision);
   if (changed.length > 0) {
-    const verb = { approved: 'approved', rejected: 'rejected', pending: 'moved back to pending' }[decision];
-    req.flash('success', `${changed.length} poomsae entr${changed.length === 1 ? 'y' : 'ies'} ${verb}.`);
+    const verb = req.t({ approved: 'approved', rejected: 'rejected', pending: 'moved back to pending' }[decision]);
+    req.flash('success', changed.length === 1 ? req.t('1 poomsae entry {verb}.', { verb }) : req.t('{length} poomsae entries {verb}.', { length: changed.length, verb }));
   }
   return res.redirect(sharedPageReturn(req));
 });
@@ -1226,9 +1224,9 @@ router.post('/competitions/:id(\\d+)/poomsae/:entryId(\\d+)/score', (req, res) =
   const parsed = req.body.action === 'clear' ? { ok: true, score: null, marks: null } : readScore(req.body, req.competition.poomsae_judges);
   const result = parsed.ok ? recordPoomsaeScore(db, req.competition, entry.id, parsed.score, parsed.marks) : parsed;
   if (!result.ok) {
-    req.flash('error', `${entry.names}: ${result.error}`);
+    req.flash('error', req.t('{names}: {error}', { names: (entry.names), error: (result.error) }));
   } else if (parsed.score !== entry.score || parsed.marks) {
-    if (req.body.action === 'clear') req.flash('success', `Score undone for ${entry.names}.`);
+    if (req.body.action === 'clear') req.flash('success', req.t('Score undone for {names}.', { names: (entry.names) }));
     const was = entry.score === null ? '' : `, changed from ${formatScore(entry.score)}`;
     const judges = parsed.marks ? ` (judges ${parsed.marks.map(formatScore).join(', ')})` : '';
     const summary = parsed.score === null
@@ -1269,13 +1267,13 @@ router.post(`${performancePath}/call`, (req, res) => {
     ? { penalty: String(req.body.penalty), remove: req.body.remove === '1' }
     : { warning: req.body.warning === '-1' ? -1 : 1 };
   const result = recordPerformanceCall(db, req.competition, entryId, boutId, call);
-  if (!result.ok) req.flash('error', `${name}: ${result.error}`);
+  if (!result.ok) req.flash('error', req.t('{name}: {error}', { name: (name), error: (result.error) }));
   else {
     const what = call.penalty
       ? `${call.remove ? 'Took back' : 'Gave'} the penalty "${POOMSAE_PENALTIES[call.penalty].label}" (−${POOMSAE_PENALTIES[call.penalty].points})`
       : `${call.warning > 0 ? 'Gave' : 'Took back'} a warning (now ${result.state.warnings})`;
     req.logActivity('poomsae.call', `${what} for ${name}${boutId ? ` in bout id ${boutId}` : ''}`, req.competition.id);
-    if (result.state.disqualified && call.warning > 0) req.flash('success', `${name} has ${WARNINGS_TO_DISQUALIFY} warnings and is disqualified.`);
+    if (result.state.disqualified && call.warning > 0) req.flash('success', req.t('{name} has {WARNINGS_TO_DISQUALIFY} warnings and is disqualified.', { name: (name), WARNINGS_TO_DISQUALIFY: (WARNINGS_TO_DISQUALIFY) }));
   }
   return res.redirect(poomsaeMatReturn(req) || sharedPageReturn(req, `result-entry-${entryId}`));
 });
@@ -1286,10 +1284,10 @@ router.post(`${performancePath}/clear-judge`, (req, res) => {
   if (!name) return notFound(res);
   const judge = Number(req.body.judge);
   const result = clearJudgeSheets(db, req.competition, Number(req.params.entryId), Number(req.params.boutId), judge);
-  if (!result.ok) req.flash('error', `${name}: ${result.error}`);
+  if (!result.ok) req.flash('error', req.t('{name}: {error}', { name: (name), error: (result.error) }));
   else {
     req.logActivity('poomsae.sheet_cleared', `Cleared judge ${judge}'s sheet for ${name}, so they can send it again`, req.competition.id);
-    req.flash('success', `Judge ${judge} can send their sheet for ${name} again.`);
+    req.flash('success', req.t('Judge {judge} can send their sheet for {name} again.', { judge: (judge), name: (name) }));
   }
   return res.redirect(poomsaeMatReturn(req) || sharedPageReturn(req));
 });

@@ -1,35 +1,35 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
-    <h1>News</h1>
-    <p class="sub">Post updates for coaches and visitors. <a href="/news">View the News page</a></p>
+    <h1><%= t('News') %></h1>
+    <p class="sub"><%= t('Post updates for coaches and visitors.') %> <a href="/news"><%= t('View the News page') %></a></p>
   </div>
-  <a class="btn" href="/admin/news/new">New post</a>
+  <a class="btn" href="/admin/news/new"><%= t('New post') %></a>
 </div>
 
 <section class="card">
   <% if (posts.length === 0) { %>
-    <p class="empty">No posts yet. Write the first one to share an update.</p>
+    <p class="empty"><%= t('No posts yet. Write the first one to share an update.') %></p>
   <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Post</th><th>Who can see it</th><th>Posted</th><th></th></tr></thead>
+        <thead><tr><th><%= t('Post') %></th><th><%= t('Who can see it') %></th><th><%= t('Posted') %></th><th></th></tr></thead>
         <tbody>
           <% posts.forEach((post) => { %>
             <tr>
               <td>
-                <a href="/news/<%= post.id %>"><strong><%= post.title %></strong></a>
-                <% if (post.pinned) { %> <span class="badge open">Pinned</span><% } %>
+                <a href="/news/<%= post.id %>"><strong><%= tLabel(post.title) %></strong></a>
+                <% if (post.pinned) { %> <span class="badge open"><%= t('Pinned') %></span><% } %>
               </td>
-              <td><%= newsAudiences[post.audience] %></td>
-              <td class="nowrap"><%= postDate(post.created_at) %><% if (post.author) { %><br><span class="hint"><%= post.author %></span><% } %></td>
+              <td><%= tLabel(newsAudiences[post.audience]) %></td>
+              <td class="nowrap"><%= tLabel(postDate(post.created_at)) %><% if (post.author) { %><br><span class="hint"><%= tLabel(post.author) %></span><% } %></td>
               <td>
                 <div class="actions">
-                  <a class="btn secondary small" href="/admin/news/<%= post.id %>/edit">Edit</a>
-                  <form method="post" action="/admin/news/<%= post.id %>/delete" data-confirm="Delete “<%= post.title %>”? This cannot be undone.">
+                  <a class="btn secondary small" href="/admin/news/<%= post.id %>/edit"><%= t('Edit') %></a>
+                  <form method="post" action="/admin/news/<%= post.id %>/delete" data-confirm="<%= t('Delete “{title}”? This cannot be undone.', { title: post.title }) %>">
                     <input type="hidden" name="_csrf" value="<%= csrf %>">
-                    <button class="btn danger small" type="submit">Delete</button>
+                    <button class="btn danger small" type="submit"><%= t('Delete') %></button>
                   </form>
                 </div>
               </td>

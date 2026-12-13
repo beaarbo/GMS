@@ -4,41 +4,41 @@
   <div class="title-row">
     <%- include('../partials/comp_logo', { competition, size: 'lg' }) %>
     <div>
-      <h1>Logo and files</h1>
-      <p class="sub"><%= competition.name %> · <a href="/competitions/<%= competition.id %>">View the competition page</a></p>
+      <h1><%= t('Logo and files') %></h1>
+      <p class="sub"><%= tLabel(competition.name) %> · <a href="/competitions/<%= competition.id %>"><%= t('View the competition page') %></a></p>
     </div>
   </div>
 </div>
-<% if (error) { %><div class="notice error" role="alert"><%= error %></div><% } %>
+<% if (error) { %><div class="notice error" role="alert"><%= tLabel(error) %></div><% } %>
 
 <section class="card">
-  <h2>Logo</h2>
+  <h2><%= t('Logo') %></h2>
   <% if (!hasLogo) { %>
-    <div class="notice info">Every competition needs a logo before it can be published.</div>
+    <div class="notice info"><%= t('Every competition needs a logo before it can be published.') %></div>
   <% } %>
   <form method="post" action="/admin/competitions/<%= competition.id %>/logo" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="field">
-      <label for="logo"><%= hasLogo ? 'Replace the logo' : 'Choose a logo' %></label>
+      <label for="logo"><%= tLabel(hasLogo ? t('Replace the logo') : t('Choose a logo')) %></label>
       <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" required data-logo-preview="logo-preview" data-logo-name="<%= competition.name %>">
-      <p class="hint">JPG, PNG or WebP, up to 1 MB. A square picture works best.</p>
+      <p class="hint"><%= t('JPG, PNG or WebP, up to 1 MB. A square picture works best.') %></p>
       <div class="logo-preview" id="logo-preview" aria-live="polite" hidden></div>
     </div>
-    <button class="btn" type="submit"><%= hasLogo ? 'Replace logo' : 'Upload logo' %></button>
+    <button class="btn" type="submit"><%= tLabel(hasLogo ? t('Replace logo') : t('Upload logo')) %></button>
   </form>
 </section>
 
 <section class="card" id="photos">
-  <h2>Photos</h2>
-  <p class="sub">Up to <%= maxPhotos %> pictures shown on the competition page, such as the venue or last year's event. Anyone who can see the competition can see them, so think twice before showing children.</p>
+  <h2><%= t('Photos') %></h2>
+  <p class="sub"><%= t('Up to {maxPhotos} pictures shown on the competition page, such as the venue or last year\'s event. Anyone who can see the competition can see them, so think twice before showing children.', { maxPhotos: maxPhotos }) %></p>
   <% if (photos.length > 0) { %>
     <div class="photo-grid">
       <% photos.forEach((photo, i) => { %>
         <div class="photo-tile">
-          <img src="/competitions/<%= competition.id %>/photos/<%= photo.id %>" alt="Photo <%= i + 1 %>" loading="lazy">
-          <form method="post" action="/admin/competitions/<%= competition.id %>/photos/<%= photo.id %>/delete" data-confirm="Remove this photo?">
+          <img src="/competitions/<%= competition.id %>/photos/<%= photo.id %>" alt="<%= t('Photo {value}', { value: (i + 1) }) %>" loading="lazy">
+          <form method="post" action="/admin/competitions/<%= competition.id %>/photos/<%= photo.id %>/delete" data-confirm="<%= t('Remove this photo?') %>">
             <input type="hidden" name="_csrf" value="<%= csrf %>">
-            <button class="btn danger small" type="submit">Remove</button>
+            <button class="btn danger small" type="submit"><%= t('Remove') %></button>
           </form>
         </div>
       <% }) %>
@@ -48,37 +48,37 @@
     <form method="post" action="/admin/competitions/<%= competition.id %>/photos" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="field">
-        <label for="photos-input">Add photos <span class="hint">(<%= photos.length %> of <%= maxPhotos %>)</span></label>
+        <label for="photos-input"><%= t('Add photos') %> <span class="hint"><%= t('({length} of {maxPhotos})', { length: photos.length, maxPhotos: maxPhotos }) %></span></label>
         <input id="photos-input" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required data-photo-preview="photos-preview" data-room="<%= maxPhotos - photos.length %>">
-        <p class="hint">JPG, PNG or WebP, up to 5 MB each. Choose several at once.</p>
+        <p class="hint"><%= t('JPG, PNG or WebP, up to 5 MB each. Choose several at once.') %></p>
         <div class="photo-grid photo-preview" id="photos-preview" aria-live="polite" hidden></div>
       </div>
-      <button class="btn" type="submit">Add photos</button>
+      <button class="btn" type="submit"><%= t('Add photos') %></button>
     </form>
   <% } else { %>
-    <p class="hint">This competition has the most photos it can have. Remove one to add another.</p>
+    <p class="hint"><%= t('This competition has the most photos it can have. Remove one to add another.') %></p>
   <% } %>
 </section>
 
 <section class="card">
-  <h2>Files for clubs</h2>
-  <p class="sub">Attach as many as you need, such as the prospectus, rules or forms. Anyone who can see the competition can download them, so don't attach athletes' personal details.</p>
+  <h2><%= t('Files for clubs') %></h2>
+  <p class="sub"><%= t('Attach as many as you need, such as the prospectus, rules or forms. Anyone who can see the competition can download them, so don\'t attach athletes\' personal details.') %></p>
   <% if (files.length === 0) { %>
-    <p class="empty">No files attached yet.</p>
+    <p class="empty"><%= t('No files attached yet.') %></p>
   <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>File</th><th>Size</th><th>Added</th><th></th></tr></thead>
+        <thead><tr><th><%= t('File') %></th><th><%= t('Size') %></th><th><%= t('Added') %></th><th></th></tr></thead>
         <tbody>
           <% files.forEach((file) => { %>
             <tr>
-              <td><a href="/competitions/<%= competition.id %>/files/<%= file.id %>"><strong><%= file.title %></strong></a><br><span class="hint"><%= file.filename %></span></td>
-              <td class="nowrap"><%= fileSize(file.size) %></td>
-              <td class="nowrap"><%= postDate(file.uploaded_at) %></td>
+              <td><a href="/competitions/<%= competition.id %>/files/<%= file.id %>"><strong><%= tLabel(file.title) %></strong></a><br><span class="hint"><%= tLabel(file.filename) %></span></td>
+              <td class="nowrap"><%= tLabel(fileSize(file.size)) %></td>
+              <td class="nowrap"><%= tLabel(postDate(file.uploaded_at)) %></td>
               <td>
-                <form method="post" action="/admin/competitions/<%= competition.id %>/files/<%= file.id %>/delete" data-confirm="Remove <%= file.title %>?">
+                <form method="post" action="/admin/competitions/<%= competition.id %>/files/<%= file.id %>/delete" data-confirm="<%= t('Remove {title}?', { title: file.title }) %>">
                   <input type="hidden" name="_csrf" value="<%= csrf %>">
-                  <button class="btn danger small" type="submit">Remove</button>
+                  <button class="btn danger small" type="submit"><%= t('Remove') %></button>
                 </form>
               </td>
             </tr>
@@ -87,21 +87,21 @@
       </table>
     </div>
   <% } %>
-  <h3>Attach a file</h3>
+  <h3><%= t('Attach a file') %></h3>
   <form method="post" action="/admin/competitions/<%= competition.id %>/files" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-row">
       <div class="field">
-        <label for="file-title">Title <span class="hint">(optional)</span></label>
-        <input id="file-title" name="title" maxlength="120" placeholder="For example: Competition prospectus">
+        <label for="file-title"><%= t('Title') %> <span class="hint"><%= t('(optional)') %></span></label>
+        <input id="file-title" name="title" maxlength="120" placeholder="<%= t('For example: Competition prospectus') %>">
       </div>
       <div class="field">
-        <label for="file">File</label>
+        <label for="file"><%= t('File') %></label>
         <input id="file" name="file" type="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp" required>
       </div>
     </div>
-    <p class="hint">PDF, Word (.docx), Excel (.xlsx), JPG, PNG or WebP, up to 10 MB each. Without a title, the file name is used.</p>
-    <button class="btn" type="submit">Attach file</button>
+    <p class="hint"><%= t('PDF, Word (.docx), Excel (.xlsx), JPG, PNG or WebP, up to 10 MB each. Without a title, the file name is used.') %></p>
+    <button class="btn" type="submit"><%= t('Attach file') %></button>
   </form>
 </section>
 <%- include('../partials/bottom') %>

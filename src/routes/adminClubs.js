@@ -46,9 +46,9 @@ async function deliverPassword(req, { email, name, club, password }) {
   const { notify } = req.app.locals;
   if (notify.mailer.configured) {
     await sendClubAccountInvite(notify, { email, name, club, password });
-    req.flash('success', `${name} logs in with ${email}. Its one-time password was emailed there; it must choose its own when it first logs in.`);
+    req.flash('success', req.t('{name} logs in with {email}. Its one-time password was emailed there; it must choose its own when it first logs in.', { name: (name), email: (email) }));
   } else {
-    req.flash('success', `${name} logs in with ${email} and the one-time password ${password}. Email isn't set up, so pass it on yourself; it isn't shown again. It must choose its own password when it first logs in.`);
+    req.flash('success', req.t('{name} logs in with {email} and the one-time password {password}. Email isn\'t set up, so pass it on yourself; it isn\'t shown again. It must choose its own password when it first logs in.', { name: (name), email: (email), password: (password) }));
   }
 }
 
@@ -97,7 +97,7 @@ router.post('/', wrap(async (req, res) => {
   const clubId = createClub(db, values);
   if (logo) saveClubIcon(db, clubId, { data: req.file.buffer, contentType: logo.contentType, userId: req.user.id });
   req.logActivity('club.created', `Created club ${values.name}${values.country ? ` (${values.country})` : ''}`);
-  req.flash('success', `${values.name} created. Coaches can now apply to join it.`);
+  req.flash('success', req.t('{name} created. Coaches can now apply to join it.', { name: (values.name) }));
   await openClubAccount(req, clubId);
   return res.redirect('/admin/clubs');
 }));
@@ -194,7 +194,7 @@ function athleteForm(res, club, fighter, { errors = [], status = 200, locked = f
     errors,
     locked,
     home: athletesPath(club),
-    homeLabel: `${club.name} athletes`,
+    homeLabel: res.req.t('{name} athletes', { name: club.name }),
     action: fighter.id ? `${athletesPath(club)}/${fighter.id}` : athletesPath(club),
   });
 }
@@ -209,7 +209,7 @@ router.get('/:id(\\d+)/athletes', (req, res) => {
      FROM fighters f LEFT JOIN fighter_documents d ON d.fighter_id = f.id
      WHERE f.club_id = ? AND f.archived_at IS NULL ORDER BY f.last_name, f.first_name`
   ).all(club.id).map((f) => ({ ...f, entered: hasActiveRegistration(db, f.id), kept: hasEntryHistory(db, f.id) }));
-  return res.render('admin/club_athletes', { title: `${club.name} athletes`, club, athletes });
+  return res.render('admin/club_athletes', { title: req.t('{name} athletes', { name: club.name }), club, athletes });
 });
 
 router.get('/:id(\\d+)/athletes/new', (req, res) => {
@@ -227,7 +227,7 @@ router.post('/:id(\\d+)/athletes', (req, res) => {
      VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank)`
   ).run({ ...values, club_id: club.id });
   req.logActivity('athlete.added', `Added ${values.first_name} ${values.last_name} to ${club.name}`);
-  req.flash('success', `${values.first_name} ${values.last_name} added. The club uploads their card from its Athletes page.`);
+  req.flash('success', req.t('{first_name} {last_name} added. The club uploads their card from its Athletes page.', { first_name: (values.first_name), last_name: (values.last_name) }));
   return res.redirect(athletesPath(club));
 });
 

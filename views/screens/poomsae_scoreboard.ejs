@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <noscript><meta http-equiv="refresh" content="<%= refreshSeconds %>"></noscript>
   <meta name="robots" content="noindex">
-  <title>Court <%= court %> scores · <%= competition.name %></title>
+  <title><%= t('Court {court} scores', { court }) %> · <%= competition.name %></title>
   <link rel="stylesheet" href="<%= asset('/styles.css') %>">
   <script src="<%= asset('/app.js') %>" defer></script>
 </head>
@@ -13,8 +13,8 @@
 <body class="screen" data-live-events="/screens/<%= competition.id %>/poomsae/<%= day %>/<%= court %>/events">
 <header class="screen-head">
   <div>
-    <p class="screen-court">Court <%= court %> · Poomsae scores</p>
-    <p class="screen-sub"><%= competition.name %> · <%= dayLabel %> · Officials only</p>
+    <p class="screen-court"><%= t('Court {court} · Poomsae scores', { court: court }) %></p>
+    <p class="screen-sub"><%= t('{name} · {dayLabel} · Officials only', { name: competition.name, dayLabel: dayLabel }) %></p>
   </div>
   <div class="screen-sub screen-right"><span class="screen-status" id="screen-status" hidden></span></div>
 </header>
@@ -22,32 +22,32 @@
 <main class="screen-main" data-live-part="main">
   <% const f2 = (n) => n.toFixed(2); %>
   <% if (!item) { %>
-    <p class="screen-empty">Nothing to score on this court yet.</p>
+    <p class="screen-empty"><%= t('Nothing to score on this court yet.') %></p>
   <% } else { %>
-    <p class="screen-category"><%= item.kind === 'bout' ? `Bout ${item.number} · ` : '' %><%= item.title %> · <%= live ? 'Judging now' : 'Last result' %></p>
+    <p class="screen-category"><%= tLabel(item.kind === 'bout' ? `Bout ${item.number} · ` : '') %><%= tLabel(item.title) %> · <%= tLabel(live ? t('Judging now') : t('Last result')) %></p>
     <div class="board-result">
       <% sides.forEach((p) => { const s = p.state; const won = item.kind === 'bout' && item.winner && item.winner.registrationId === p.entryId; %>
         <section class="board-side<%= won ? ' winner' : '' %>">
-          <% if (p.side) { %><span class="screen-corner-label <%= p.side %>-text"><%= p.side === 'blue' ? 'Blue' : 'Red' %></span><% } %>
-          <p class="screen-bout"><strong><%= p.name %></strong></p>
-          <p class="screen-sub"><%= p.club %><%= s.disqualified ? ' · Disqualified' : '' %></p>
+          <% if (p.side) { %><span class="screen-corner-label <%= p.side %>-text"><%= tLabel(p.side === 'blue' ? t('Blue') : t('Red')) %></span><% } %>
+          <p class="screen-bout"><strong><%= tLabel(p.name) %></strong></p>
+          <p class="screen-sub"><%= tLabel(p.club) %><%= tLabel(s.disqualified ? t(' · Disqualified') : '') %></p>
           <% p.forms.forEach((form, i) => { %>
             <table class="board-rows judge-rows">
-              <caption><%= s.sheet.forms > 1 ? (item.poomsae && item.poomsae[i] ? item.poomsae[i] : `Poomsae ${i + 1}`) : 'Freestyle' %></caption>
-              <thead><tr><th scope="col">Judge</th><th scope="col"><%= s.sheet.first.label %></th><th scope="col"><%= s.sheet.second.label %></th></tr></thead>
+              <caption><%= tLabel(s.sheet.forms > 1 ? (item.poomsae && item.poomsae[i] ? item.poomsae[i] : `Poomsae ${i + 1}`) : t('Freestyle')) %></caption>
+              <thead><tr><th scope="col"><%= t('Judge') %></th><th scope="col"><%= tLabel(s.sheet.first.label) %></th><th scope="col"><%= tLabel(s.sheet.second.label) %></th></tr></thead>
               <tbody>
                 <% form.rows.forEach((r) => { %>
                   <tr class="<%= r.waiting ? 'judge-waiting' : '' %>">
-                    <th scope="row"><%= r.judge %></th>
-                    <% if (r.waiting) { %><td colspan="2">Waiting</td>
+                    <th scope="row"><%= tLabel(r.judge) %></th>
+                    <% if (r.waiting) { %><td colspan="2"><%= t('Waiting') %></td>
                     <% } else { %>
-                      <td class="<%= form.dropped.first.includes(r.judge) ? 'dropped' : '' %>"><%= f2(r.first) %></td>
-                      <td class="<%= form.dropped.second.includes(r.judge) ? 'dropped' : '' %>"><%= f2(r.second) %></td>
+                      <td class="<%= form.dropped.first.includes(r.judge) ? 'dropped' : '' %>"><%= tLabel(f2(r.first)) %></td>
+                      <td class="<%= form.dropped.second.includes(r.judge) ? 'dropped' : '' %>"><%= tLabel(f2(r.second)) %></td>
                     <% } %>
                   </tr>
                 <% }) %>
                 <% if (s.perForm) { %>
-                  <tr class="board-average"><th scope="row">Average</th><td><%= f2(s.perForm[i].first) %></td><td><%= f2(s.perForm[i].second) %></td></tr>
+                  <tr class="board-average"><th scope="row"><%= t('Average') %></th><td><%= tLabel(f2(s.perForm[i].first)) %></td><td><%= tLabel(f2(s.perForm[i].second)) %></td></tr>
                 <% } %>
               </tbody>
             </table>
@@ -55,14 +55,14 @@
           <% if (s.result) { %>
             <table class="board-rows">
               <% if (s.sheet.forms > 1) { %>
-                <tr><th><%= s.sheet.first.label %></th><td><%= f2(s.result.first) %></td></tr>
-                <tr><th><%= s.sheet.second.label %></th><td><%= f2(s.result.second) %></td></tr>
+                <tr><th><%= tLabel(s.sheet.first.label) %></th><td><%= tLabel(f2(s.result.first)) %></td></tr>
+                <tr><th><%= tLabel(s.sheet.second.label) %></th><td><%= tLabel(f2(s.result.second)) %></td></tr>
               <% } %>
-              <% if (s.result.penalty > 0) { %><tr><th>Penalties</th><td>−<%= f2(s.result.penalty) %></td></tr><% } %>
-              <tr class="total"><th>Total</th><td><%= f2(s.result.score) %></td></tr>
+              <% if (s.result.penalty > 0) { %><tr><th><%= t('Penalties') %></th><td>−<%= tLabel(f2(s.result.penalty)) %></td></tr><% } %>
+              <tr class="total"><th><%= t('Total') %></th><td><%= tLabel(f2(s.result.score)) %></td></tr>
             </table>
           <% } else if (!s.disqualified) { %>
-            <p class="screen-sub"><%= s.sent.reduce((a, b) => a + b, 0) %> of <%= competition.poomsae_judges * s.sheet.forms %> sheets in</p>
+            <p class="screen-sub"><%= t('{value} of {value2} sheets in', { value: (s.sent.reduce((a, b) => a + b, 0)), value2: (competition.poomsae_judges * s.sheet.forms) }) %></p>
           <% } %>
         </section>
       <% }) %>

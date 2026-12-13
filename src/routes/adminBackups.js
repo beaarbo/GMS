@@ -37,9 +37,9 @@ router.post('/offsite', requireOwner, wrap(async (req, res) => {
   const sent = await sendOffsite(notify, dir, newest);
   if (sent.ok) {
     req.logActivity('backup.offsite', `Sent the backup ${newest.name} off-site (${sent.via})`);
-    req.flash('success', `${newest.name} was sent off-site.`);
+    req.flash('success', req.t('{name} was sent off-site.', { name: (newest.name) }));
   } else {
-    req.flash('error', `Not sent off-site: ${sent.error}`);
+    req.flash('error', req.t('Not sent off-site: {error}', { error: (sent.error) }));
   }
   return res.redirect('/admin/backups');
 }));
@@ -55,10 +55,10 @@ router.post('/', wrap(async (req, res) => {
     const backup = await createBackup(db, dir, { kind: 'manual' });
     pruneBackups(dir, keep);
     req.logActivity('backup.created', `Made a backup of the database (${backup.name})`);
-    req.flash('success', `Backup made: ${backup.name}. Download it to keep a copy off the server.`);
+    req.flash('success', req.t('Backup made: {name}. Download it to keep a copy off the server.', { name: (backup.name) }));
   } catch (error) {
     console.error('Backup failed:', error);
-    req.flash('error', `The backup failed: ${error.message}`);
+    req.flash('error', req.t('The backup failed: {message}', { message: (error.message) }));
   }
   return res.redirect('/admin/backups');
 }));
@@ -87,7 +87,7 @@ router.post('/upload', requireOwner, wrap(async (req, res) => {
   const backup = keepUploadedBackup(dir, req.file.path);
   pruneBackups(dir, backupKeep(db, startKeep));
   req.logActivity('backup.uploaded', `Uploaded a backup (${backup.name})`);
-  req.flash('success', `Uploaded as ${backup.name}. Press Restore beside it to replace the site's data with it.`);
+  req.flash('success', req.t('Uploaded as {name}. Press Restore beside it to replace the site\'s data with it.', { name: (backup.name) }));
   return res.redirect('/admin/backups#restore');
 }));
 
@@ -107,7 +107,7 @@ router.post('/restore', requireOwner, wrap(async (req, res) => {
   }
   const problem = backupProblem(file, req.app.locals.db.pragma('user_version', { simple: true }));
   if (problem) {
-    req.flash('error', `${name} can't be restored: ${problem}`);
+    req.flash('error', req.t('{name} can\'t be restored: {problem}', { name: (name), problem: (problem) }));
     return res.redirect('/admin/backups#restore');
   }
   scheduleRestore(dir, name);

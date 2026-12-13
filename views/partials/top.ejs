@@ -49,7 +49,7 @@
     %>
     <% if (!user) { %>
     <%# Visitors: the two public sections, then a way in. Short enough not to need a phone menu. %>
-    <nav class="nav visitor-nav" aria-label="Main">
+    <nav class="nav visitor-nav" aria-label="<%= t('Main') %>">
       <%- link('/', 'Competitions') %>
       <%- link('/news', 'News') %>
       <% if (!['/login', '/register', '/login/code'].includes(currentPath)) { %><a class="btn small topbar-login" href="/login"><%= t('Log in') %></a><% } %>
@@ -57,7 +57,7 @@
     <% } else { %>
     <%# On phones, public/app.js folds the menu behind this button. Without JavaScript the menu stays open. %>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" hidden><span class="nav-toggle-label"><%= t('Menu') %></span><% if (user.role !== 'official' && user.unread > 0) { %><span class="nav-count"><%= user.unread > 99 ? '99+' : user.unread %><span class="visually-hidden"> <%= t('unread notifications') %></span></span><% } %></button>
-    <nav class="nav" id="main-nav" aria-label="Main">
+    <nav class="nav" id="main-nav" aria-label="<%= t('Main') %>">
       <%# Each role's own pages first, then the pages everyone shares, then admin tools. %>
       <% if (user.role === 'admin') { %>
         <%- link('/admin', 'Dashboard') %>

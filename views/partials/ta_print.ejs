@@ -6,12 +6,12 @@
   <form method="post" action="/admin/competitions/<%= competition.id %>/ta-sheets" target="_blank" data-print-pdf class="inline-form">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="hidden" name="bout" value="<%= bout.id %>">
-    <button class="btn secondary<%= locals.small === false ? '' : ' small' %>" type="submit"><%= bout.ta_printed_at ? 'Reprint TA sheet' : 'Print TA sheet' %></button>
+    <button class="btn secondary<%= locals.small === false ? '' : ' small' %>" type="submit"><%= tLabel(bout.ta_printed_at ? t('Reprint TA sheet') : t('Print TA sheet')) %></button>
   </form>
   <form method="post" action="/admin/competitions/<%= competition.id %>/ta-sheets" class="inline-form">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="hidden" name="bout" value="<%= bout.id %>">
     <input type="hidden" name="download" value="1">
-    <button class="btn secondary<%= locals.small === false ? '' : ' small' %>" type="submit">Download</button>
+    <button class="btn secondary<%= locals.small === false ? '' : ' small' %>" type="submit"><%= t('Download') %></button>
   </form>
 </span>

@@ -92,9 +92,9 @@ router.post('/offsite-test', wrap(async (req, res) => {
   const result = await emailBackup(notify, backups.dir, newest);
   if (result.sent) {
     req.logActivity('backup.emailed', `Emailed the backup ${newest.name} off-site`);
-    req.flash('success', `${newest.name} was sent to ${req.site.offsiteBackupEmail}. Check it arrived.`);
+    req.flash('success', req.t('{name} was sent to {offsiteBackupEmail}. Check it arrived.', { name: (newest.name), offsiteBackupEmail: (req.site.offsiteBackupEmail) }));
   } else {
-    req.flash('error', `Not sent: ${result.reason}`);
+    req.flash('error', req.t('Not sent: {reason}', { reason: (result.reason) }));
   }
   return res.redirect('/admin/settings');
 }));

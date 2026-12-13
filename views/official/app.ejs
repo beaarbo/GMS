@@ -1,41 +1,41 @@
 <%- include('../partials/top') %>
 <div class="page-head">
   <div>
-    <h1>GMS Android app</h1>
-    <p class="sub">The site as an app on Android phones and tablets: full screen, with its own icon. It's the same site, logins and data, so it's always up to date.</p>
+    <h1><%= t('GMS Android app') %></h1>
+    <p class="sub"><%= t('The site as an app on Android phones and tablets: full screen, with its own icon. It\'s the same site, logins and data, so it\'s always up to date.') %></p>
   </div>
 </div>
 
 <section class="card">
-  <h2>Install it</h2>
+  <h2><%= t('Install it') %></h2>
   <% if (apk) { %>
-    <p class="stats"><span>Android app <strong>GMS.apk</strong></span><span><strong><%= apk.megabytes %></strong> MB</span><span>Built <strong><%= apk.updated %></strong></span></p>
+    <p class="stats"><span><%= t('Android app') %> <strong><%= t('GMS.apk') %></strong></span><span><strong><%= tLabel(apk.megabytes) %></strong> MB</span><span><%= t('Built') %> <strong><%= tLabel(apk.updated) %></strong></span></p>
     <ol>
-      <li>On the Android phone or tablet, open this page in Chrome and tap <strong>Download the app</strong>.</li>
-      <li>Open the downloaded file. If Android asks, allow Chrome to install apps (it calls this "install unknown apps"), then tap <strong>Install</strong>.</li>
-      <li>Open <strong>GMS</strong> from the home screen and log in, or scan your station's login QR code.</li>
+      <li><%= t('On the Android phone or tablet, open this page in Chrome and tap') %> <strong><%= t('Download the app') %></strong>.</li>
+      <li><%= t('Open the downloaded file. If Android asks, allow Chrome to install apps (it calls this "install unknown apps"), then tap') %> <strong><%= t('Install') %></strong>.</li>
+      <li><%= t('Open') %> <strong>GMS</strong> <%= t('from the home screen and log in, or scan your station\'s login QR code.') %></li>
     </ol>
-    <div class="actions"><a class="btn" href="/official/app/gms.apk" download>Download the app</a></div>
+    <div class="actions"><a class="btn" href="/official/app/gms.apk" download><%= t('Download the app') %></a></div>
   <% } else { %>
-    <p class="empty">The app file isn't on the site yet. Until it is, add the site to the home screen instead (below).</p>
+    <p class="empty"><%= t('The app file isn\'t on the site yet. Until it is, add the site to the home screen instead (below).') %></p>
   <% } %>
 </section>
 
 <section class="card">
-  <h2>Without the app file</h2>
-  <p>Chrome can install the site itself: open the site, tap Chrome's <strong>⋮</strong> menu, then <strong>Add to Home screen</strong> and <strong>Install</strong>. It works the same way.</p>
+  <h2><%= t('Without the app file') %></h2>
+  <p><%= t('Chrome can install the site itself: open the site, tap Chrome\'s') %> <strong>⋮</strong> <%= t('menu, then') %> <strong><%= t('Add to Home screen') %></strong> <%= t('and') %> <strong><%= t('Install') %></strong><%= t('. It works the same way.') %></p>
 </section>
 
 <section class="card" id="print-helper">
-  <h2>Print TA sheets by themselves (weigh-in desk PC)</h2>
-  <p>A small helper for the Windows PC at the weigh-in desk: it prints each TA sheet as soon as both athletes have made weight and passed inspection, with no print dialog and no browser left open.</p>
+  <h2><%= t('Print TA sheets by themselves (weigh-in desk PC)') %></h2>
+  <p><%= t('A small helper for the Windows PC at the weigh-in desk: it prints each TA sheet as soon as both athletes have made weight and passed inspection, with no print dialog and no browser left open.') %></p>
   <ol>
-    <li>Install <strong>SumatraPDF</strong>, a free PDF reader that prints without a dialog, from sumatrapdfreader.org.</li>
-    <li>Download the helper below, then right-click the Start button, open <strong>Terminal</strong> or <strong>Windows PowerShell</strong>, and run (from your Downloads folder):<br><code>powershell -ExecutionPolicy Bypass -File .\gms-print-helper.ps1 -Setup</code></li>
-    <li>Give it the weigh-in station's account name and password, and pick the printer. It checks the login, then runs by itself from then on, starting each time you log in to Windows.</li>
+    <li><%= t('Install') %> <strong><%= t('SumatraPDF') %></strong><%= t(', a free PDF reader that prints without a dialog, from sumatrapdfreader.org.') %></li>
+    <li><%= t('Download the helper below, then right-click the Start button, open') %> <strong><%= t('Terminal') %></strong> <%= t('or') %> <strong><%= t('Windows PowerShell') %></strong><%= t(', and run (from your Downloads folder):') %><br><code>powershell -ExecutionPolicy Bypass -File .\gms-print-helper.ps1 -Setup</code></li>
+    <li><%= t('Give it the weigh-in station\'s account name and password, and pick the printer. It checks the login, then runs by itself from then on, starting each time you log in to Windows.') %></li>
   </ol>
-  <div class="actions"><a class="btn secondary" href="/official/app/gms-print-helper.ps1" download>Download the print helper</a></div>
-  <p class="hint">It prints each sheet once, like the Weigh-in page's Print all not printed yet, so it can run beside a browser. A copy of every sheet stays in its folder for two weeks. To stop it: the same command with <code>-Remove</code> instead of <code>-Setup</code>. The password is saved encrypted for that Windows user only.</p>
+  <div class="actions"><a class="btn secondary" href="/official/app/gms-print-helper.ps1" download><%= t('Download the print helper') %></a></div>
+  <p class="hint"><%= t('It prints each sheet once, like the Weigh-in page\'s Print all not printed yet, so it can run beside a browser. A copy of every sheet stays in its folder for two weeks. To stop it: the same command with') %> <code>-Remove</code> <%= t('instead of') %> <code>-Setup</code><%= t('. The password is saved encrypted for that Windows user only.') %></p>
 </section>
 
 <%- include('../partials/how_page', { points: [

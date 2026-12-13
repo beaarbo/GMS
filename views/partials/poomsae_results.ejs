@@ -1,81 +1,81 @@
 <%# Poomsae's part of the shared Results page: each division's scores (one box per judge when there are several), places and medals, and its bracket winners. Pass competition, poomsaeDivisions, poomsaeMedals and marks. Each form comes back here, to its entry or division. %>
 <section id="poomsae">
   <div class="division-head">
-    <h2 class="event-heading">Poomsae scores and winners</h2>
+    <h2 class="event-heading"><%= t('Poomsae scores and winners') %></h2>
   </div>
   <% const decided = poomsaeDivisions.filter((d) => d.approved > 0); %>
   <% if (decided.length === 0) { %>
-    <section class="card"><p class="empty">No approved poomsae entries yet.</p></section>
+    <section class="card"><p class="empty"><%= t('No approved poomsae entries yet.') %></p></section>
   <% } else { %>
-    <p class="hint">Enter each score and save; places update by themselves. In a bracket, click the winner. They move into their next bout automatically.</p>
+    <p class="hint"><%= t('Enter each score and save; places update by themselves. In a bracket, click the winner. They move into their next bout automatically.') %></p>
   <% } %>
   <% decided.forEach((d) => { %>
     <% const scoring = d.mode === 'score' || (d.mode === 'cut' && !d.bouts); %>
     <% const names = new Map(d.entries.map((e) => [e.id, e.names])); %>
     <section class="card" id="result-division-<%= d.key %>">
       <div class="division-head">
-        <h2><%= d.title %></h2>
-        <p class="stats"><span>Format: <strong><%= d.mode === 'score' ? 'Ranked by score' : d.mode === 'cut' ? `Score round, top ${d.cut}` : 'Single elimination' %></strong></span></p>
+        <h2><%= tLabel(d.title) %></h2>
+        <p class="stats"><span><%= t('Format:') %> <strong><%= tLabel(d.mode === 'score' ? t('Ranked by score') : d.mode === 'cut' ? `Score round, top ${d.cut}` : t('Single elimination')) %></strong></span></p>
       </div>
       <% const drawn = [[d.mode === 'cut' ? 'Score round' : 'Performance list', d.listPoomsae], ['Bracket', d.bracketPoomsae]].filter(([, names]) => names); %>
-      <% if (drawn.length > 0) { %><p class="stats"><% drawn.forEach(([label, names]) => { %><span><%= label %> poomsae: <strong><%= names.join(' · ') %></strong></span><% }) %></p><% } %>
+      <% if (drawn.length > 0) { %><p class="stats"><% drawn.forEach(([label, names]) => { %><span><%= t('{label} poomsae:', { label: label }) %> <strong><%= tLabel(names.join(' · ')) %></strong></span><% }) %></p><% } %>
       <% const medalLine = ['gold', 'silver', 'bronze'].filter((m) => d.medalists[m].length > 0); %>
       <% if (medalLine.length > 0) { %>
-        <p class="stats"><% medalLine.forEach((m) => { %><span><strong><%= m[0].toUpperCase() + m.slice(1) %>:</strong> <%= d.medalists[m].map((id) => names.get(id)).join(', ') %></span><% }) %></p>
+        <p class="stats"><% medalLine.forEach((m) => { %><span><strong><%= tLabel(m[0].toUpperCase() + m.slice(1)) %>:</strong> <%= tLabel(d.medalists[m].map((id) => names.get(id)).join(', ')) %></span><% }) %></p>
       <% } %>
 
       <% if (d.mode !== 'bracket') { %>
         <% const ranked = [...d.entries.filter((e) => e.status === 'approved')].sort((a, b) => (a.place || 999) - (b.place || 999) || (a.perform_order || 999) - (b.perform_order || 999)); %>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Place</th><th>#</th><th>Athletes</th><th>Club</th><th>Score</th></tr></thead>
+            <thead><tr><th><%= t('Place') %></th><th>#</th><th><%= t('Athletes') %></th><th><%= t('Club') %></th><th><%= t('Score') %></th></tr></thead>
             <tbody>
               <% ranked.forEach((e) => { %>
                 <tr id="result-entry-<%= e.id %>">
-                  <td class="nowrap"><% if (e.place) { %><strong><%= placeText(e.place) %></strong><% if (d.mode === 'cut') { %><div class="hint"><%= e.place <= d.cut ? 'Qualified' : 'Out' %></div><% } %><% } %>
-                    <% if (e.disqualified) { %><span class="badge rejected">Disqualified</span><% } %>
+                  <td class="nowrap"><% if (e.place) { %><strong><%= tLabel(placeText(e.place)) %></strong><% if (d.mode === 'cut') { %><div class="hint"><%= tLabel(e.place <= d.cut ? t('Qualified') : t('Out')) %></div><% } %><% } %>
+                    <% if (e.disqualified) { %><span class="badge rejected"><%= t('Disqualified') %></span><% } %>
                     <% if (e.tied && scoring) { %>
-                      <div class="hint">Tied: re-perform</div>
+                      <div class="hint"><%= t('Tied: re-perform') %></div>
                       <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= e.id %>/reperformance" class="inline-form">
                         <input type="hidden" name="_csrf" value="<%= csrf %>">
                         <input type="hidden" name="back" value="results"><input type="hidden" name="event" value="<%= event || '' %>">
-                        <button class="btn secondary small" type="submit">Won re-performance</button>
+                        <button class="btn secondary small" type="submit"><%= t('Won re-performance') %></button>
                       </form>
                     <% } else if (e.tie_break && scoring) { %>
-                      <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= e.id %>/reperformance" class="inline-form" data-confirm="Take back the re-performance results in this division?">
+                      <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= e.id %>/reperformance" class="inline-form" data-confirm="<%= t('Take back the re-performance results in this division?') %>">
                         <input type="hidden" name="_csrf" value="<%= csrf %>">
                         <input type="hidden" name="back" value="results"><input type="hidden" name="event" value="<%= event || '' %>"><input type="hidden" name="clear" value="1">
-                        <button class="btn danger small" type="submit">Won re-performance · Undo</button>
+                        <button class="btn danger small" type="submit"><%= t('Won re-performance · Undo') %></button>
                       </form>
                     <% } %>
                   </td>
-                  <td class="num"><%= e.perform_order || '' %></td>
-                  <td><strong><%= e.names %></strong></td>
-                  <td><%= e.club_label || e.club_name %></td>
+                  <td class="num"><%= tLabel(e.perform_order || '') %></td>
+                  <td><strong><%= tLabel(e.names) %></strong></td>
+                  <td><%= tLabel(e.club_label || e.club_name) %></td>
                   <td class="nowrap">
                     <% if (scoring) { %>
                       <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= e.id %>/score" class="inline-form">
                         <input type="hidden" name="_csrf" value="<%= csrf %>">
                         <input type="hidden" name="back" value="results"><input type="hidden" name="event" value="<%= event || '' %>">
                         <% if (competition.poomsae_judges === 1) { %>
-                          <input class="score-input" name="score" inputmode="decimal" autocomplete="off" value="<%= e.score === null ? '' : formatScore(e.score) %>" aria-label="Score of <%= e.names %>">
+                          <input class="score-input" name="score" inputmode="decimal" autocomplete="off" value="<%= e.score === null ? '' : formatScore(e.score) %>" aria-label="<%= t('Score of {names}', { names: e.names }) %>">
                         <% } else { const own = marks.get(e.id) || []; %>
                           <span class="judge-inputs">
-                            <% for (let j = 1; j <= competition.poomsae_judges; j += 1) { %><input class="score-input judge" name="judge_<%= j %>" inputmode="decimal" autocomplete="off" value="<%= own[j - 1] === undefined ? '' : formatScore(own[j - 1]) %>" placeholder="J<%= j %>" aria-label="Judge <%= j %> score for <%= e.names %>"><% } %>
+                            <% for (let j = 1; j <= competition.poomsae_judges; j += 1) { %><input class="score-input judge" name="judge_<%= j %>" inputmode="decimal" autocomplete="off" value="<%= own[j - 1] === undefined ? '' : formatScore(own[j - 1]) %>" placeholder="J<%= j %>" aria-label="<%= t('Judge {j} score for {names}', { j: j, names: e.names }) %>"><% } %>
                           </span>
-                          <% if (e.score !== null) { %><strong class="judge-total"><%= formatScore(e.score) %></strong><% } %>
+                          <% if (e.score !== null) { %><strong class="judge-total"><%= tLabel(formatScore(e.score)) %></strong><% } %>
                         <% } %>
-                        <% if (e.second_score !== null && e.second_score !== undefined) { %><span class="hint">(<%= e.first_score.toFixed(2) %> + <%= e.second_score.toFixed(2) %><%= JSON.parse(e.penalties).length ? ', penalties' : '' %>)</span><% } %>
-                        <button class="btn secondary small" type="submit">Save</button>
+                        <% if (e.second_score !== null && e.second_score !== undefined) { %><span class="hint">(<%= tLabel(e.first_score.toFixed(2)) %> + <%= tLabel(e.second_score.toFixed(2)) %><%= tLabel(JSON.parse(e.penalties).length ? t(', penalties') : '') %>)</span><% } %>
+                        <button class="btn secondary small" type="submit"><%= t('Save') %></button>
                       </form>
                       <% if (e.score !== null) { %>
-                        <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= e.id %>/score" class="inline-form" data-confirm="Undo the score of <%= e.names %>?">
+                        <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/<%= e.id %>/score" class="inline-form" data-confirm="<%= t('Undo the score of {names}?', { names: e.names }) %>">
                           <input type="hidden" name="_csrf" value="<%= csrf %>">
                           <input type="hidden" name="back" value="results"><input type="hidden" name="event" value="<%= event || '' %>">
-                          <button class="btn danger small" name="action" value="clear" type="submit">Undo</button>
+                          <button class="btn danger small" name="action" value="clear" type="submit"><%= t('Undo') %></button>
                         </form>
                       <% } %>
-                    <% } else if (e.score !== null) { %><%= formatScore(e.score) %><% if (d.bouts && user.role === 'admin') { %><div class="hint">Delete the bracket on the Bout list to undo</div><% } %><% } %>
+                    <% } else if (e.score !== null) { %><%= tLabel(formatScore(e.score)) %><% if (d.bouts && user.role === 'admin') { %><div class="hint"><%= t('Delete the bracket on the Bout list to undo') %></div><% } %><% } %>
                   </td>
                 </tr>
               <% }) %>
@@ -86,28 +86,28 @@
 
       <% if (d.bouts) { %>
         <% const played = d.bouts.filter((b) => !b.isBye); %>
-        <h3><%= d.mode === 'cut' ? 'Final round' : 'Bracket' %></h3>
+        <h3><%= tLabel(d.mode === 'cut' ? t('Final round') : t('Bracket')) %></h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Bout</th><th>When</th><th>Athletes</th><th></th></tr></thead>
+            <thead><tr><th><%= t('Bout') %></th><th><%= t('When') %></th><th><%= t('Athletes') %></th><th></th></tr></thead>
             <tbody>
               <% played.forEach((b) => { %>
                 <tr class="<%= b.winner ? 'result-row-done' : '' %>">
-                  <td class="num"><strong><%= b.number %></strong></td>
-                  <td class="nowrap"><%= b.time %></td>
+                  <td class="num"><strong><%= tLabel(b.number) %></strong></td>
+                  <td class="nowrap"><%= tLabel(b.time) %></td>
                   <td>
                     <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/bouts/<%= b.id %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
                       <input type="hidden" name="back" value="results"><input type="hidden" name="event" value="<%= event || '' %>">
                       <% [['blue', b.blue, b.bluePlaceholder], ['red', b.red, b.redPlaceholder]].forEach(([color, side, placeholder]) => { %>
                         <% if (!side) { %>
-                          <div class="hint"><%= placeholder %></div>
+                          <div class="hint"><%= tLabel(placeholder) %></div>
                         <% } else if (b.winner) { %>
-                          <div><% if (b.winner.registrationId === side.registrationId) { %><span class="badge approved">Winner</span> <strong><%= side.name %></strong><% } else { %><%= side.name %><% } %> <span class="hint"><%= side.club %></span></div>
+                          <div><% if (b.winner.registrationId === side.registrationId) { %><span class="badge approved"><%= t('Winner') %></span> <strong><%= tLabel(side.name) %></strong><% } else { %><%= tLabel(side.name) %><% } %> <span class="hint"><%= tLabel(side.club) %></span></div>
                         <% } else if (b.blue && b.red) { %>
-                          <p><button class="btn secondary small winner-choice" name="winner" value="<%= color %>" type="submit" aria-label="<%= side.name %> wins bout <%= b.number %>"><%= side.name %> <span class="hint"><%= side.club %></span></button></p>
+                          <p><button class="btn secondary small winner-choice" name="winner" value="<%= color %>" type="submit" aria-label="<%= t('{name} wins bout {number}', { name: side.name, number: b.number }) %>"><%= tLabel(side.name) %> <span class="hint"><%= tLabel(side.club) %></span></button></p>
                         <% } else { %>
-                          <div><%= side.name %> <span class="hint"><%= side.club %></span></div>
+                          <div><%= tLabel(side.name) %> <span class="hint"><%= tLabel(side.club) %></span></div>
                         <% } %>
                       <% }) %>
                     </form>
@@ -117,7 +117,7 @@
                       <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/bouts/<%= b.id %>">
                         <input type="hidden" name="_csrf" value="<%= csrf %>">
                         <input type="hidden" name="back" value="results"><input type="hidden" name="event" value="<%= event || '' %>">
-                        <button class="btn danger small" name="action" value="clear" type="submit">Undo</button>
+                        <button class="btn danger small" name="action" value="clear" type="submit"><%= t('Undo') %></button>
                       </form>
                     <% } %>
                   </td>
@@ -127,7 +127,7 @@
           </table>
         </div>
       <% } else if (d.mode !== 'score') { %>
-        <p class="hint"><%= d.mode === 'cut' ? 'The final-round bracket is drawn once the score round is complete' : 'The bracket isn\'t drawn yet' %><%= user.role === 'admin' ? ', on the Bout list.' : '.' %></p>
+        <p class="hint"><%= tLabel(d.mode === 'cut' ? t('The final-round bracket is drawn once the score round is complete') : t('The bracket isn\'t drawn yet')) %><%= tLabel(user.role === 'admin' ? t(', on the Bout list.') : '.') %></p>
       <% } %>
     </section>
   <% }) %>

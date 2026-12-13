@@ -191,7 +191,7 @@ function competitionsWithCounts(db) {
 }
 
 // Things the admin should act on, most urgent first, each with where to do it.
-function attentionItems(db, competitions, { emailConfigured, backupsDir }) {
+function attentionItems(db, competitions, { emailConfigured, backupsDir, t }) {
   const items = [];
   if (!emailConfigured) {
     items.push({ level: 'error', text: 'Email is not set up, so password resets, approvals and reminders aren\'t sent.', href: '/admin/email', link: 'Check email settings' });
@@ -203,10 +203,10 @@ function attentionItems(db, competitions, { emailConfigured, backupsDir }) {
   const upcomingOrRunning = (c) => !c.last_day || c.last_day >= today();
   competitions.forEach((c) => {
     if (c.pending > 0) {
-      items.push({ level: 'info', text: `${c.pending} registration${c.pending === 1 ? '' : 's'} waiting for review in ${c.name}.`, href: `/admin/competitions/${c.id}/registrations?status=pending`, link: 'Review' });
+      items.push({ level: 'info', text: t(c.pending === 1 ? '{count} registration waiting for review in {name}.' : '{count} registrations waiting for review in {name}.', { count: c.pending, name: c.name }), href: `/admin/competitions/${c.id}/registrations?status=pending`, link: 'Review' });
     }
     if (c.poomsae_pending > 0) {
-      items.push({ level: 'info', text: `${c.poomsae_pending} poomsae entr${c.poomsae_pending === 1 ? 'y' : 'ies'} waiting for review in ${c.name}.`, href: `/admin/competitions/${c.id}/registrations#poomsae`, link: 'Review' });
+      items.push({ level: 'info', text: t(c.poomsae_pending === 1 ? '{count} poomsae entry waiting for review in {name}.' : '{count} poomsae entries waiting for review in {name}.', { count: c.poomsae_pending, name: c.name }), href: `/admin/competitions/${c.id}/registrations#poomsae`, link: 'Review' });
     }
     // Between registration and the event, the same next step its pages show (weigh-in,
     // draw, publish, kyorugi and poomsae alike). Entry reviews are listed above; a draft
@@ -236,7 +236,7 @@ router.get('/', (req, res) => {
   const count = (sql) => db.prepare(sql).get().n;
   res.render('admin/dashboard', {
     title: 'Admin dashboard',
-    attention: attentionItems(db, competitions, { emailConfigured: Boolean(notify.mailer.configured), backupsDir: backups && backups.dir }),
+    attention: attentionItems(db, competitions, { emailConfigured: Boolean(notify.mailer.configured), backupsDir: backups && backups.dir, t: req.t }),
     totals: {
       open: competitions.filter((c) => c.status === 'open').length,
       closed: competitions.filter((c) => c.status === 'closed').length,
@@ -299,7 +299,7 @@ router.post('/demo', requireOwner, wrap(async (req, res) => {
     return res.redirect('/admin/competitions');
   }
   req.logActivity('demo.created', 'Created the demo competition with its clubs, coaches and athletes', result.competitionId);
-  req.flash('success', `Demo competition created and published. Its ${result.coaches.length} coaches log in with their club's email (${result.coaches[0].email}, ${result.coaches[1].email} and so on, listed under Accounts) and the password ${result.password}. Note it now: it isn't shown again.`);
+  req.flash('success', req.t('Demo competition created and published. Its {length} coaches log in with their club\'s email ({value}, {value2} and so on, listed under Accounts) and the password {password}. Note it now: it isn\'t shown again.', { length: (result.coaches.length), value: (result.coaches[0].email), value2: (result.coaches[1].email), password: (result.password) }));
   return res.redirect('/admin/competitions');
 }));
 
@@ -586,7 +586,7 @@ router.post('/competitions/:id(\\d+)/status', (req, res) => {
     return res.redirect(back);
   }
   if (status === 'open' && (!hasCompetitionLogo(db, req.competition.id) || !describedCompetition(req.competition.description))) {
-    req.flash('error', `${req.competition.name} needs a logo and a description before clubs can register. Add them first.`);
+    req.flash('error', req.t('{name} needs a logo and a description before clubs can register. Add them first.', { name: (req.competition.name) }));
     return res.redirect(hasCompetitionLogo(db, req.competition.id) ? `/admin/competitions/${req.competition.id}/edit` : filesPath(req.competition));
   }
   if (status === 'open' && deadlinePassed(req.competition)) {
@@ -619,7 +619,7 @@ router.post('/competitions/:id(\\d+)/announce', (req, res) => {
   if (req.competition.status !== 'draft') return res.redirect(`${base}/edit`);
   const announce = req.body.announce === '1';
   if (announce && (!hasCompetitionLogo(db, req.competition.id) || !describedCompetition(req.competition.description))) {
-    req.flash('error', `${req.competition.name} needs a logo and a description before it can be announced. Add them first.`);
+    req.flash('error', req.t('{name} needs a logo and a description before it can be announced. Add them first.', { name: (req.competition.name) }));
     return res.redirect(`${base}/edit#open-registration`);
   }
   db.prepare(`UPDATE competitions SET announced_at = ${announce ? "datetime('now')" : 'NULL'} WHERE id = ?`).run(req.competition.id);
@@ -664,7 +664,7 @@ router.post('/competitions/:id(\\d+)/files', (req, res) => {
   const title = clean(req.body.title, 120) || filename.replace(/\.[^.]*$/, '');
   addCompetitionFile(req.app.locals.db, req.competition.id, { title, filename, contentType: type.contentType, data: req.file.buffer, userId: req.user.id });
   req.logActivity('competition.file_added', `Attached ${title} to ${req.competition.name}`, req.competition.id);
-  req.flash('success', `${title} attached.`);
+  req.flash('success', req.t('{title} attached.', { title: (title) }));
   return res.redirect(filesPath(req.competition));
 });
 
@@ -678,7 +678,7 @@ router.post('/competitions/:id(\\d+)/photos', (req, res) => {
   if (errors.length > 0) return filesPage(req, res, 400, `${errors.join(' ')} Nothing was added.`);
   db.transaction(() => photos.forEach((photo) => addCompetitionPhoto(db, req.competition.id, { ...photo, userId: req.user.id })))();
   req.logActivity('competition.photos', `Added ${photos.length} photo${photos.length === 1 ? '' : 's'} to ${req.competition.name}`, req.competition.id);
-  req.flash('success', `${photos.length} photo${photos.length === 1 ? '' : 's'} added.`);
+  req.flash('success', photos.length === 1 ? req.t('{length} photo added.', { length: (photos.length) }) : req.t('{length} photos added.', { length: (photos.length) }));
   return res.redirect(`${filesPath(req.competition)}#photos`);
 });
 
@@ -695,7 +695,7 @@ router.post('/competitions/:id(\\d+)/files/:fileId(\\d+)/delete', (req, res) => 
   const file = getCompetitionFile(db, req.competition.id, req.params.fileId);
   if (file && deleteCompetitionFile(db, req.competition.id, file.id)) {
     req.logActivity('competition.file_removed', `Removed ${file.title} from ${req.competition.name}`, req.competition.id);
-    req.flash('success', `${file.title} removed.`);
+    req.flash('success', req.t('{title} removed.', { title: (file.title) }));
   }
   return res.redirect(filesPath(req.competition));
 });
@@ -750,7 +750,7 @@ router.post('/competitions/:id(\\d+)/delete', wrap(async (req, res) => {
       backupName = (await createBackup(db, backups.dir, { kind: 'manual' })).name;
       pruneBackups(backups.dir, backups.keep);
     } catch (error) {
-      req.flash('error', `The backup before deleting failed, so nothing was deleted: ${error.message}`);
+      req.flash('error', req.t('The backup before deleting failed, so nothing was deleted: {message}', { message: (error.message) }));
       return res.redirect(`/admin/competitions/${competition.id}/delete`);
     }
   }
@@ -972,7 +972,7 @@ router.post('/competitions/:id(\\d+)/registrations/review', (req, res) => {
     const unchecked = uncheckedCards(db, [...fighterOf.values()]);
     const blocked = ids.filter((id) => unchecked.has(fighterOf.get(String(id))));
     if (blocked.length > 0) {
-      req.flash('error', `${blocked.length} athlete${blocked.length === 1 ? '\'s card hasn\'t' : 's\' cards haven\'t'} been checked yet, so ${blocked.length === 1 ? 'that entry wasn\'t' : 'those entries weren\'t'} approved. Use Check cards.`);
+      req.flash('error', blocked.length === 1 ? req.t("1 athlete's card hasn't been checked yet, so that entry wasn't approved. Use Check cards.") : req.t("{length} athletes' cards haven't been checked yet, so those entries weren't approved. Use Check cards.", { length: blocked.length }));
       ids = ids.filter((id) => !blocked.includes(id));
     }
   }
@@ -1014,8 +1014,8 @@ router.post('/competitions/:id(\\d+)/registrations/review', (req, res) => {
   notifyRegistrationDecisions(req.app.locals.notify, req.competition, changedIds, decision);
 
   if (changed > 0) {
-    const verb = { approved: 'approved', rejected: 'rejected', pending: 'moved back to pending' }[decision];
-    req.flash('success', `${changed} registration${changed === 1 ? '' : 's'} ${verb}.`);
+    const verb = req.t({ approved: 'approved', rejected: 'rejected', pending: 'moved back to pending' }[decision]);
+    req.flash('success', changed === 1 ? req.t('{changed} registration {verb}.', { changed: (changed), verb: (verb) }) : req.t('{changed} registrations {verb}.', { changed: (changed), verb: (verb) }));
   }
   return res.redirect(back);
 });
@@ -1074,7 +1074,7 @@ router.post('/competitions/:id(\\d+)/cards/:fighterId(\\d+)', (req, res) => {
   let note = '';
   if (approve) {
     if (!markCardChecked(db, fighterId, req.user.id)) {
-      req.flash('error', `${name} has no card to check yet.`);
+      req.flash('error', req.t('{name} has no card to check yet.', { name: (name) }));
       return res.redirect(next);
     }
     req.logActivity('card.checked', `Checked the card of ${name} (${fighter.club_name})`, competition.id);
@@ -1106,7 +1106,7 @@ router.post('/competitions/:id(\\d+)/cards/:fighterId(\\d+)', (req, res) => {
     // A pair or team waits until every athlete's card is checked.
     if (approve && entry.athletes.some((a) => unchecked.has(a.id))) return;
     const result = reviewPoomsae(db, competition.id, entry.id, decision, note);
-    if (!result.ok) req.flash('error', `Poomsae ${entry.names}: ${result.error}`);
+    if (!result.ok) req.flash('error', req.t('Poomsae {names}: {error}', { names: (entry.names), error: (result.error) }));
     else if (result.changed) {
       if (!approve) db.prepare('UPDATE poomsae_entries SET card_problem = 1 WHERE id = ?').run(entry.id);
       changed.push({ ...entry, review_note: note });
@@ -1211,7 +1211,7 @@ router.post('/competitions/:id(\\d+)/divisions/merge', (req, res) => {
   const moves = result.moved.map((m) => ({ ...m, from: titleOf(from), to: titleOf(to) }));
   notifyDivisionMerged(notify, req.competition, moves);
   req.logActivity('registration.merged', `Moved ${moves.map((m) => m.name).join(', ')} from ${titleOf(from)} to ${titleOf(to)}`, req.competition.id);
-  req.flash('success', `${moves.map((m) => m.name).join(', ')} moved to ${titleOf(to)}. Their coach${moves.length === 1 ? ' was' : 'es were'} emailed.`);
+  req.flash('success', moves.length === 1 ? req.t('{names} moved to {division}. Their coach was emailed.', { names: moves.map((m) => m.name).join(', '), division: titleOf(to) }) : req.t('{names} moved to {division}. Their coaches were emailed.', { names: moves.map((m) => m.name).join(', '), division: titleOf(to) }));
   return res.redirect(back);
 });
 
@@ -1223,7 +1223,7 @@ router.post('/competitions/:id(\\d+)/divisions/unmerge', (req, res) => {
   if (!result.ok) req.flash('error', result.error);
   else {
     req.logActivity('registration.unmerged', `Moved ${name} back to ${titleOf(result.key)}`, req.competition.id);
-    req.flash('success', `${name} is back in ${titleOf(result.key)}.`);
+    req.flash('success', req.t('{name} is back in {value}.', { name: (name), value: (titleOf(result.key)) }));
   }
   return res.redirect(`/admin/competitions/${req.competition.id}/divisions${eventQuery(req.body.event)}`);
 });
@@ -1334,7 +1334,7 @@ router.post('/competitions/:id(\\d+)/bouts/generate', (req, res) => {
     );
   }
   if (fighters === 0) req.flash('error', 'There are no approved athletes to draw.');
-  else req.flash('success', `Bout list generated for ${fighters} approved athlete${fighters === 1 ? '' : 's'}. Publish it when you're ready for coaches to see it.`);
+  else req.flash('success', fighters === 1 ? req.t('Bout list generated for {fighters} approved athlete. Publish it when you\'re ready for coaches to see it.', { fighters: (fighters) }) : req.t('Bout list generated for {fighters} approved athletes. Publish it when you\'re ready for coaches to see it.', { fighters: (fighters) }));
   return res.redirect(boutListPath(req.competition, req.body.event));
 });
 
@@ -1420,7 +1420,7 @@ router.post('/competitions/:id(\\d+)/bouts/reinstate', (req, res) => {
   }
   const title = divisionTitle(db, req.competition.id, result.key);
   req.logActivity('bouts.reinstated', `Reinstated ${name} and redrew ${title} (${result.athletes} athletes)`, req.competition.id);
-  req.flash('success', `${name} reinstated, and ${title} was redrawn to include them.`);
+  req.flash('success', req.t('{name} reinstated, and {title} was redrawn to include them.', { name: (name), title: (title) }));
   return res.redirect(divisionAnchor(req.competition, result.key, req.body.event));
 });
 
@@ -1432,7 +1432,7 @@ router.post('/competitions/:id(\\d+)/bouts/redraw-division', (req, res) => {
   if (!result.ok) req.flash('error', result.error);
   else {
     req.logActivity('bouts.division_redrawn', `Redrew ${title} (${result.athletes} athletes)`, req.competition.id);
-    req.flash('success', `Division redrawn with ${result.athletes} athlete${result.athletes === 1 ? '' : 's'}. Bout times were updated.`);
+    req.flash('success', result.athletes === 1 ? req.t('Division redrawn with {athletes} athlete. Bout times were updated.', { athletes: (result.athletes) }) : req.t('Division redrawn with {athletes} athletes. Bout times were updated.', { athletes: (result.athletes) }));
   }
   return res.redirect(divisionAnchor(req.competition, key, req.body.event));
 });
@@ -1494,7 +1494,7 @@ router.post('/competitions/:id(\\d+)/bouts/both', (req, res) => {
     made.brackets > 0 && `${made.brackets} poomsae bracket${made.brackets === 1 ? '' : 's'}`,
   ].filter(Boolean);
   if (done.length === 0) req.flash('error', 'Nothing was ready to draw.');
-  else req.flash('success', `Drew ${done.join(', ')}. Publish them when you're ready for coaches to see them.`);
+  else req.flash('success', req.t('Drew {value}. Publish them when you\'re ready for coaches to see them.', { value: (done.join(', ')) }));
   return res.redirect(back);
 });
 
@@ -1724,7 +1724,7 @@ router.post('/accounts/admins', requireOwner, wrap(async (req, res) => {
   const { password } = await createSubAdmin(db, values);
   await sendAdminInvite(notify, { email: values.email, name: values.full_name, password, invitedBy: req.user.full_name || req.user.email });
   req.logActivity('account.admin_added', `Added the admin ${values.full_name} (${values.email})`);
-  req.flash('success', `${values.full_name} is now an admin. Their one-time password was emailed to ${values.email}; they'll choose their own when they first log in.`);
+  req.flash('success', req.t('{full_name} is now an admin. Their one-time password was emailed to {email}; they\'ll choose their own when they first log in.', { full_name: (values.full_name), email: (values.email) }));
   return res.redirect('/admin/accounts?type=admin');
 }));
 
@@ -1732,7 +1732,7 @@ router.post('/accounts/admins/:userId(\\d+)/remove', requireOwner, (req, res) =>
   const admin = removeSubAdmin(req.app.locals.db, Number(req.params.userId));
   if (admin) {
     req.logActivity('account.admin_removed', `Removed the admin ${admin.full_name || admin.email} (${admin.email})`);
-    req.flash('success', `${admin.full_name || admin.email} is no longer an admin, and has been logged out.`);
+    req.flash('success', req.t('{value} is no longer an admin, and has been logged out.', { value: (admin.full_name || admin.email) }));
   }
   return res.redirect('/admin/accounts?type=admin');
 });
@@ -1746,7 +1746,7 @@ router.post('/accounts/:userId(\\d+)/two-step/off', (req, res) => {
     db.prepare("UPDATE users SET totp_secret = NULL, totp_recovery = '[]' WHERE id = ?").run(account.id);
     req.logActivity('account.two_step_reset', `Turned off two-step login for ${account.full_name || account.email}`);
     notifyAccountChange(req.app.locals.notify, account.email, 'An admin turned off two-step login for your account. Set it up again on My account.');
-    req.flash('success', `Two-step login is off for ${account.full_name || account.email}. They log in with their password alone until they set it up again.`);
+    req.flash('success', req.t('Two-step login is off for {value}. They log in with their password alone until they set it up again.', { value: (account.full_name || account.email) }));
   }
   return res.redirect(`/admin/accounts${req.body.type ? `?type=${encodeURIComponent(clean(req.body.type, 20))}` : ''}`);
 });
@@ -1775,7 +1775,7 @@ router.post('/accounts/officials', wrap(async (req, res) => {
   }
   const id = await createOfficialAccount(db, values);
   req.logActivity('account.official_added', `Added the official station ${values.account_name}: ${values.permissions.map((p) => OFFICIAL_PERMISSIONS[p]).join(', ')}; lands on ${stationLabel(values.station)}`);
-  req.flash('success', `${values.account_name} can log in now with its account name and password. Make it a login QR below if the station should scan in instead.`);
+  req.flash('success', req.t('{account_name} can log in now with its account name and password. Make it a login QR below if the station should scan in instead.', { account_name: (values.account_name) }));
   return res.redirect(`${officialPath(id)}#login-qr`);
 }));
 
@@ -1797,7 +1797,7 @@ router.post('/accounts/officials/:userId(\\d+)', wrap(async (req, res) => {
   }
   await updateOfficialAccount(db, id, values);
   req.logActivity('account.official_changed', `Changed the official station ${values.account_name}: ${values.permissions.map((p) => OFFICIAL_PERMISSIONS[p]).join(', ')}; lands on ${stationLabel(values.station)}${values.password ? '; new password' : ''}`);
-  req.flash('success', `${values.account_name} saved.${values.password ? ' Its new password logged it out everywhere.' : ''}`);
+  req.flash('success', req.t('{account_name} saved.{value}', { account_name: (values.account_name), value: (values.password ? req.t(' Its new password logged it out everywhere.') : '') }));
   return res.redirect(officialPath(id));
 }));
 
@@ -1835,7 +1835,7 @@ router.post('/accounts/officials/:userId(\\d+)/remove', (req, res) => {
   const official = removeOfficial(req.app.locals.db, Number(req.params.userId));
   if (official) {
     req.logActivity('account.official_removed', `Removed the official ${official.full_name} (${official.email})`);
-    req.flash('success', `${official.full_name}'s official account was removed.`);
+    req.flash('success', req.t('{full_name}\'s official account was removed.', { full_name: (official.full_name) }));
   }
   return res.redirect('/admin/accounts?type=official');
 });

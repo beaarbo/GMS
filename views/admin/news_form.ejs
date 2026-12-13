@@ -1,56 +1,56 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin/news">News</a></p>
+<p class="breadcrumb"><a href="/admin/news"><%= t('News') %></a></p>
 <div class="card medium">
-  <h1><%= title %></h1>
+  <h1><%= tLabel(title) %></h1>
   <%- include('../partials/errors') %>
   <form method="post" action="<%= action %>" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="field">
-      <label for="title">Title</label>
+      <label for="title"><%= t('Title') %></label>
       <input id="title" name="title" value="<%= post.title %>" maxlength="150" required>
     </div>
     <div class="field">
-      <label for="body">Post</label>
+      <label for="body"><%= t('Post') %></label>
       <textarea id="body" name="body" rows="12" maxlength="10000" required><%= post.body %></textarea>
-      <p class="hint">Plain text. Leave a blank line between paragraphs. Web addresses starting with http:// or https:// become links.</p>
+      <p class="hint"><%= t('Plain text. Leave a blank line between paragraphs. Web addresses starting with http:// or https:// become links.') %></p>
     </div>
     <div class="field">
-      <label for="files">Documents <span class="hint">(optional)</span></label>
+      <label for="files"><%= t('Documents') %> <span class="hint"><%= t('(optional)') %></span></label>
       <% if (files.length < maxFiles) { %>
         <input id="files" name="files" type="file" multiple accept=".pdf,.docx,.xlsx,image/png,image/jpeg,image/webp">
-        <p class="hint">PDF, Word (.docx), Excel (.xlsx) or pictures, up to 10 MB each and <%= maxFiles %> per post<%= files.length ? `; this post has ${files.length}` : '' %>. Readers download them below the post. Never attach athletes' personal details to a post for everyone.</p>
+        <p class="hint"><%= t('PDF, Word (.docx), Excel (.xlsx) or pictures, up to 10 MB each and {maxFiles} per post{value}. Readers download them below the post. Never attach athletes\' personal details to a post for everyone.', { maxFiles: maxFiles, value: (files.length ? `; this post has ${files.length}` : '') }) %></p>
       <% } else { %>
-        <p class="hint">This post has <%= maxFiles %> documents, the most it can have. Remove one below to attach another.</p>
+        <p class="hint"><%= t('This post has {maxFiles} documents, the most it can have. Remove one below to attach another.', { maxFiles: maxFiles }) %></p>
       <% } %>
     </div>
     <fieldset class="date-list">
-      <legend>Who can see it</legend>
+      <legend><%= t('Who can see it') %></legend>
       <% Object.entries(newsAudiences).forEach(([value, label]) => { %>
-        <label class="check"><input type="radio" name="audience" value="<%= value %>" <%= post.audience === value ? 'checked' : '' %> required> <%= label %></label>
+        <label class="check"><input type="radio" name="audience" value="<%= value %>" <%= post.audience === value ? 'checked' : '' %> required> <%= tLabel(label) %></label>
       <% }) %>
-      <p class="hint">Posts for everyone can be read by visitors who aren't logged in. Never include athletes' personal details in them.</p>
+      <p class="hint"><%= t('Posts for everyone can be read by visitors who aren\'t logged in. Never include athletes\' personal details in them.') %></p>
     </fieldset>
     <div class="field">
-      <label class="check"><input type="checkbox" name="pinned" value="1" <%= post.pinned ? 'checked' : '' %>> Pin to the top of the News page</label>
-      <label class="check"><input type="checkbox" name="email_coaches" value="1" <%= post.email_coaches ? 'checked' : '' %>> <%= editing ? 'Email the updated post to every coach' : 'Email this post to every coach' %></label>
-      <p class="hint">Each coach gets their own email with the post's text and a link to it.<%= editing ? ' Leave this unticked for small fixes, so coaches aren\'t emailed again.' : '' %></p>
+      <label class="check"><input type="checkbox" name="pinned" value="1" <%= post.pinned ? 'checked' : '' %>> <%= t('Pin to the top of the News page') %></label>
+      <label class="check"><input type="checkbox" name="email_coaches" value="1" <%= post.email_coaches ? 'checked' : '' %>> <%= tLabel(editing ? t('Email the updated post to every coach') : t('Email this post to every coach')) %></label>
+      <p class="hint"><%= t('Each coach gets their own email with the post\'s text and a link to it.{value}', { value: (editing ? t(' Leave this unticked for small fixes, so coaches aren\'t emailed again.') : '') }) %></p>
     </div>
     <div class="actions">
-      <button class="btn" type="submit"><%= editing ? 'Save changes' : 'Publish' %></button>
-      <a class="btn secondary" href="/admin/news">Cancel</a>
+      <button class="btn" type="submit"><%= tLabel(editing ? t('Save changes') : t('Publish')) %></button>
+      <a class="btn secondary" href="/admin/news"><%= t('Cancel') %></a>
     </div>
   </form>
   <%# Attached documents, each removed on its own; outside the post's form, as forms can't nest. %>
   <% if (files.length) { %>
-    <h2>Attached documents</h2>
+    <h2><%= t('Attached documents') %></h2>
     <ul class="file-list">
       <% files.forEach((file) => { %>
         <li>
-          <a href="/news/<%= post.id %>/files/<%= file.id %>"><%= file.filename %></a>
-          <span class="hint"><%= fileSize(file.size) %></span>
-          <form class="inline-form" method="post" action="/admin/news/<%= post.id %>/files/<%= file.id %>/delete" data-confirm="Remove <%= file.filename %> from this post?">
+          <a href="/news/<%= post.id %>/files/<%= file.id %>"><%= tLabel(file.filename) %></a>
+          <span class="hint"><%= tLabel(fileSize(file.size)) %></span>
+          <form class="inline-form" method="post" action="/admin/news/<%= post.id %>/files/<%= file.id %>/delete" data-confirm="<%= t('Remove {filename} from this post?', { filename: file.filename }) %>">
             <input type="hidden" name="_csrf" value="<%= csrf %>">
-            <button class="btn danger small" type="submit">Remove</button>
+            <button class="btn danger small" type="submit"><%= t('Remove') %></button>
           </form>
         </li>
       <% }) %>

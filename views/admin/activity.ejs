@@ -1,58 +1,58 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
-    <h1>Activity log</h1>
-    <p class="sub">Who did what and when. Entries can't be changed or deleted. <%= total %> entr<%= total === 1 ? 'y' : 'ies' %>.</p>
+    <h1><%= t('Activity log') %></h1>
+    <p class="sub"><%= total === 1 ? t('Who did what and when. Entries can\'t be changed or deleted. {total} entry.', { total: total }) : t('Who did what and when. Entries can\'t be changed or deleted. {total} entries.', { total: total }) %></p>
   </div>
-  <a class="btn secondary" href="/admin/activity.csv<%= query ? `?${query}` : '' %>">Export CSV</a>
+  <a class="btn secondary" href="/admin/activity.csv<%= query ? `?${query}` : '' %>"><%= t('Export CSV') %></a>
 </div>
 
 <section class="card">
   <form method="get" class="filters">
     <div>
-      <label for="f-category">Type</label>
+      <label for="f-category"><%= t('Type') %></label>
       <select id="f-category" name="category">
-        <option value="">All</option>
-        <% Object.entries(categories).forEach(([value, label]) => { %><option value="<%= value %>" <%= category === value ? 'selected' : '' %>><%= label %></option><% }) %>
+        <option value=""><%= t('All') %></option>
+        <% Object.entries(categories).forEach(([value, label]) => { %><option value="<%= value %>" <%= category === value ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
       </select>
     </div>
     <div>
-      <label for="f-competition">Competition</label>
+      <label for="f-competition"><%= t('Competition') %></label>
       <select id="f-competition" name="competition">
-        <option value="">All</option>
-        <% competitions.forEach((c) => { %><option value="<%= c.id %>" <%= competitionId === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+        <option value=""><%= t('All') %></option>
+        <% competitions.forEach((c) => { %><option value="<%= c.id %>" <%= competitionId === c.id ? 'selected' : '' %>><%= tLabel(c.name) %></option><% }) %>
       </select>
     </div>
     <div class="actions">
-      <button class="btn secondary" type="submit">Filter</button>
-      <a href="/admin/activity">Clear</a>
+      <button class="btn secondary" type="submit"><%= t('Filter') %></button>
+      <a href="/admin/activity"><%= t('Clear') %></a>
     </div>
   </form>
 </section>
 
 <section class="card">
   <% if (entries.length === 0) { %>
-    <p class="empty">Nothing matches.</p>
+    <p class="empty"><%= t('Nothing matches.') %></p>
   <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+        <thead><tr><th><%= t('When') %></th><th><%= t('Who') %></th><th><%= t('What') %></th></tr></thead>
         <tbody>
           <% entries.forEach((e) => { %>
             <tr>
-              <td class="nowrap"><%= formatActivityTime(e.at) %></td>
-              <td><%= e.actor %></td>
-              <td><%= e.summary %></td>
+              <td class="nowrap"><%= tLabel(formatActivityTime(e.at)) %></td>
+              <td><%= tLabel(e.actor) %></td>
+              <td><%= tLabel(e.summary) %></td>
             </tr>
           <% }) %>
         </tbody>
       </table>
     </div>
     <div class="actions">
-      <% if (page > 1) { %><a class="btn secondary small" href="/admin/activity?<%= query ? `${query}&` : '' %>page=<%= page - 1 %>">Newer</a><% } %>
-      <span class="hint">Page <%= page %> of <%= pages %></span>
-      <% if (page < pages) { %><a class="btn secondary small" href="/admin/activity?<%= query ? `${query}&` : '' %>page=<%= page + 1 %>">Older</a><% } %>
+      <% if (page > 1) { %><a class="btn secondary small" href="/admin/activity?<%= query ? `${query}&` : '' %>page=<%= page - 1 %>"><%= t('Newer') %></a><% } %>
+      <span class="hint"><%= t('Page {page} of {pages}', { page: page, pages: pages }) %></span>
+      <% if (page < pages) { %><a class="btn secondary small" href="/admin/activity?<%= query ? `${query}&` : '' %>page=<%= page + 1 %>"><%= t('Older') %></a><% } %>
     </div>
   <% } %>
 </section>

@@ -7,19 +7,19 @@
 <%- include('../partials/comp_nav', { page: 'results' }) %>
 <div class="page-head">
   <div>
-    <h1>Results</h1>
-    <p class="sub"><%= competition.name %></p>
+    <h1><%= t('Results') %></h1>
+    <p class="sub"><%= tLabel(competition.name) %></p>
   </div>
   <div class="actions">
-    <% if (total > 0 || poomsaeDivisions) { %><a class="btn secondary" href="/screens/<%= competition.id %>">Live screens</a><details class="menu"><summary class="btn secondary">More</summary><div class="menu-list"><a href="/competitions/<%= competition.id %>/results">Overall results</a><a href="/admin/competitions/<%= competition.id %>/results/export.xlsx">Download results (Excel)</a><% if (user.role === 'admin') { %><a href="/admin/competitions/<%= competition.id %>/placings.xlsx">Every placing for federations (Excel)</a><a href="/admin/competitions/<%= competition.id %>/paper-pack.pdf">Paper pack for the day (PDF)</a><% } %></div></details><% } %>
+    <% if (total > 0 || poomsaeDivisions) { %><a class="btn secondary" href="/screens/<%= competition.id %>"><%= t('Live screens') %></a><details class="menu"><summary class="btn secondary"><%= t('More') %></summary><div class="menu-list"><a href="/competitions/<%= competition.id %>/results"><%= t('Overall results') %></a><a href="/admin/competitions/<%= competition.id %>/results/export.xlsx"><%= t('Download results (Excel)') %></a><% if (user.role === 'admin') { %><a href="/admin/competitions/<%= competition.id %>/placings.xlsx"><%= t('Every placing for federations (Excel)') %></a><a href="/admin/competitions/<%= competition.id %>/paper-pack.pdf"><%= t('Paper pack for the day (PDF)') %></a><% } %></div></details><% } %>
   </div>
 </div>
 
 <%# Each event's progress, and a switch to show one event at a time. %>
-<nav class="card programme-nav" aria-label="Results by event">
+<nav class="card programme-nav" aria-label="<%= t('Results by event') %>">
   <p class="stats">
-    <% if (hasKyorugi(competition)) { %><span>Kyorugi: <%= done %> of <%= total %> bouts recorded</span><% } %>
-    <% if (poomsaeDivisions) { %><span>Poomsae: <%= poomsaeDone %> of <%= poomsaeOpen.length %> divisions decided</span><% } %>
+    <% if (hasKyorugi(competition)) { %><span><%= t('Kyorugi: {done} of {total} bouts recorded', { done: done, total: total }) %></span><% } %>
+    <% if (poomsaeDivisions) { %><span><%= t('Poomsae: {poomsaeDone} of {length} divisions decided', { poomsaeDone: poomsaeDone, length: poomsaeOpen.length }) %></span><% } %>
   </p>
   <% if (bothEvents) { %><%- include('../partials/event_tabs', { page: 'results' }) %><% } %>
 </nav>
@@ -27,12 +27,12 @@
 <% if (mats.length > 0) { %>
   <%# Record at a court: each court's mat, one tap away. %>
   <section class="card mats">
-    <h2>Record at a mat</h2>
+    <h2><%= t('Record at a mat') %></h2>
     <% mats.forEach((d) => { %>
       <div class="mat-row">
-        <% if (mats.length > 1) { %><span class="hint"><%= d.label %></span><% } %>
+        <% if (mats.length > 1) { %><span class="hint"><%= tLabel(d.label) %></span><% } %>
         <% d.courts.filter((c) => user.can(c.kind === 'poomsae' ? 'poomsae_scoring' : 'results')).forEach((c) => { const poomsae = c.kind === 'poomsae'; %>
-          <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/<%= poomsae ? 'poomsae/mat' : 'mat' %>/<%= d.day %>/<%= c.court %>">Court <%= c.court %><%= poomsae ? ' · Poomsae' : '' %> <span class="hint"><%= c.done %>/<%= c.total %></span></a>
+          <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/<%= poomsae ? 'poomsae/mat' : 'mat' %>/<%= d.day %>/<%= c.court %>"><%= poomsae ? t('Court {court} · Poomsae', { court: c.court }) : t('Court {court}', { court: c.court }) %> <span class="hint"><%= tLabel(c.done) %>/<%= tLabel(c.total) %></span></a>
         <% }) %>
       </div>
     <% }) %>
@@ -43,90 +43,90 @@
 <% if (showKyorugi) { %>
 <section id="kyorugi">
   <div class="division-head">
-    <h2 class="event-heading"><%= poomsaeDivisions ? 'Kyorugi bouts' : 'Bouts' %></h2>
+    <h2 class="event-heading"><%= tLabel(poomsaeDivisions ? t('Kyorugi bouts') : t('Bouts')) %></h2>
     <div class="actions">
-      <% if (total > 0 && day && court) { %><a class="btn small" href="/admin/competitions/<%= competition.id %>/mat/<%= day %>/<%= court %>">Open mat view</a><% } %>
+      <% if (total > 0 && day && court) { %><a class="btn small" href="/admin/competitions/<%= competition.id %>/mat/<%= day %>/<%= court %>"><%= t('Open mat view') %></a><% } %>
       <% if (isAdmin && done > 0) { %>
-        <form method="post" action="/admin/competitions/<%= competition.id %>/results/clear-all" data-confirm="Clear every recorded kyorugi result? This cannot be undone.">
+        <form method="post" action="/admin/competitions/<%= competition.id %>/results/clear-all" data-confirm="<%= t('Clear every recorded kyorugi result? This cannot be undone.') %>">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <input type="hidden" name="event" value="<%= event || '' %>">
-          <button class="btn danger small" type="submit">Clear all <%= poomsaeDivisions ? 'kyorugi ' : '' %>results</button>
+          <button class="btn danger small" type="submit"><%= poomsaeDivisions ? t('Clear all kyorugi results') : t('Clear all results') %></button>
         </form>
       <% } %>
     </div>
   </div>
   <% if (total === 0) { %>
-    <section class="card"><p class="empty">There are no bouts to record. <% if (isAdmin) { %><a href="/admin/competitions/<%= competition.id %>/bouts">Draw the bout list</a> first.<% } else { %>The organiser needs to draw the bout list first.<% } %></p></section>
+    <section class="card"><p class="empty"><%= t('There are no bouts to record.') %> <% if (isAdmin) { %><a href="/admin/competitions/<%= competition.id %>/bouts"><%= t('Draw the bout list') %></a> <%= t('first.') %><% } else { %><%= t('The organiser needs to draw the bout list first.') %><% } %></p></section>
   <% } else { %>
     <section class="card">
       <form method="get" class="filters">
         <% if (event) { %><input type="hidden" name="event" value="<%= event %>"><% } %>
         <div>
-          <label for="f-day">Day</label>
+          <label for="f-day"><%= t('Day') %></label>
           <select id="f-day" name="day">
-            <option value="">All</option>
-            <% days.forEach(([value, label]) => { %><option value="<%= value %>" <%= day === String(value) ? 'selected' : '' %>><%= label %></option><% }) %>
+            <option value=""><%= t('All') %></option>
+            <% days.forEach(([value, label]) => { %><option value="<%= value %>" <%= day === String(value) ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
           </select>
         </div>
         <div>
-          <label for="f-court">Court</label>
+          <label for="f-court"><%= t('Court') %></label>
           <select id="f-court" name="court">
-            <option value="">All</option>
-            <% courts.forEach(([value]) => { %><option value="<%= value %>" <%= court === String(value) ? 'selected' : '' %>><%= value %></option><% }) %>
+            <option value=""><%= t('All') %></option>
+            <% courts.forEach(([value]) => { %><option value="<%= value %>" <%= court === String(value) ? 'selected' : '' %>><%= tLabel(value) %></option><% }) %>
           </select>
         </div>
-        <div class="actions"><button class="btn secondary" type="submit">Filter</button></div>
+        <div class="actions"><button class="btn secondary" type="submit"><%= t('Filter') %></button></div>
       </form>
     </section>
 
-    <% if (kyorugiDivisions.length === 0) { %><section class="card"><p class="empty">No bouts on this day and court.</p></section><% } %>
+    <% if (kyorugiDivisions.length === 0) { %><section class="card"><p class="empty"><%= t('No bouts on this day and court.') %></p></section><% } %>
     <% kyorugiDivisions.forEach((d) => { %>
       <section class="card" id="result-kyorugi-<%= d.key %>">
         <div class="division-head">
-          <h2><%= d.title %></h2>
-          <p class="stats"><span>Day <strong><%= d.dayLabel %></strong></span><span>Court <strong><%= d.court %></strong></span></p>
+          <h2><%= tLabel(d.title) %></h2>
+          <p class="stats"><span><%= t('Day') %> <strong><%= tLabel(d.dayLabel) %></strong></span><span><%= t('Court') %> <strong><%= tLabel(d.court) %></strong></span></p>
         </div>
         <% const medalLine = [['Gold', d.medalists.gold ? [d.medalists.gold] : []], ['Silver', d.medalists.silver ? [d.medalists.silver] : []], ['Bronze', d.medalists.bronze]].filter(([, list]) => list.length > 0); %>
         <% if (medalLine.length > 0) { %>
-          <p class="stats"><% medalLine.forEach(([medal, list]) => { %><span><strong><%= medal %>:</strong> <%= list.map((f) => f.name).join(', ') %></span><% }) %></p>
+          <p class="stats"><% medalLine.forEach(([medal, list]) => { %><span><strong><%= tLabel(medal) %>:</strong> <%= tLabel(list.map((f) => f.name).join(', ')) %></span><% }) %></p>
         <% } %>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Bout</th><th>When</th><th>Athletes</th><th></th></tr></thead>
+            <thead><tr><th><%= t('Bout') %></th><th><%= t('When') %></th><th><%= t('Athletes') %></th><th></th></tr></thead>
             <tbody>
               <% d.bouts.forEach((bout) => { %>
                 <tr class="<%= bout.winner || bout.noContest ? 'result-row-done' : '' %>">
-                  <td class="num"><strong><%= bout.number %></strong><% if (taReady.has(bout.id)) { %><%- include('../partials/ta_print', { bout: taReady.get(bout.id) }) %><% } %></td>
-                  <td class="nowrap"><%= bout.time %></td>
+                  <td class="num"><strong><%= tLabel(bout.number) %></strong><% if (taReady.has(bout.id)) { %><%- include('../partials/ta_print', { bout: taReady.get(bout.id) }) %><% } %></td>
+                  <td class="nowrap"><%= tLabel(bout.time) %></td>
                   <td>
                     <form method="post" action="/admin/competitions/<%= competition.id %>/results/<%= bout.id %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
                       <input type="hidden" name="day" value="<%= day %>">
                       <input type="hidden" name="court" value="<%= court %>">
                       <input type="hidden" name="event" value="<%= event || '' %>">
-                      <% if (bout.noContest) { %><p><span class="badge closed">No contest</span> <span class="hint">Both athletes were out at the weigh-in.</span></p><% } %>
+                      <% if (bout.noContest) { %><p><span class="badge closed"><%= t('No contest') %></span> <span class="hint"><%= t('Both athletes were out at the weigh-in.') %></span></p><% } %>
                       <% [['blue', bout.blue, bout.bluePlaceholder], ['red', bout.red, bout.redPlaceholder]].forEach(([color, fighter, placeholder]) => { %>
                         <% if (!fighter) { %>
-                          <div class="hint"><%= placeholder %></div>
+                          <div class="hint"><%= tLabel(placeholder) %></div>
                         <% } else if (bout.winner) { %>
-                          <div><% if (bout.winner.registrationId === fighter.registrationId) { %><span class="badge approved"><%= bout.walkover ? 'Walkover' : 'Winner' %></span> <strong><%= fighter.name %></strong><% if (bout.winType || bout.score) { %> <span class="hint"><%= [bout.winType, bout.score].filter(Boolean).join(' ') %></span><% } %><% } else { %><%= fighter.name %><% } %> <span class="hint"><%= fighter.club %></span></div>
+                          <div><% if (bout.winner.registrationId === fighter.registrationId) { %><span class="badge approved"><%= tLabel(bout.walkover ? t('Walkover') : t('Winner')) %></span> <strong><%= tLabel(fighter.name) %></strong><% if (bout.winType || bout.score) { %> <span class="hint"><%= tLabel([bout.winType, bout.score].filter(Boolean).join(' ')) %></span><% } %><% } else { %><%= tLabel(fighter.name) %><% } %> <span class="hint"><%= tLabel(fighter.club) %></span></div>
                         <% } else if (bout.blue && bout.red) { %>
-                          <p><button class="btn secondary small winner-choice" type="submit" name="winner" value="<%= color %>" aria-label="<%= fighter.name %> wins bout <%= bout.number %>"><%= fighter.name %> <span class="hint"><%= fighter.club %></span></button></p>
+                          <p><button class="btn secondary small winner-choice" type="submit" name="winner" value="<%= color %>" aria-label="<%= t('{name} wins bout {number}', { name: fighter.name, number: bout.number }) %>"><%= tLabel(fighter.name) %> <span class="hint"><%= tLabel(fighter.club) %></span></button></p>
                         <% } else { %>
-                          <div><%= fighter.name %> <span class="hint"><%= fighter.club %></span></div>
+                          <div><%= tLabel(fighter.name) %> <span class="hint"><%= tLabel(fighter.club) %></span></div>
                         <% } %>
                       <% }) %>
                       <% if (!bout.winner && !bout.noContest && bout.blue && bout.red) { %>
                         <div class="win-details">
-                          <label>How <select name="win_type" aria-label="How bout <%= bout.number %> was won"><option value="">Not recorded</option><% Object.entries(WIN_TYPES).forEach(([code, label]) => { %><option value="<%= code %>"><%= code %>: <%= label %></option><% }) %></select></label>
-                          <label>Score <input name="score" inputmode="numeric" autocomplete="off" placeholder="2-1" maxlength="7" aria-label="Score of bout <%= bout.number %>"></label>
+                          <label><%= t('How') %> <select name="win_type" aria-label="<%= t('How bout {number} was won', { number: bout.number }) %>"><option value=""><%= t('Not recorded') %></option><% Object.entries(WIN_TYPES).forEach(([code, label]) => { %><option value="<%= code %>"><%= tLabel(code) %>: <%= tLabel(label) %></option><% }) %></select></label>
+                          <label><%= t('Score') %> <input name="score" inputmode="numeric" autocomplete="off" placeholder="2-1" maxlength="7" aria-label="<%= t('Score of bout {number}', { number: bout.number }) %>"></label>
                         </div>
                       <% } %>
                     </form>
                   </td>
                   <td>
                     <% if (bout.walkover || bout.noContest) { %>
-                      <span class="hint">After the weigh-in</span>
+                      <span class="hint"><%= t('After the weigh-in') %></span>
                     <% } else if (bout.winner) { %>
                       <form method="post" action="/admin/competitions/<%= competition.id %>/results/<%= bout.id %>">
                         <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -134,7 +134,7 @@
                         <input type="hidden" name="day" value="<%= day %>">
                         <input type="hidden" name="court" value="<%= court %>">
                         <input type="hidden" name="event" value="<%= event || '' %>">
-                        <button class="btn danger small" type="submit">Undo</button>
+                        <button class="btn danger small" type="submit"><%= t('Undo') %></button>
                       </form>
                     <% } %>
                   </td>

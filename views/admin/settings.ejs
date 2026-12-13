@@ -1,29 +1,29 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
-    <h1>Settings</h1>
-    <p class="sub">How the site looks and behaves for everyone. Email keys and passwords stay in the server's environment variables.</p>
+    <h1><%= t('Settings') %></h1>
+    <p class="sub"><%= t('How the site looks and behaves for everyone. Email keys and passwords stay in the server\'s environment variables.') %></p>
   </div>
-  <a class="btn secondary" href="/admin/settings/defaults">Competition defaults</a>
+  <a class="btn secondary" href="/admin/settings/defaults"><%= t('Competition defaults') %></a>
 </div>
 
 <%- include('../partials/errors') %>
 
 <section class="card">
-  <h2>Organiser logo</h2>
-  <p class="sub">Shown in the top bar in place of the red mark. A square JPG, PNG or WebP picture up to 1 MB looks best.</p>
+  <h2><%= t('Organiser logo') %></h2>
+  <p class="sub"><%= t('Shown in the top bar in place of the red mark. A square JPG, PNG or WebP picture up to 1 MB looks best.') %></p>
   <div class="logo-row">
-    <% if (hasLogo) { %><img class="settings-logo" src="<%= siteLogoUrl() %>" alt="Current logo"><% } %>
+    <% if (hasLogo) { %><img class="settings-logo" src="<%= siteLogoUrl() %>" alt="<%= t('Current logo') %>"><% } %>
     <form method="post" action="/admin/settings/logo" enctype="multipart/form-data" class="inline-form">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <input name="logo" type="file" accept="image/jpeg,image/png,image/webp" required aria-label="Logo picture">
-      <button class="btn" type="submit"><%= hasLogo ? 'Replace logo' : 'Upload logo' %></button>
+      <input name="logo" type="file" accept="image/jpeg,image/png,image/webp" required aria-label="<%= t('Logo picture') %>">
+      <button class="btn" type="submit"><%= tLabel(hasLogo ? t('Replace logo') : t('Upload logo')) %></button>
     </form>
     <% if (hasLogo) { %>
       <form method="post" action="/admin/settings/logo/delete" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn secondary" type="submit">Remove</button>
+        <button class="btn secondary" type="submit"><%= t('Remove') %></button>
       </form>
     <% } %>
   </div>
@@ -33,141 +33,141 @@
   <input type="hidden" name="_csrf" value="<%= csrf %>">
 
   <section class="card">
-    <h2>Organisation</h2>
+    <h2><%= t('Organisation') %></h2>
     <div class="form-row">
       <div class="field">
-        <label for="site_name">Site name</label>
+        <label for="site_name"><%= t('Site name') %></label>
         <input id="site_name" name="site_name" maxlength="80" value="<%= values.site_name %>" required>
-        <p class="hint">In the top bar, the browser tab and emails.</p>
+        <p class="hint"><%= t('In the top bar, the browser tab and emails.') %></p>
       </div>
       <div class="field">
-        <label for="contact_email">Contact email <span class="hint">(optional)</span></label>
+        <label for="contact_email"><%= t('Contact email') %> <span class="hint"><%= t('(optional)') %></span></label>
         <input id="contact_email" name="contact_email" type="email" maxlength="200" value="<%= values.contact_email %>">
-        <p class="hint">Shown at the foot of every page, for coaches and parents with questions.</p>
+        <p class="hint"><%= t('Shown at the foot of every page, for coaches and parents with questions.') %></p>
       </div>
     </div>
     <div class="field">
-      <label for="footer_text">Footer text <span class="hint">(optional)</span></label>
+      <label for="footer_text"><%= t('Footer text') %> <span class="hint"><%= t('(optional)') %></span></label>
       <input id="footer_text" name="footer_text" maxlength="200" value="<%= values.footer_text %>">
     </div>
     <div class="form-row">
       <div class="field">
-        <label for="time_zone">Time zone</label>
+        <label for="time_zone"><%= t('Time zone') %></label>
         <select id="time_zone" name="time_zone">
-          <option value="">The server's own (<%= serverTimeZone %>)</option>
-          <% timeZones.forEach((zone) => { %><option value="<%= zone %>" <%= values.time_zone === zone ? 'selected' : '' %>><%= zone %></option><% }) %>
+          <option value=""><%= t('The server\'s own ({serverTimeZone})', { serverTimeZone: serverTimeZone }) %></option>
+          <% timeZones.forEach((zone) => { %><option value="<%= zone %>" <%= values.time_zone === zone ? 'selected' : '' %>><%= tLabel(zone) %></option><% }) %>
         </select>
-        <p class="hint">Registration deadlines close, and backups are named, in this time zone.</p>
+        <p class="hint"><%= t('Registration deadlines close, and backups are named, in this time zone.') %></p>
       </div>
       <div class="field">
-        <label for="sender_name">Email sender name <span class="hint">(optional)</span></label>
-        <input id="sender_name" name="sender_name" maxlength="80" value="<%= values.sender_name %>" placeholder="As in MAIL_FROM">
-        <p class="hint">The name people see on emails from the site. The address stays the one in MAIL_FROM.</p>
+        <label for="sender_name"><%= t('Email sender name') %> <span class="hint"><%= t('(optional)') %></span></label>
+        <input id="sender_name" name="sender_name" maxlength="80" value="<%= values.sender_name %>" placeholder="<%= t('As in MAIL_FROM') %>">
+        <p class="hint"><%= t('The name people see on emails from the site. The address stays the one in MAIL_FROM.') %></p>
       </div>
     </div>
   </section>
 
   <section class="card">
-    <h2>Registration</h2>
-    <label class="check"><input type="checkbox" name="coach_signup" value="1" <%= values.coach_signup === '1' ? 'checked' : '' %>> Coaches can sign up themselves</label>
-    <p class="hint">When off, the sign-up page is closed and you add coaches on <a href="/admin/accounts">Accounts</a>.</p>
-    <label class="check"><input type="checkbox" name="require_document" value="1" <%= values.require_document === '1' ? 'checked' : '' %>> Athletes need a belt document (grading card or black belt certificate) before they're entered</label>
-    <label class="check"><input type="checkbox" name="auto_approve_checked" value="1" <%= values.auto_approve_checked === '1' ? 'checked' : '' %>> Approve entries straight away when every athlete's card is already checked</label>
-    <p class="hint">Cards are checked on each competition's Check cards page and stay checked until the coach uploads a new one or changes the athlete's name, birth date or belt.</p>
+    <h2><%= t('Registration') %></h2>
+    <label class="check"><input type="checkbox" name="coach_signup" value="1" <%= values.coach_signup === '1' ? 'checked' : '' %>> <%= t('Coaches can sign up themselves') %></label>
+    <p class="hint"><%= t('When off, the sign-up page is closed and you add coaches on') %> <a href="/admin/accounts"><%= t('Accounts') %></a>.</p>
+    <label class="check"><input type="checkbox" name="require_document" value="1" <%= values.require_document === '1' ? 'checked' : '' %>> <%= t('Athletes need a belt document (grading card or black belt certificate) before they\'re entered') %></label>
+    <label class="check"><input type="checkbox" name="auto_approve_checked" value="1" <%= values.auto_approve_checked === '1' ? 'checked' : '' %>> <%= t('Approve entries straight away when every athlete\'s card is already checked') %></label>
+    <p class="hint"><%= t('Cards are checked on each competition\'s Check cards page and stay checked until the coach uploads a new one or changes the athlete\'s name, birth date or belt.') %></p>
     <div class="form-row">
       <div class="field">
-        <label for="document_types">Accepted document files</label>
+        <label for="document_types"><%= t('Accepted document files') %></label>
         <select id="document_types" name="document_types">
-          <% Object.entries(DOCUMENT_TYPES).forEach(([value, label]) => { %><option value="<%= value %>" <%= values.document_types === value ? 'selected' : '' %>><%= label %></option><% }) %>
+          <% Object.entries(DOCUMENT_TYPES).forEach(([value, label]) => { %><option value="<%= value %>" <%= values.document_types === value ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
         </select>
       </div>
       <div class="field">
-        <label for="reminder_days">Deadline reminder (days before)</label>
+        <label for="reminder_days"><%= t('Deadline reminder (days before)') %></label>
         <input id="reminder_days" name="reminder_days" type="number" min="1" max="30" inputmode="numeric" value="<%= values.reminder_days %>" required>
-        <p class="hint">Coaches are emailed once when registration closes within this many days.</p>
+        <p class="hint"><%= t('Coaches are emailed once when registration closes within this many days.') %></p>
       </div>
     </div>
   </section>
 
   <section class="card">
-    <h2>Privacy</h2>
+    <h2><%= t('Privacy') %></h2>
     <div class="form-row">
       <div class="field">
-        <label for="public_names">Athlete names for visitors without an account</label>
+        <label for="public_names"><%= t('Athlete names for visitors without an account') %></label>
         <select id="public_names" name="public_names">
-          <% Object.entries(PUBLIC_NAMES).forEach(([value, label]) => { %><option value="<%= value %>" <%= values.public_names === value ? 'selected' : '' %>><%= label %></option><% }) %>
+          <% Object.entries(PUBLIC_NAMES).forEach(([value, label]) => { %><option value="<%= value %>" <%= values.public_names === value ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
         </select>
-        <p class="hint">On the public bout lists, results and PDF. Logged-in coaches and officials always see full names.</p>
+        <p class="hint"><%= t('On the public bout lists, results and PDF. Logged-in coaches and officials always see full names.') %></p>
       </div>
       <div class="field">
-        <label for="document_retention_days">Delete athlete documents after (days) <span class="hint">(optional)</span></label>
-        <input id="document_retention_days" name="document_retention_days" type="number" min="1" max="3650" inputmode="numeric" value="<%= values.document_retention_days %>" placeholder="Keep them">
-        <p class="hint">Checked daily. A document goes once it's this old and the athlete's competitions ended at least this long ago. Coaches upload a new one for the next entry.</p>
+        <label for="document_retention_days"><%= t('Delete athlete documents after (days)') %> <span class="hint"><%= t('(optional)') %></span></label>
+        <input id="document_retention_days" name="document_retention_days" type="number" min="1" max="3650" inputmode="numeric" value="<%= values.document_retention_days %>" placeholder="<%= t('Keep them') %>">
+        <p class="hint"><%= t('Checked daily. A document goes once it\'s this old and the athlete\'s competitions ended at least this long ago. Coaches upload a new one for the next entry.') %></p>
       </div>
     </div>
     <div class="field">
-      <label for="privacy_notice">Privacy notice</label>
+      <label for="privacy_notice"><%= t('Privacy notice') %></label>
       <textarea id="privacy_notice" name="privacy_notice" rows="14" maxlength="20000"><%= values.privacy_notice || DEFAULT_PRIVACY_NOTICE %></textarea>
-      <p class="hint">Shown on <a href="/privacy">Privacy</a>, linked at the foot of every page, with the contact email above. Plain text: a blank line starts a paragraph, and links work. Change it to say what you actually do (who hosts the site, how long you keep things); empty it to go back to the starting text.</p>
+      <p class="hint"><%= t('Shown on') %> <a href="/privacy"><%= t('Privacy') %></a><%= t(', linked at the foot of every page, with the contact email above. Plain text: a blank line starts a paragraph, and links work. Change it to say what you actually do (who hosts the site, how long you keep things); empty it to go back to the starting text.') %></p>
     </div>
-    <label class="check"><input type="checkbox" name="public_club_icons" value="1" <%= values.public_club_icons === '1' ? 'checked' : '' %>> Show club icons to visitors without an account</label>
-    <label class="check"><input type="checkbox" name="require_2fa_admins" value="1" <%= values.require_2fa_admins === '1' ? 'checked' : '' %> <%= user.owner ? '' : 'disabled' %>> Admins must use two-step login<%= user.owner ? '' : ' (main admin only)' %></label>
-    <p class="hint"><%= user.two_step ? 'You have two-step login on.' : 'Set up two-step login on My account before turning this on.' %> An admin without it can only reach My account until they set it up.</p>
+    <label class="check"><input type="checkbox" name="public_club_icons" value="1" <%= values.public_club_icons === '1' ? 'checked' : '' %>> <%= t('Show club icons to visitors without an account') %></label>
+    <label class="check"><input type="checkbox" name="require_2fa_admins" value="1" <%= values.require_2fa_admins === '1' ? 'checked' : '' %> <%= user.owner ? '' : 'disabled' %>> <%= t('Admins must use two-step login{value}', { value: (user.owner ? '' : t(' (main admin only)')) }) %></label>
+    <p class="hint"><%= t('{value} An admin without it can only reach My account until they set it up.', { value: (user.two_step ? t('You have two-step login on.') : t('Set up two-step login on My account before turning this on.')) }) %></p>
   </section>
 
   <section class="card">
-    <h2>Backups</h2>
-    <% if (!backupsConfigured) { %><div class="notice info">Backups aren't set up on this server, so these only apply once they are.</div><% } %>
+    <h2><%= t('Backups') %></h2>
+    <% if (!backupsConfigured) { %><div class="notice info"><%= t('Backups aren\'t set up on this server, so these only apply once they are.') %></div><% } %>
     <div class="form-row">
       <div class="field">
-        <label for="backup_frequency">How often to back up</label>
+        <label for="backup_frequency"><%= t('How often to back up') %></label>
         <select id="backup_frequency" name="backup_frequency">
-          <% Object.entries(BACKUP_FREQUENCIES).forEach(([value, label]) => { %><option value="<%= value %>" <%= values.backup_frequency === value ? 'selected' : '' %>><%= label %></option><% }) %>
+          <% Object.entries(BACKUP_FREQUENCIES).forEach(([value, label]) => { %><option value="<%= value %>" <%= values.backup_frequency === value ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
         </select>
       </div>
       <div class="field">
-        <label for="backup_keep_daily">Scheduled backups to keep</label>
+        <label for="backup_keep_daily"><%= t('Scheduled backups to keep') %></label>
         <input id="backup_keep_daily" name="backup_keep_daily" type="number" min="1" max="365" inputmode="numeric" value="<%= values.backup_keep_daily %>" required>
       </div>
       <div class="field">
-        <label for="backup_keep_manual">Manual backups to keep</label>
+        <label for="backup_keep_manual"><%= t('Manual backups to keep') %></label>
         <input id="backup_keep_manual" name="backup_keep_manual" type="number" min="1" max="100" inputmode="numeric" value="<%= values.backup_keep_manual %>" required>
       </div>
       <div class="field">
-        <label for="offsite_keep">Backups to keep in off-site storage</label>
+        <label for="offsite_keep"><%= t('Backups to keep in off-site storage') %></label>
         <input id="offsite_keep" name="offsite_keep" type="number" min="1" max="100" inputmode="numeric" value="<%= values.offsite_keep %>" required>
-        <p class="hint"><%= offsiteStorage ? 'Older ones are deleted from the storage each time a new one arrives.' : 'Applies once off-site storage is set up (see the README).' %></p>
+        <p class="hint"><%= tLabel(offsiteStorage ? t('Older ones are deleted from the storage each time a new one arrives.') : t('Applies once off-site storage is set up (see the README).')) %></p>
       </div>
       <div class="field">
-        <label for="offsite_backup_email">Email each backup to <span class="hint">(optional, when there's no storage)</span></label>
+        <label for="offsite_backup_email"><%= t('Email each backup to') %> <span class="hint"><%= t('(optional, when there\'s no storage)') %></span></label>
         <input id="offsite_backup_email" name="offsite_backup_email" type="email" maxlength="200" value="<%= values.offsite_backup_email %>" <%= user.owner ? '' : 'disabled' %>>
-        <% if (!user.owner) { %><p class="hint">Only the main admin can change this.</p><% } %>
+        <% if (!user.owner) { %><p class="hint"><%= t('Only the main admin can change this.') %></p><% } %>
       </div>
     </div>
-    <p class="hint">Each scheduled backup is made on the server and then copied off-site. Weekly or monthly means less to keep, but more could be lost if the database is damaged between backups; make one with Back up now before each competition. An emailed copy survives if the server's disk is lost. A backup holds everyone's personal data and password hashes, so use an address only organisers can read. Backups over <%= maxEmailedMb %> MB are too big to email; download those from <a href="/admin/backups">Backups</a>.<% if (!mailConfigured) { %> <strong>Email isn't set up, so nothing can be sent yet.</strong><% } %></p>
+    <p class="hint"><%= t('Each scheduled backup is made on the server and then copied off-site. Weekly or monthly means less to keep, but more could be lost if the database is damaged between backups; make one with Back up now before each competition. An emailed copy survives if the server\'s disk is lost. A backup holds everyone\'s personal data and password hashes, so use an address only organisers can read. Backups over {maxEmailedMb} MB are too big to email; download those from', { maxEmailedMb: maxEmailedMb }) %> <a href="/admin/backups"><%= t('Backups') %></a>.<% if (!mailConfigured) { %> <strong><%= t('Email isn\'t set up, so nothing can be sent yet.') %></strong><% } %></p>
   </section>
 
   <div class="actions">
-    <button class="btn" type="submit">Save settings</button>
+    <button class="btn" type="submit"><%= t('Save settings') %></button>
   </div>
 </form>
 
 <section class="card">
-  <h2>Check now</h2>
+  <h2><%= t('Check now') %></h2>
   <div class="actions">
     <% if (site.offsiteBackupEmail && backupsConfigured) { %>
       <form method="post" action="/admin/settings/offsite-test" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn secondary" type="submit">Email the newest backup to <%= site.offsiteBackupEmail %></button>
+        <button class="btn secondary" type="submit"><%= t('Email the newest backup to {offsiteBackupEmail}', { offsiteBackupEmail: site.offsiteBackupEmail }) %></button>
       </form>
     <% } %>
     <% if (site.documentRetentionDays) { %>
-      <form method="post" action="/admin/settings/documents/clean-up" class="inline-form" data-confirm="Delete athlete documents older than <%= site.documentRetentionDays %> days now? This cannot be undone.">
+      <form method="post" action="/admin/settings/documents/clean-up" class="inline-form" data-confirm="<%= t('Delete athlete documents older than {documentRetentionDays} days now? This cannot be undone.', { documentRetentionDays: site.documentRetentionDays }) %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn secondary" type="submit">Delete old documents now</button>
+        <button class="btn secondary" type="submit"><%= t('Delete old documents now') %></button>
       </form>
     <% } %>
-    <% if (!site.offsiteBackupEmail && !site.documentRetentionDays) { %><p class="empty">Set an off-site email or a document limit above, and save, to check them here.</p><% } %>
+    <% if (!site.offsiteBackupEmail && !site.documentRetentionDays) { %><p class="empty"><%= t('Set an off-site email or a document limit above, and save, to check them here.') %></p><% } %>
   </div>
 </section>
 <%- include('../partials/bottom') %>

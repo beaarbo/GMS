@@ -2,30 +2,30 @@
 <%- include('../partials/comp_nav', { page: 'results' }) %>
 <div class="page-head">
   <div>
-    <h1>Bout <%= bout.number %></h1>
-    <p class="sub"><%= bout.title %> · Day <%= bout.day %><%= bout.time ? ` · ${free ? 'about ' : ''}${bout.time}` : '' %></p>
+    <h1><%= t('Bout {number}', { number: bout.number }) %></h1>
+    <p class="sub"><%= t('{title} · Day {day}{value}', { title: bout.title, day: bout.day, value: (bout.time ? ` · ${free ? 'about ' : ''}${bout.time}` : '') }) %></p>
   </div>
 </div>
 <section class="card medium">
-  <p><span class="blue-text-dark"><strong><%= bout.blue ? bout.blue.name : bout.bluePlaceholder %></strong></span><% if (bout.blue) { %> <span class="hint"><%= bout.blue.club %></span><% } %></p>
-  <p><span class="red-text-dark"><strong><%= bout.red ? bout.red.name : bout.redPlaceholder %></strong></span><% if (bout.red) { %> <span class="hint"><%= bout.red.club %></span><% } %></p>
+  <p><span class="blue-text-dark"><strong><%= tLabel(bout.blue ? bout.blue.name : bout.bluePlaceholder) %></strong></span><% if (bout.blue) { %> <span class="hint"><%= tLabel(bout.blue.club) %></span><% } %></p>
+  <p><span class="red-text-dark"><strong><%= tLabel(bout.red ? bout.red.name : bout.redPlaceholder) %></strong></span><% if (bout.red) { %> <span class="hint"><%= tLabel(bout.red.club) %></span><% } %></p>
   <% if (bout.winner || bout.noContest) { %>
-    <p><span class="badge approved">Decided</span> <%= bout.winner ? `${bout.winner.name} won` : 'No contest' %></p>
+    <p><span class="badge approved"><%= t('Decided') %></span> <%= tLabel(bout.winner ? `${bout.winner.name} won` : t('No contest')) %></p>
   <% } else if (bout.court) { %>
-    <p>On <strong>Court <%= bout.court %></strong>.</p>
-    <a class="btn" href="/admin/competitions/<%= competition.id %>/mat/<%= bout.day %>/<%= bout.court %>">Open the Court <%= bout.court %> mat</a>
+    <p><%= t('On') %> <strong><%= t('Court {court}', { court: bout.court }) %></strong>.</p>
+    <a class="btn" href="/admin/competitions/<%= competition.id %>/mat/<%= bout.day %>/<%= bout.court %>"><%= t('Open the Court {court} mat', { court: bout.court }) %></a>
   <% } else if (!free) { %>
-    <p class="empty">This bout has no court yet.</p>
+    <p class="empty"><%= t('This bout has no court yet.') %></p>
   <% } else if (!ready) { %>
-    <p class="empty">Not ready yet: both athletes must be known, have made weight and passed inspection.</p>
+    <p class="empty"><%= t('Not ready yet: both athletes must be known, have made weight and passed inspection.') %></p>
   <% } else { %>
-    <p class="sub">Load it onto the court that's free:</p>
+    <p class="sub"><%= t('Load it onto the court that\'s free:') %></p>
     <div class="actions">
       <% for (let court = 1; court <= competition.bout_courts; court += 1) { %>
         <form method="post" action="/admin/competitions/<%= competition.id %>/mat/<%= bout.day %>/<%= court %>/load">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <input type="hidden" name="bout" value="<%= bout.id %>">
-          <button class="btn" type="submit">Court <%= court %></button>
+          <button class="btn" type="submit"><%= t('Court {court}', { court: court }) %></button>
         </form>
       <% } %>
     </div>

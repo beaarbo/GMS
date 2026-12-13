@@ -1,20 +1,20 @@
 <%# Poomsae age group rows for a setup table: name, ages and which events use it
     (AGE_FAMILIES). Pass rows. Two blank rows are added for new groups. %>
 <div data-row-list>
-<p class="actions"><button class="btn secondary small" type="button" data-row-add hidden>Add age group</button></p>
+<p class="actions"><button class="btn secondary small" type="button" data-row-add hidden><%= t('Add age group') %></button></p>
 <div class="table-wrap">
   <table class="setup-table">
-    <thead><tr><th>Name</th><th>Min age</th><th>Max age</th><th>Used for</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
+    <thead><tr><th><%= t('Name') %></th><th><%= t('Min age') %></th><th><%= t('Max age') %></th><th><%= t('Used for') %></th><th><span class="visually-hidden"><%= t('Remove') %></span></th></tr></thead>
     <tbody>
       <% [...rows, {}, {}].forEach((row, i) => { const family = row.family || 'individual'; %>
         <tr>
-          <td><input name="poomsae_name" value="<%= row.name || '' %>" aria-label="Poomsae age group <%= i + 1 %> name"></td>
-          <td><input name="poomsae_min" type="number" min="0" value="<%= row.min_age ?? '' %>" aria-label="Poomsae age group <%= i + 1 %> minimum age"></td>
-          <td><input name="poomsae_max" type="number" min="0" value="<%= row.max_age ?? '' %>" aria-label="Poomsae age group <%= i + 1 %> maximum age"></td>
-          <td><select name="poomsae_family" aria-label="Poomsae age group <%= i + 1 %> events">
-            <% Object.entries(AGE_FAMILIES).forEach(([key, label]) => { %><option value="<%= key %>"<%= family === key ? ' selected' : '' %>><%= label %></option><% }) %>
+          <td><input name="poomsae_name" value="<%= row.name || '' %>" aria-label="<%= t('Poomsae age group {value} name', { value: (i + 1) }) %>"></td>
+          <td><input name="poomsae_min" type="number" min="0" value="<%= row.min_age ?? '' %>" aria-label="<%= t('Poomsae age group {value} minimum age', { value: (i + 1) }) %>"></td>
+          <td><input name="poomsae_max" type="number" min="0" value="<%= row.max_age ?? '' %>" aria-label="<%= t('Poomsae age group {value} maximum age', { value: (i + 1) }) %>"></td>
+          <td><select name="poomsae_family" aria-label="<%= t('Poomsae age group {value} events', { value: (i + 1) }) %>">
+            <% Object.entries(AGE_FAMILIES).forEach(([key, label]) => { %><option value="<%= key %>"<%= family === key ? ' selected' : '' %>><%= tLabel(label) %></option><% }) %>
           </select></td>
-          <td class="row-remove"><button class="link-button" type="button" data-row-remove hidden>Remove</button></td>
+          <td class="row-remove"><button class="link-button" type="button" data-row-remove hidden><%= t('Remove') %></button></td>
         </tr>
       <% }) %>
     </tbody>

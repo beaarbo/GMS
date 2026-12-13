@@ -4,53 +4,53 @@
 <% const station = official.official_station || 'home'; %>
 <div class="form-row">
   <div class="field">
-    <label for="o-account">Account name</label>
-    <input id="o-account" name="account_name" maxlength="60" value="<%= official.account_name || '' %>" placeholder="Weigh-in station" required autocapitalize="none">
-    <p class="hint">What the station types to log in. Shared by whoever works there.</p>
+    <label for="o-account"><%= t('Account name') %></label>
+    <input id="o-account" name="account_name" maxlength="60" value="<%= official.account_name || '' %>" placeholder="<%= t('Weigh-in station') %>" required autocapitalize="none">
+    <p class="hint"><%= t('What the station types to log in. Shared by whoever works there.') %></p>
   </div>
   <div class="field">
-    <label for="o-password"><%= editing ? 'New password' : 'Password' %></label>
+    <label for="o-password"><%= tLabel(editing ? t('New password') : t('Password')) %></label>
     <div class="password-row">
       <input id="o-password" name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password"<%= editing ? '' : ' required' %>>
-      <button class="btn secondary" type="button" data-generate-password="o-password" hidden>Generate</button>
+      <button class="btn secondary" type="button" data-generate-password="o-password" hidden><%= t('Generate') %></button>
     </div>
-    <p class="hint"><%= editing ? 'Leave blank to keep it, or press Generate for a random one. A new one logs the station out everywhere.' : 'At least 10 characters, or press Generate for a random one. Note it down before adding: it isn\'t shown again. Only admins can change it.' %></p>
+    <p class="hint"><%= tLabel(editing ? t('Leave blank to keep it, or press Generate for a random one. A new one logs the station out everywhere.') : t('At least 10 characters, or press Generate for a random one. Note it down before adding: it isn\'t shown again. Only admins can change it.')) %></p>
   </div>
 </div>
 
 <fieldset class="field checks">
-  <legend>What it can do</legend>
+  <legend><%= t('What it can do') %></legend>
   <% Object.entries(permissionsList).forEach(([key, label]) => { %>
-    <label><input type="checkbox" name="permissions" value="<%= key %>"<%= has(official.permissions, key) ? ' checked' : '' %>> <%= label %></label>
+    <label><input type="checkbox" name="permissions" value="<%= key %>"<%= has(official.permissions, key) ? ' checked' : '' %>> <%= tLabel(label) %></label>
   <% }) %>
 </fieldset>
 
 <fieldset class="field checks">
-  <legend>Competitions it works</legend>
-  <label><input type="checkbox" name="all_competitions" value="1"<%= official.allCompetitions ? ' checked' : '' %>> All competitions, including new ones</label>
+  <legend><%= t('Competitions it works') %></legend>
+  <label><input type="checkbox" name="all_competitions" value="1"<%= official.allCompetitions ? ' checked' : '' %>> <%= t('All competitions, including new ones') %></label>
   <% competitions.forEach((c) => { %>
-    <label><input type="checkbox" name="competitions" value="<%= c.id %>"<%= has(official.competitions, c.id) ? ' checked' : '' %>> <%= c.name %> <span class="hint"><%= eventDatesText(c) %></span></label>
+    <label><input type="checkbox" name="competitions" value="<%= c.id %>"<%= has(official.competitions, c.id) ? ' checked' : '' %>> <%= tLabel(c.name) %> <span class="hint"><%= tLabel(eventDatesText(c)) %></span></label>
   <% }) %>
-  <% if (competitions.length === 0) { %><p class="hint">No competitions yet: tick All competitions, or come back once one is created.</p><% } %>
+  <% if (competitions.length === 0) { %><p class="hint"><%= t('No competitions yet: tick All competitions, or come back once one is created.') %></p><% } %>
 </fieldset>
 
 <div class="field">
-  <label for="o-station">Where it lands</label>
+  <label for="o-station"><%= t('Where it lands') %></label>
   <select id="o-station" name="station">
-    <% const option = (value, label) => `<option value="${value}"${station === value ? ' selected' : ''}>${label}</option>`; %>
+    <% const option = (value, label) => `<option value="${value}"${station === value ? ' selected' : ''}>${t(label)}</option>`; %>
     <%- option('home', 'Start page') %>
     <%- option('weigh-in', 'Weigh-in') %>
     <%- option('results', 'Results') %>
     <%- option('calls', 'Bout calling') %>
-    <optgroup label="Kyorugi mat">
+    <optgroup label="<%= t('Kyorugi mat') %>">
       <% for (let court = 1; court <= maxCourts; court += 1) { %><%- option(`mat:${court}`, `Court ${court} mat`) %><% } %>
     </optgroup>
-    <optgroup label="Poomsae mat">
+    <optgroup label="<%= t('Poomsae mat') %>">
       <% for (let court = 1; court <= maxCourts; court += 1) { %><%- option(`poomsae-mat:${court}`, `Court ${court} poomsae mat`) %><% } %>
     </optgroup>
-    <optgroup label="Poomsae judge">
+    <optgroup label="<%= t('Poomsae judge') %>">
       <% for (let court = 1; court <= maxCourts; court += 1) { for (let judge = 1; judge <= 7; judge += 1) { %><%- option(`judge:${court}:${judge}`, `Court ${court}, judge ${judge}`) %><% } } %>
     </optgroup>
   </select>
-  <p class="hint">After logging in, by password or login QR, it opens here at whichever of its competitions is on today, on today's day. On other days it opens its start page.</p>
+  <p class="hint"><%= t('After logging in, by password or login QR, it opens here at whichever of its competitions is on today, on today\'s day. On other days it opens its start page.') %></p>
 </div>

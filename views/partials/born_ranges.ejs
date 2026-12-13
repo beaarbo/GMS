@@ -6,12 +6,12 @@
 <% const ruleName = { year: 'by competition year', date: 'by exact age' }; %>
 <div class="table-wrap">
   <table class="born-ranges">
-    <thead><tr><th>Age group</th><th>Ages</th><% bases.forEach((b) => { %><th>Born, <%= ruleName[b] %><%= bases.length > 1 && b === basis ? ' (saved)' : '' %></th><% }) %></tr></thead>
+    <thead><tr><th><%= t('Age group') %></th><th><%= t('Ages') %></th><% bases.forEach((b) => { %><th><%= bases.length > 1 && b === basis ? t('Born, {value} (saved)', { value: (ruleName[b]) }) : t('Born, {value}', { value: (ruleName[b]) }) %></th><% }) %></tr></thead>
     <tbody>
       <% groups.forEach((set) => { %>
-        <% if (groups.length > 1) { %><tr><th colspan="<%= 2 + bases.length %>"><%= set.title %></th></tr><% } %>
+        <% if (groups.length > 1) { %><tr><th colspan="<%= 2 + bases.length %>"><%= tLabel(set.title) %></th></tr><% } %>
         <% set.rows.forEach((g) => { %>
-          <tr><td><%= g.name %></td><td class="nowrap"><%= g.max_age >= 99 ? `${g.min_age}+` : `${g.min_age}–${g.max_age}` %></td><% bases.forEach((b) => { %><td class="nowrap"><%= bornText(g, b) %></td><% }) %></tr>
+          <tr><td><%= tLabel(g.name) %></td><td class="nowrap"><%= tLabel(g.max_age >= 99 ? `${g.min_age}+` : `${g.min_age}–${g.max_age}`) %></td><% bases.forEach((b) => { %><td class="nowrap"><%= tLabel(bornText(g, b)) %></td><% }) %></tr>
         <% }) %>
       <% }) %>
     </tbody>

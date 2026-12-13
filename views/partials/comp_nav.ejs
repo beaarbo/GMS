@@ -23,24 +23,24 @@
 <% const navNext = navStage.next && (navAdmin || navStage.next.staff) ? navStage.next : null; %>
 <% const nextPath = navNext && navNext.href.startsWith(navBase + '/') ? navNext.href.slice(navBase.length + 1).split(/[/?#]/)[0] : null; %>
 <% const nextTab = nextPath && navTabs.some(([path, , , notYet]) => !notYet && (path === nextPath || (path === 'edit' && setupPages.some(([p]) => p === nextPath)))) ? (setupPages.some(([p]) => p === nextPath) ? 'edit' : nextPath) : null; %>
-<nav class="comp-nav" aria-label="<%= competition.name %> pages">
-  <p class="breadcrumb"><% if (navAdmin) { %><a href="/admin/competitions">Competitions</a><% } else { %><a href="/official">Competition day</a><% } %> <span aria-hidden="true">›</span> <%= competition.name %></p>
+<nav class="comp-nav" aria-label="<%= t('{name} pages', { name: competition.name }) %>">
+  <p class="breadcrumb"><% if (navAdmin) { %><a href="/admin/competitions"><%= t('Competitions') %></a><% } else { %><a href="/official"><%= t('Competition day') %></a><% } %> <span aria-hidden="true">›</span> <%= tLabel(competition.name) %></p>
   <div class="comp-tabs">
     <% navTabs.forEach(([path, label, , notYet]) => { %>
       <% const here = path === page || (path === 'edit' && inSetup); %>
-      <% if (notYet) { %><span class="comp-tab-off" aria-disabled="true" title="Available <%= notYet %>"><%= label %><span class="visually-hidden"> (available <%= notYet %>)</span></span><% } else { %><a href="<%= navBase %>/<%= path %>"<%- here ? ' aria-current="page"' : '' %>><%= label %><% if (path === nextTab) { %><span class="tab-next" aria-hidden="true"></span><span class="visually-hidden"> (next step)</span><% } %></a><% } %>
+      <% if (notYet) { %><span class="comp-tab-off" aria-disabled="true" title="<%= t('Available {notYet}', { notYet: notYet }) %>"><%= tLabel(label) %><span class="visually-hidden"> <%= t('(available {notYet})', { notYet: notYet }) %></span></span><% } else { %><a href="<%= navBase %>/<%= path %>"<%- here ? ' aria-current="page"' : '' %>><%= tLabel(label) %><% if (path === nextTab) { %><span class="tab-next" aria-hidden="true"></span><span class="visually-hidden"> <%= t('(next step)') %></span><% } %></a><% } %>
     <% }) %>
   </div>
   <% if (navAdmin && inSetup) { %>
     <div class="comp-subtabs">
-      <% setupPages.forEach(([path, label]) => { %><a href="<%= navBase %>/<%= path %>"<%- page === path ? ' aria-current="page"' : '' %>><%= label %></a><% }) %>
-      <a href="/competitions/<%= competition.id %>">Public page</a>
+      <% setupPages.forEach(([path, label]) => { %><a href="<%= navBase %>/<%= path %>"<%- page === path ? ' aria-current="page"' : '' %>><%= tLabel(label) %></a><% }) %>
+      <a href="/competitions/<%= competition.id %>"><%= t('Public page') %></a>
     </div>
   <% } %>
 </nav>
 <% if (navAdmin || navNext) { %>
   <div class="next-step" data-stage="<%= navStage.stage %>">
-    <p><strong><%= navStage.label %></strong> · <%= navStage.note %><% if (nextTab && navNext.href.split(/[?#]/)[0] !== currentPath) { %> <span class="next-step-text">Next: <%= navNext.label %><span class="tab-next" aria-hidden="true"></span></span><% } %></p>
-    <% if (navNext && !nextTab && navNext.href.split(/[?#]/)[0] !== currentPath) { %><a class="btn small" href="<%= navNext.href %>"><%= navNext.label %> <span aria-hidden="true">→</span></a><% } %>
+    <p><strong><%= tLabel(navStage.label) %></strong> · <%= tLabel(navStage.note) %><% if (nextTab && navNext.href.split(/[?#]/)[0] !== currentPath) { %> <span class="next-step-text"><%= t('Next: {label}', { label: navNext.label }) %><span class="tab-next" aria-hidden="true"></span></span><% } %></p>
+    <% if (navNext && !nextTab && navNext.href.split(/[?#]/)[0] !== currentPath) { %><a class="btn small" href="<%= navNext.href %>"><%= tLabel(navNext.label) %> <span aria-hidden="true">→</span></a><% } %>
   </div>
 <% } %>

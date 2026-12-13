@@ -75,7 +75,7 @@ router.post('/', (req, res) => {
   })();
   const emailed = emailCoaches(req, { ...values, id });
   req.logActivity('news.posted', `Posted news: ${values.title}${attached}${emailed ? `, emailed to ${emailed} coaches` : ''}`);
-  req.flash('success', `News post published.${emailedText(emailed)}`);
+  req.flash('success', req.t('News post published.{value}', { value: (emailedText(emailed)) }));
   return res.redirect(`/news/${id}`);
 });
 
@@ -102,7 +102,7 @@ router.post('/:id(\\d+)', (req, res) => {
   })();
   const emailed = emailCoaches(req, { ...values, id: post.id });
   req.logActivity('news.updated', `Updated news: ${values.title}${attached}${emailed ? `, emailed to ${emailed} coaches` : ''}`);
-  req.flash('success', `News post updated.${emailedText(emailed)}`);
+  req.flash('success', req.t('News post updated.{value}', { value: (emailedText(emailed)) }));
   return res.redirect(`/news/${post.id}`);
 });
 
@@ -113,7 +113,7 @@ router.post('/:id(\\d+)/files/:fileId(\\d+)/delete', (req, res) => {
   if (!file) return notFound(res);
   deleteNewsFile(db, post.id, file.id);
   req.logActivity('news.file_removed', `Removed ${file.filename} from news: ${post.title}`);
-  req.flash('success', `${file.filename} removed.`);
+  req.flash('success', req.t('{filename} removed.', { filename: (file.filename) }));
   return res.redirect(`/admin/news/${post.id}/edit`);
 });
 

@@ -4,55 +4,55 @@
 <%- include('../partials/comp_nav', { page: 'divisions' }) %>
 <div class="page-head">
   <div>
-    <h1>Divisions</h1>
-    <p class="sub"><%= competition.name %> · divisions with entries</p>
+    <h1><%= t('Divisions') %></h1>
+    <p class="sub"><%= t('{name} · divisions with entries', { name: competition.name }) %></p>
   </div>
 </div>
 
-<% if (bothEvents) { %><nav class="card programme-nav" aria-label="Divisions by event"><%- include('../partials/event_tabs', { page: 'divisions' }) %></nav><% } %>
+<% if (bothEvents) { %><nav class="card programme-nav" aria-label="<%= t('Divisions by event') %>"><%- include('../partials/event_tabs', { page: 'divisions' }) %></nav><% } %>
 
 <%# Kyorugi first, then poomsae, laid out the same way: one card per division with its approved athletes and a way to change it. %>
 <% if (kyorugi && event !== 'poomsae') { %>
 <section id="kyorugi">
   <div class="division-head">
-    <h2 class="event-heading"><%= poomsae ? 'Kyorugi divisions' : 'Divisions' %></h2>
-    <p class="stats"><span><strong><%= divisions.length %></strong> division<%= divisions.length === 1 ? '' : 's' %></span></p>
+    <h2 class="event-heading"><%= tLabel(poomsae ? t('Kyorugi divisions') : t('Divisions')) %></h2>
+    <p class="stats"><span><strong><%= divisions.length %></strong> <%= tLabel(divisions.length === 1 ? t('division') : t('divisions')) %></span></p>
   </div>
   <% const loneCount = divisions.filter((d) => d.lone).length; %>
   <% if (loneCount > 0 && !locked) { %>
-    <div class="notice info"><%= loneCount %> division<%= loneCount === 1 ? ' has' : 's have' %> no opponent yet. Move the athlete into another division of the same gender to give them a bout. Their coach is emailed, and it can be undone until the bout list is drawn.</div>
+    <div class="notice info"><%= loneCount === 1 ? t('{loneCount} division has no opponent yet. Move the athlete into another division of the same gender to give them a bout. Their coach is emailed, and it can be undone until the bout list is drawn.', { loneCount: loneCount }) : t('{loneCount} divisions have no opponent yet. Move the athlete into another division of the same gender to give them a bout. Their coach is emailed, and it can be undone until the bout list is drawn.', { loneCount: loneCount }) %></div>
   <% } else if (locked) { %>
-    <div class="notice info">The bout list has been drawn, so athletes can't move between divisions. Delete the bout list first to change them.</div>
+    <div class="notice info"><%= t('The bout list has been drawn, so athletes can\'t move between divisions. Delete the bout list first to change them.') %></div>
   <% } %>
 
   <% if (divisions.length === 0) { %>
-    <section class="card"><p class="empty">No athletes are registered yet.</p></section>
+    <section class="card"><p class="empty"><%= t('No athletes are registered yet.') %></p></section>
   <% } %>
 
   <% divisions.forEach((d) => { %>
     <section class="card" id="division-<%= d.key %>">
       <div class="division-head">
-        <h2><%= d.title %></h2>
+        <h2><%= tLabel(d.title) %></h2>
         <p class="stats">
-          <span>Approved: <strong><%= d.approved.length %></strong></span>
-          <% if (d.pending > 0) { %><span>Pending: <strong><%= d.pending %></strong></span><% } %>
+          <span><%= t('Approved:') %> <strong><%= d.approved.length %></strong></span>
+          <% if (d.pending > 0) { %><span><%= t('Pending:') %> <strong><%= tLabel(d.pending) %></strong></span><% } %>
         </p>
       </div>
       <% if (d.approved.length === 0) { %>
-        <p class="empty">No approved athletes yet.</p>
+        <p class="empty"><%= t('No approved athletes yet.') %></p>
       <% } else { %>
         <ol class="fighter-list">
           <% d.approved.forEach((r) => { %>
             <li>
-              <strong><%= r.last_name %>, <%= r.first_name %></strong> · <%= r.club_name %>
+              <strong><%= tLabel(r.last_name) %>, <%= tLabel(r.first_name) %></strong> · <%= tLabel(r.club_name) %>
               <% if (r.mergedFromTitle) { %>
-                <span class="hint">· moved here from <%= r.mergedFromTitle %></span>
+                <span class="hint"><%= t('· moved here from {mergedFromTitle}', { mergedFromTitle: r.mergedFromTitle }) %></span>
                 <% if (!locked) { %>
                   <form class="inline-form" method="post" action="/admin/competitions/<%= competition.id %>/divisions/unmerge">
                     <input type="hidden" name="_csrf" value="<%= csrf %>">
 <input type="hidden" name="event" value="<%= event || '' %>">
                     <input type="hidden" name="registration" value="<%= r.id %>">
-                    <button class="btn secondary small" type="submit">Undo move</button>
+                    <button class="btn secondary small" type="submit"><%= t('Undo move') %></button>
                   </form>
                 <% } %>
               <% } %>
@@ -61,24 +61,24 @@
         </ol>
       <% } %>
       <% if (d.lone) { %>
-        <p class="warn-text">No opponent yet in this division.</p>
+        <p class="warn-text"><%= t('No opponent yet in this division.') %></p>
         <% if (!locked && d.targets.length > 0) { %>
           <details class="division-edit" open>
-            <summary>Change this division</summary>
-            <form class="division-edit-row" method="post" action="/admin/competitions/<%= competition.id %>/divisions/merge" data-confirm="Move everyone in this division? Their coach will be emailed.">
+            <summary><%= t('Change this division') %></summary>
+            <form class="division-edit-row" method="post" action="/admin/competitions/<%= competition.id %>/divisions/merge" data-confirm="<%= t('Move everyone in this division? Their coach will be emailed.') %>">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
 <input type="hidden" name="event" value="<%= event || '' %>">
               <input type="hidden" name="from" value="<%= d.key %>">
-              <label>Move to
+              <label><%= t('Move to') %>
                 <select name="to" required>
-                  <% d.targets.forEach((t, i) => { %><option value="<%= t.key %>"><%= t.title %> (<%= t.approved.length + t.pending %>)<%= i === 0 ? ' · closest' : '' %></option><% }) %>
+                  <% d.targets.forEach((target, i) => { %><option value="<%= target.key %>"><%= tLabel(target.title) %> (<%= tLabel(target.approved.length + target.pending) %>)<%= tLabel(i === 0 ? t(' · closest') : '') %></option><% }) %>
                 </select>
               </label>
-              <button class="btn secondary small" type="submit">Move</button>
+              <button class="btn secondary small" type="submit"><%= t('Move') %></button>
             </form>
           </details>
         <% } else if (!locked) { %>
-          <p class="hint">There's no other <%= d.gender === 'M' ? 'male' : 'female' %> division with entries to move into.</p>
+          <p class="hint"><%= d.gender === 'M' ? t('There\'s no other male division with entries to move into.') : t('There\'s no other female division with entries to move into.') %></p>
         <% } %>
       <% } %>
     </section>
@@ -89,30 +89,30 @@
 <% if (poomsae && event !== 'kyorugi') { %>
 <section id="poomsae">
   <div class="division-head">
-    <h2 class="event-heading"><%= kyorugi ? 'Poomsae divisions' : 'Divisions' %></h2>
+    <h2 class="event-heading"><%= tLabel(kyorugi ? t('Poomsae divisions') : t('Divisions')) %></h2>
     <p class="stats">
-      <span><strong><%= poomsaeList.length %></strong> division<%= poomsaeList.length === 1 ? '' : 's' %></span>
-      <span>Competition format: <strong><%= POOMSAE_FORMATS[competition.poomsae_format] %><%= competition.poomsae_format === 'cut' ? ` (top ${competition.poomsae_cut})` : '' %></strong></span>
+      <span><strong><%= poomsaeList.length %></strong> <%= tLabel(poomsaeList.length === 1 ? t('division') : t('divisions')) %></span>
+      <span><%= t('Competition format:') %> <strong><%= tLabel(POOMSAE_FORMATS[competition.poomsae_format]) %><%= tLabel(competition.poomsae_format === 'cut' ? ` (top ${competition.poomsae_cut})` : '') %></strong></span>
     </p>
   </div>
   <details class="card fold" id="designated-poomsae"<%= designated.some((g) => g.designated.length < 2) ? ' open' : '' %>>
-    <summary><h2>Designated poomsae</h2></summary>
-    <p class="sub">Each division draws two poomsae at random from its age group's list: one draw for the performance list, and another for the bracket if it has one. Draw them on the Bout list. Changing a list doesn't change poomsae already drawn.</p>
+    <summary><h2><%= t('Designated poomsae') %></h2></summary>
+    <p class="sub"><%= t('Each division draws two poomsae at random from its age group\'s list: one draw for the performance list, and another for the bracket if it has one. Draw them on the Bout list. Changing a list doesn\'t change poomsae already drawn.') %></p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Age group</th><th>Poomsae to draw from <span class="hint">(separate with commas)</span></th></tr></thead>
+        <thead><tr><th><%= t('Age group') %></th><th><%= t('Poomsae to draw from') %> <span class="hint"><%= t('(separate with commas)') %></span></th></tr></thead>
         <tbody>
           <% designated.forEach((g) => { %>
             <tr>
-              <td class="nowrap"><strong><%= g.name %></strong><div class="hint"><%= g.designated.length %> poomsae</div></td>
+              <td class="nowrap"><strong><%= tLabel(g.name) %></strong><div class="hint"><%= t('{length} poomsae', { length: g.designated.length }) %></div></td>
               <td>
                 <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/designated" class="designated-form">
                   <input type="hidden" name="_csrf" value="<%= csrf %>">
                   <input type="hidden" name="event" value="<%= event || '' %>">
                   <input type="hidden" name="back" value="divisions">
                   <input type="hidden" name="age_group" value="<%= g.id %>">
-                  <textarea name="names" rows="2" aria-label="Designated poomsae for <%= g.name %>"><%= g.designated.join(', ') %></textarea>
-                  <button class="btn secondary small" type="submit">Save</button>
+                  <textarea name="names" rows="2" aria-label="<%= t('Designated poomsae for {name}', { name: g.name }) %>"><%= g.designated.join(', ') %></textarea>
+                  <button class="btn secondary small" type="submit"><%= t('Save') %></button>
                 </form>
               </td>
             </tr>
@@ -122,56 +122,56 @@
     </div>
   </details>
 
-  <div class="notice info">Each division uses the competition's format unless you change it here. A format is fixed once the division has a performance list, scores or a bracket; its day can still change.</div>
+  <div class="notice info"><%= t('Each division uses the competition\'s format unless you change it here. A format is fixed once the division has a performance list, scores or a bracket; its day can still change.') %></div>
 
   <% if (poomsaeList.length === 0) { %>
-    <section class="card"><p class="empty">No poomsae entries yet.</p></section>
+    <section class="card"><p class="empty"><%= t('No poomsae entries yet.') %></p></section>
   <% } %>
 
   <% poomsaeList.forEach((d) => { %>
     <% const approved = d.entries.filter((e) => e.status === 'approved'); %>
     <section class="card" id="division-<%= d.key %>">
       <div class="division-head">
-        <h2><%= d.title %></h2>
+        <h2><%= tLabel(d.title) %></h2>
         <p class="stats">
-          <span>Approved: <strong><%= d.approved %></strong></span>
-          <% if (d.pending > 0) { %><span>Pending: <strong><%= d.pending %></strong></span><% } %>
-          <span>Format: <strong><%= d.mode === 'score' ? 'Ranked by score' : d.mode === 'cut' ? `Score round, top ${d.cut}` : 'Single elimination' %></strong></span>
-          <span>Day: <strong><%= d.pinnedDay ? dayOptions.find((o) => o.value === d.pinnedDay).label.replace(/^Day /, '') : 'Any' %></strong></span>
+          <span><%= t('Approved:') %> <strong><%= tLabel(d.approved) %></strong></span>
+          <% if (d.pending > 0) { %><span><%= t('Pending:') %> <strong><%= tLabel(d.pending) %></strong></span><% } %>
+          <span><%= t('Format:') %> <strong><%= tLabel(d.mode === 'score' ? t('Ranked by score') : d.mode === 'cut' ? `Score round, top ${d.cut}` : t('Single elimination')) %></strong></span>
+          <span><%= t('Day:') %> <strong><%= tLabel(d.pinnedDay ? dayOptions.find((o) => o.value === d.pinnedDay).label.replace(/^Day /, '') : t('Any')) %></strong></span>
         </p>
       </div>
       <% if (approved.length === 0) { %>
-        <p class="empty">No approved entries yet.</p>
+        <p class="empty"><%= t('No approved entries yet.') %></p>
       <% } else { %>
         <ol class="fighter-list">
-          <% approved.forEach((e) => { %><li><strong><%= e.names %></strong> · <%= e.club_name %></li><% }) %>
+          <% approved.forEach((e) => { %><li><strong><%= tLabel(e.names) %></strong> · <%= tLabel(e.club_name) %></li><% }) %>
         </ol>
       <% } %>
       <details class="division-edit">
-        <summary>Change this division</summary>
+        <summary><%= t('Change this division') %></summary>
         <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/division" class="division-edit-row">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
 <input type="hidden" name="event" value="<%= event || '' %>">
           <input type="hidden" name="back" value="divisions">
           <input type="hidden" name="division" value="<%= d.key %>">
-          <label>Format
+          <label><%= t('Format') %>
             <select name="format" <%= d.locked ? 'disabled' : '' %>>
-              <option value="">Competition's: <%= POOMSAE_FORMATS[competition.poomsae_format] %></option>
-              <% Object.entries(POOMSAE_FORMATS).forEach(([value, label]) => { %><option value="<%= value %>" <%= d.ownFormat && d.format === value ? 'selected' : '' %>><%= label %></option><% }) %>
+              <option value=""><%= t('Competition\'s: {value}', { value: (POOMSAE_FORMATS[competition.poomsae_format]) }) %></option>
+              <% Object.entries(POOMSAE_FORMATS).forEach(([value, label]) => { %><option value="<%= value %>" <%= d.ownFormat && d.format === value ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
             </select>
           </label>
-          <label>Top into the bracket
+          <label><%= t('Top into the bracket') %>
             <input name="cut" type="number" min="2" max="<%= MAX_CUT %>" value="<%= d.ownCut ?? '' %>" placeholder="<%= competition.poomsae_cut %>" <%= d.locked ? 'disabled' : '' %>>
           </label>
-          <label>Day
+          <label><%= t('Day') %>
             <select name="day">
-              <option value="">Any day</option>
-              <% dayOptions.forEach((o) => { %><option value="<%= o.value %>" <%= d.pinnedDay === o.value ? 'selected' : '' %>><%= o.label %></option><% }) %>
+              <option value=""><%= t('Any day') %></option>
+              <% dayOptions.forEach((o) => { %><option value="<%= o.value %>" <%= d.pinnedDay === o.value ? 'selected' : '' %>><%= tLabel(o.label) %></option><% }) %>
             </select>
           </label>
-          <button class="btn secondary small" type="submit">Save division</button>
+          <button class="btn secondary small" type="submit"><%= t('Save division') %></button>
         </form>
-        <% if (d.locked) { %><p class="hint">The format is fixed now that this division has a performance list, scores or a bracket.</p><% } %>
+        <% if (d.locked) { %><p class="hint"><%= t('The format is fixed now that this division has a performance list, scores or a bracket.') %></p><% } %>
       </details>
     </section>
   <% }) %>

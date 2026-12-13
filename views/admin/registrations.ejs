@@ -2,16 +2,16 @@
 <%- include('../partials/comp_nav', { page: 'registrations' }) %>
 <div class="page-head">
   <div>
-    <h1>Registrations</h1>
-    <p class="sub"><%= competition.name %><%= hasKyorugi(competition) && hasPoomsae(competition) ? ' · kyorugi and poomsae' : '' %></p>
+    <h1><%= t('Registrations') %></h1>
+    <p class="sub"><%= tLabel(competition.name) %><%= tLabel(hasKyorugi(competition) && hasPoomsae(competition) ? t(' · kyorugi and poomsae') : '') %></p>
   </div>
   <div class="actions">
-    <a class="btn" href="/admin/competitions/<%= competition.id %>/cards">Check cards<%= cardsWaiting ? ` (${cardsWaiting})` : '' %></a>
+    <a class="btn" href="/admin/competitions/<%= competition.id %>/cards"><%= t('Check cards{value}', { value: (cardsWaiting ? ` (${cardsWaiting})` : '') }) %></a>
     <details class="menu">
-      <summary class="btn secondary">Downloads</summary>
+      <summary class="btn secondary"><%= t('Downloads') %></summary>
       <div class="menu-list">
-        <% if (hasKyorugi(competition)) { %><a href="/admin/competitions/<%= competition.id %>/export.csv">Export approved (CSV)</a><% } %>
-        <a href="/admin/competitions/<%= competition.id %>/entries.xlsx">All entries (Excel)</a>
+        <% if (hasKyorugi(competition)) { %><a href="/admin/competitions/<%= competition.id %>/export.csv"><%= t('Export approved (CSV)') %></a><% } %>
+        <a href="/admin/competitions/<%= competition.id %>/entries.xlsx"><%= t('All entries (Excel)') %></a>
         <hr>
         <%- include('../partials/cards_download') %>
       </div>
@@ -21,103 +21,103 @@
 
 <%# Both events on one page: kyorugi registrations, then poomsae entries. %>
 <% if (hasKyorugi(competition)) { %>
-<% if (hasPoomsae(competition)) { %><h2 class="event-heading">Kyorugi</h2><% } %>
+<% if (hasPoomsae(competition)) { %><h2 class="event-heading"><%= t('Kyorugi') %></h2><% } %>
 <p class="stats">
-  <span><strong><%= counts.pending %></strong> pending</span>
-  <span><strong><%= counts.approved %></strong> approved</span>
-  <span><strong><%= counts.rejected %></strong> rejected</span>
+  <span><strong><%= tLabel(counts.pending) %></strong> <%= t('pending') %></span>
+  <span><strong><%= tLabel(counts.approved) %></strong> <%= t('approved') %></span>
+  <span><strong><%= tLabel(counts.rejected) %></strong> <%= t('rejected') %></span>
 </p>
 
 <section class="card">
   <form method="get" class="filters">
     <div>
-      <label for="f-status">Status</label>
+      <label for="f-status"><%= t('Status') %></label>
       <select id="f-status" name="status">
-        <option value="">All</option>
-        <% ['pending', 'approved', 'rejected'].forEach((s) => { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
+        <option value=""><%= t('All') %></option>
+        <% ['pending', 'approved', 'rejected'].forEach((s) => { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= tLabel(s) %></option><% }) %>
       </select>
     </div>
     <div>
-      <label for="f-club">Club</label>
+      <label for="f-club"><%= t('Club') %></label>
       <select id="f-club" name="club">
-        <option value="">All</option>
-        <% clubs.forEach((c) => { %><option value="<%= c.id %>" <%= filters.club === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% }) %>
+        <option value=""><%= t('All') %></option>
+        <% clubs.forEach((c) => { %><option value="<%= c.id %>" <%= filters.club === String(c.id) ? 'selected' : '' %>><%= tLabel(c.name) %></option><% }) %>
       </select>
     </div>
     <div>
-      <label for="f-gender">Gender</label>
+      <label for="f-gender"><%= t('Gender') %></label>
       <select id="f-gender" name="gender">
-        <option value="">All</option>
-        <% Object.entries(GENDERS).forEach(([v, l]) => { %><option value="<%= v %>" <%= filters.gender === v ? 'selected' : '' %>><%= l %></option><% }) %>
+        <option value=""><%= t('All') %></option>
+        <% Object.entries(GENDERS).forEach(([v, l]) => { %><option value="<%= v %>" <%= filters.gender === v ? 'selected' : '' %>><%= tLabel(l) %></option><% }) %>
       </select>
     </div>
     <div>
-      <label for="f-age">Age group</label>
+      <label for="f-age"><%= t('Age group') %></label>
       <select id="f-age" name="age">
-        <option value="">All</option>
-        <% setup.ageGroups.forEach((g) => { %><option value="<%= g.id %>" <%= filters.age === String(g.id) ? 'selected' : '' %>><%= g.name %></option><% }) %>
+        <option value=""><%= t('All') %></option>
+        <% setup.ageGroups.forEach((g) => { %><option value="<%= g.id %>" <%= filters.age === String(g.id) ? 'selected' : '' %>><%= tLabel(g.name) %></option><% }) %>
       </select>
     </div>
     <div>
-      <label for="f-belt">Belt group</label>
+      <label for="f-belt"><%= t('Belt group') %></label>
       <select id="f-belt" name="belt">
-        <option value="">All</option>
-        <% setup.beltGroups.forEach((g) => { %><option value="<%= g.id %>" <%= filters.belt === String(g.id) ? 'selected' : '' %>><%= g.name %></option><% }) %>
+        <option value=""><%= t('All') %></option>
+        <% setup.beltGroups.forEach((g) => { %><option value="<%= g.id %>" <%= filters.belt === String(g.id) ? 'selected' : '' %>><%= tLabel(g.name) %></option><% }) %>
       </select>
     </div>
     <div class="actions">
-      <button class="btn secondary" type="submit">Filter</button>
-      <a href="/admin/competitions/<%= competition.id %>/registrations">Clear</a>
+      <button class="btn secondary" type="submit"><%= t('Filter') %></button>
+      <a href="/admin/competitions/<%= competition.id %>/registrations"><%= t('Clear') %></a>
     </div>
   </form>
 </section>
 
 <section class="card">
   <% if (registrations.length === 0) { %>
-    <p class="empty">No registrations match.</p>
+    <p class="empty"><%= t('No registrations match.') %></p>
   <% } else { %>
     <form method="post" action="/admin/competitions/<%= competition.id %>/registrations/review">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="qs" value="<%= query %>">
       <div class="bulk-bar">
-        <button class="btn approve small" type="submit" name="bulk" value="approved">Approve ticked</button>
-        <% if (site.requireDocument) { %><button class="btn secondary small" type="submit" name="bulk" value="approved-checked">Approve every pending entry with a checked card</button><% } %>
+        <button class="btn approve small" type="submit" name="bulk" value="approved"><%= t('Approve ticked') %></button>
+        <% if (site.requireDocument) { %><button class="btn secondary small" type="submit" name="bulk" value="approved-checked"><%= t('Approve every pending entry with a checked card') %></button><% } %>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th><input type="checkbox" data-check-all aria-label="Tick all"></th>
-              <th>Athlete</th><th>Club</th><th>Division</th><th>Details</th><th>Status</th><th>Reason</th><th></th>
+              <th><input type="checkbox" data-check-all aria-label="<%= t('Tick all') %>"></th>
+              <th><%= t('Athlete') %></th><th><%= t('Club') %></th><th><%= t('Division') %></th><th><%= t('Details') %></th><th><%= t('Status') %></th><th><%= t('Reason') %></th><th></th>
             </tr>
           </thead>
           <tbody>
             <% registrations.forEach((r) => { %>
               <tr>
-                <td><input type="checkbox" name="ids" value="<%= r.id %>" aria-label="Tick <%= r.first_name %> <%= r.last_name %>"></td>
-                <td><span class="athlete-name"><%- include('../partials/athlete_photo', { url: r.photo_at ? `/admin/competitions/${competition.id}/athletes/${r.fighter_id}/photo?v=${encodeURIComponent(r.photo_at)}` : null, name: `${r.first_name} ${r.last_name}`, size: 'sm' }) %><strong><%= r.last_name %>, <%= r.first_name %></strong></span></td>
-                <td><%= r.club_name %></td>
-                <td><%= GENDERS[r.gender] %> · <%= r.age_group %> · <%= r.belt_group %> · <%= r.weight_class %></td>
-                <td class="hint">Age <%= r.age_at_event %> (born <%= String(r.date_of_birth).slice(0, 4) %>)<br><%= beltName(r.belt_rank) %> belt<br>
+                <td><input type="checkbox" name="ids" value="<%= r.id %>" aria-label="<%= t('Tick {first_name} {last_name}', { first_name: r.first_name, last_name: r.last_name }) %>"></td>
+                <td><span class="athlete-name"><%- include('../partials/athlete_photo', { url: r.photo_at ? `/admin/competitions/${competition.id}/athletes/${r.fighter_id}/photo?v=${encodeURIComponent(r.photo_at)}` : null, name: `${r.first_name} ${r.last_name}`, size: 'sm' }) %><strong><%= tLabel(r.last_name) %>, <%= tLabel(r.first_name) %></strong></span></td>
+                <td><%= tLabel(r.club_name) %></td>
+                <td><%= tLabel(GENDERS[r.gender]) %> · <%= tLabel(r.age_group) %> · <%= tLabel(r.belt_group) %> · <%= tLabel(r.weight_class) %></td>
+                <td class="hint"><%= t('Age {age_at_event} (born {value})', { age_at_event: r.age_at_event, value: (String(r.date_of_birth).slice(0, 4)) }) %><br><%= t('{value} belt', { value: (beltName(r.belt_rank)) }) %><br>
                   <% if (r.document_type && r.card_checked_at) { %>
-                    <a href="/admin/fighters/<%= r.fighter_id %>/document" target="_blank" rel="noopener">View <%= documentLabel(r.document_type) %></a>
-                    <br><span class="badge approved">Card checked</span> <span class="hint"><%= r.card_checked_by ? `by ${r.card_checked_by}, ` : '' %><%= formatDate(r.card_checked_at.slice(0, 10)) %></span>
+                    <a href="/admin/fighters/<%= r.fighter_id %>/document" target="_blank" rel="noopener"><%= t('View {value}', { value: (documentLabel(r.document_type)) }) %></a>
+                    <br><span class="badge approved"><%= t('Card checked') %></span> <span class="hint"><%= tLabel(r.card_checked_by ? `by ${r.card_checked_by}, ` : '') %><%= tLabel(formatDate(r.card_checked_at.slice(0, 10))) %></span>
                   <% } else if (r.document_type) { %>
-                    <a href="/admin/competitions/<%= competition.id %>/cards?fighter=<%= r.fighter_id %>">Check <%= documentLabel(r.document_type).toLowerCase() %></a>
-                    <br><span class="badge pending">Card not checked</span>
+                    <a href="/admin/competitions/<%= competition.id %>/cards?fighter=<%= r.fighter_id %>"><%= t('Check {value}', { value: (documentLabel(r.document_type).toLowerCase()) }) %></a>
+                    <br><span class="badge pending"><%= t('Card not checked') %></span>
                   <% } else { %>
-                    <span class="badge rejected">No document</span>
+                    <span class="badge rejected"><%= t('No document') %></span>
                   <% } %>
                   <% if (sameCards[r.fighter_id]) { %>
-                    <br><span class="warn-text">Same file as <%= sameCards[r.fighter_id].slice(0, 3).map((o) => `${o.name} (${o.club})`).join(', ') %><%= sameCards[r.fighter_id].length > 3 ? ` and ${sameCards[r.fighter_id].length - 3} more` : '' %></span>
+                    <br><span class="warn-text"><%= t('Same file as {value}{value2}', { value: (sameCards[r.fighter_id].slice(0, 3).map((o) => `${o.name} (${o.club})`).join(', ')), value2: (sameCards[r.fighter_id].length > 3 ? ` and ${sameCards[r.fighter_id].length - 3} more` : '') }) %></span>
                   <% } %>
                 </td>
-                <td><span class="badge <%= r.status %>"><%= statusLabel(r.status) %></span></td>
-                <td><input class="note-input" name="note_<%= r.id %>" value="<%= r.review_note %>" maxlength="300" aria-label="Rejection reason for <%= r.first_name %> <%= r.last_name %>"></td>
+                <td><span class="badge <%= r.status %>"><%= tLabel(statusLabel(r.status)) %></span></td>
+                <td><input class="note-input" name="note_<%= r.id %>" value="<%= r.review_note %>" maxlength="300" aria-label="<%= t('Rejection reason for {first_name} {last_name}', { first_name: r.first_name, last_name: r.last_name }) %>"></td>
                 <td>
                   <div class="actions">
-                    <% if (r.status !== 'approved') { %><button class="btn approve small" type="submit" name="single" value="approved:<%= r.id %>">Approve</button><% } %>
-                    <% if (r.status !== 'rejected') { %><button class="btn danger small" type="submit" name="single" value="rejected:<%= r.id %>">Reject</button><% } %>
+                    <% if (r.status !== 'approved') { %><button class="btn approve small" type="submit" name="single" value="approved:<%= r.id %>"><%= t('Approve') %></button><% } %>
+                    <% if (r.status !== 'rejected') { %><button class="btn danger small" type="submit" name="single" value="rejected:<%= r.id %>"><%= t('Reject') %></button><% } %>
                   </div>
                 </td>
               </tr>

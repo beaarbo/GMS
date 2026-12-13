@@ -5,70 +5,70 @@
   <div class="title-row">
     <%- include('../partials/athlete_photo', { url: photoUrl, name: `${fighter.first_name} ${fighter.last_name}`, size: 'lg' }) %>
     <div>
-      <h1><%= fighter.last_name %> <%= fighter.first_name %></h1>
-      <p class="sub"><%= fighter.club %> · <%= competition.name %></p>
+      <h1><%= tLabel(fighter.last_name) %> <%= tLabel(fighter.first_name) %></h1>
+      <p class="sub"><%= tLabel(fighter.club) %> · <%= tLabel(competition.name) %></p>
     </div>
   </div>
 </div>
 
 <% if (registration) { %>
   <section class="card">
-    <h2>Kyorugi</h2>
-    <p><%= registration.age_group %> · <%= GENDERS[registration.gender] %> · <%= registration.belt_group %> · <%= registration.weight_class %></p>
+    <h2><%= t('Kyorugi') %></h2>
+    <p><%= tLabel(registration.age_group) %> · <%= tLabel(GENDERS[registration.gender]) %> · <%= tLabel(registration.belt_group) %> · <%= tLabel(registration.weight_class) %></p>
     <% if (registration.status !== 'approved' || registration.withdrawn_at) { %>
-      <p class="empty"><%= registration.withdrawn_at ? 'Withdrawn from the draw.' : `Registration ${registration.status}.` %></p>
+      <p class="empty"><%= tLabel(registration.withdrawn_at ? t('Withdrawn from the draw.') : `Registration ${registration.status}.`) %></p>
     <% } else { %>
-      <p class="stats"><span>Weigh-in: <strong><%= weighText %></strong></span></p>
-      <div class="actions"><a class="btn" href="<%= weighInLink %>"><%= registration.weigh_status ? 'Open in the weigh-in' : 'Weigh in' %></a></div>
+      <p class="stats"><span><%= t('Weigh-in:') %> <strong><%= tLabel(weighText) %></strong></span></p>
+      <div class="actions"><a class="btn" href="<%= weighInLink %>"><%= tLabel(registration.weigh_status ? t('Open in the weigh-in') : t('Weigh in')) %></a></div>
     <% } %>
     <% if (bouts.length > 0) { %>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Bout</th><th>When</th><th>Corner</th><th>Opponent</th><th>Result</th><th></th></tr></thead>
+          <thead><tr><th><%= t('Bout') %></th><th><%= t('When') %></th><th><%= t('Corner') %></th><th><%= t('Opponent') %></th><th><%= t('Result') %></th><th></th></tr></thead>
           <tbody>
             <% bouts.forEach((b) => { %>
               <tr>
-                <td class="nowrap"><strong><%= b.number %></strong></td>
-                <td class="nowrap"><%= b.dayLabel %>, court <%= b.court %>, <%= b.time %></td>
-                <td><%= b.own === 'blue' ? 'Blue (chung)' : 'Red (hong)' %></td>
-                <td><%= b.opponent ? `${b.opponent.name} (${b.opponent.club})` : (b.own === 'blue' ? b.redPlaceholder : b.bluePlaceholder) || 'To be decided' %></td>
+                <td class="nowrap"><strong><%= tLabel(b.number) %></strong></td>
+                <td class="nowrap"><%= t('{dayLabel}, court {court}, {time}', { dayLabel: b.dayLabel, court: b.court, time: b.time }) %></td>
+                <td><%= tLabel(b.own === 'blue' ? t('Blue (chung)') : t('Red (hong)')) %></td>
+                <td><%= tLabel(b.opponent ? `${b.opponent.name} (${b.opponent.club})` : (b.own === 'blue' ? b.redPlaceholder : b.bluePlaceholder) || t('To be decided')) %></td>
                 <td>
-                  <% if (b.noContest) { %>No contest
-                  <% } else if (b.winner) { %><%= b.winner.registrationId === registration.id ? 'Won' : 'Lost' %><%= b.walkover ? ' (walkover)' : '' %>
-                  <% } else { %>To come<% } %>
+                  <% if (b.noContest) { %><%= t('No contest') %>
+                  <% } else if (b.winner) { %><%= tLabel(b.winner.registrationId === registration.id ? t('Won') : t('Lost')) %><%= tLabel(b.walkover ? ' (walkover)' : '') %>
+                  <% } else { %><%= t('To come') %><% } %>
                 </td>
-                <td><a href="/admin/competitions/<%= competition.id %>/mat/<%= b.day %>/<%= b.court %>">Mat</a></td>
+                <td><a href="/admin/competitions/<%= competition.id %>/mat/<%= b.day %>/<%= b.court %>"><%= t('Mat') %></a></td>
               </tr>
             <% }) %>
           </tbody>
         </table>
       </div>
     <% } else if (registration.status === 'approved' && !registration.withdrawn_at) { %>
-      <p class="empty">No bouts yet: the bout list hasn't been drawn.</p>
+      <p class="empty"><%= t('No bouts yet: the bout list hasn\'t been drawn.') %></p>
     <% } %>
   </section>
 <% } %>
 
 <% if (entries.length > 0) { %>
   <section class="card">
-    <h2>Poomsae</h2>
+    <h2><%= t('Poomsae') %></h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Division</th><th>Athletes</th><th>Status</th><th>Performs</th><th>Score</th></tr></thead>
+        <thead><tr><th><%= t('Division') %></th><th><%= t('Athletes') %></th><th><%= t('Status') %></th><th><%= t('Performs') %></th><th><%= t('Score') %></th></tr></thead>
         <tbody>
           <% entries.forEach((e) => { %>
             <tr>
-              <td><%= poomsaeTitle(e) %></td>
-              <td><%= e.names %></td>
-              <td><%= statusLabel(e.status) %></td>
-              <td class="nowrap"><%= e.perform_time ? `${e.perform_order}. at ${e.perform_time}` : '–' %></td>
-              <td><%= e.score === null ? '–' : formatScore(e.score) %></td>
+              <td><%= tLabel(poomsaeTitle(e)) %></td>
+              <td><%= tLabel(e.names) %></td>
+              <td><%= tLabel(statusLabel(e.status)) %></td>
+              <td class="nowrap"><%= tLabel(e.perform_time ? `${e.perform_order}. at ${e.perform_time}` : '–') %></td>
+              <td><%= tLabel(e.score === null ? '–' : formatScore(e.score)) %></td>
             </tr>
           <% }) %>
         </tbody>
       </table>
     </div>
-    <div class="actions"><a class="btn secondary" href="/admin/competitions/<%= competition.id %>/results?event=poomsae">Poomsae scores</a></div>
+    <div class="actions"><a class="btn secondary" href="/admin/competitions/<%= competition.id %>/results?event=poomsae"><%= t('Poomsae scores') %></a></div>
   </section>
 <% } %>
 <%- include('../partials/bottom') %>

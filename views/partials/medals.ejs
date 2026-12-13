@@ -2,7 +2,7 @@
     medalHint and highlightClubId (a coach's own club, highlighted). %>
 <% const ownClub = typeof highlightClubId === 'undefined' ? null : highlightClubId; %>
 <section class="card">
-  <h2><%= typeof medalTitle === 'undefined' ? t('Medal standings') : medalTitle %></h2>
+  <h2><%= typeof medalTitle === 'undefined' ? t('Medal standings') : t(medalTitle) %></h2>
   <% if (medals.table.length === 0) { %>
     <p class="empty"><%= t('No medals yet.') %></p>
   <% } else { %>
@@ -22,6 +22,6 @@
         </tbody>
       </table>
     </div>
-    <p class="hint"><%= typeof medalHint === 'undefined' ? t("Each losing semifinalist gets bronze. Athletes alone in a division aren't counted.") : medalHint %></p>
+    <p class="hint"><%= typeof medalHint === 'undefined' ? t("Each losing semifinalist gets bronze. Athletes alone in a division aren't counted.") : t(medalHint) %></p>
   <% } %>
 </section>

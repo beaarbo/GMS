@@ -1,71 +1,70 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
-    <h1>Backups</h1>
-    <p class="sub">Copies of the whole database: accounts, clubs, athletes, documents, registrations and results.</p>
+    <h1><%= t('Backups') %></h1>
+    <p class="sub"><%= t('Copies of the whole database: accounts, clubs, athletes, documents, registrations and results.') %></p>
   </div>
   <% if (configured) { %>
     <form method="post" action="/admin/backups">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <button class="btn" type="submit">Back up now</button>
+      <button class="btn" type="submit"><%= t('Back up now') %></button>
     </form>
   <% } %>
 </div>
 
 <% if (!configured) { %>
-  <div class="notice error">Backups aren't set up on this server, because the database isn't stored in a file.</div>
+  <div class="notice error"><%= t('Backups aren\'t set up on this server, because the database isn\'t stored in a file.') %></div>
 <% } else { %>
   <div class="notice info">
-    A backup is made automatically <%= { daily: 'once a day', weekly: 'once a week', monthly: 'once a month' }[site.backupFrequency] %> (Settings) and the newest <%= keep.daily %> are kept, plus the newest <%= keep.manual %> made with Back up now.
-    They're stored on the same disk as the database, which protects against mistakes and a damaged database but not against losing the disk.
-    <strong>Download a backup regularly, for example weekly and before each competition, and keep it somewhere safe.</strong>
+    <%= t('A backup is made automatically {value} (Settings) and the newest {daily} are kept, plus the newest {manual} made with Back up now. They\'re stored on the same disk as the database, which protects against mistakes and a damaged database but not against losing the disk.', { value: ({ daily: t('once a day'), weekly: t('once a week'), monthly: t('once a month') }[site.backupFrequency]), daily: keep.daily, manual: keep.manual }) %>
+    <strong><%= t('Download a backup regularly, for example weekly and before each competition, and keep it somewhere safe.') %></strong>
   </div>
 
   <%# Off-site: a copy away from this server's disk, by storage service or email, and how the last one went. %>
   <section class="card" id="offsite">
-    <h2>Off-site copy</h2>
+    <h2><%= t('Off-site copy') %></h2>
     <% if (storage) { %>
-      <p class="sub">Each scheduled backup is copied to <strong><%= storage.endpoint %></strong>, bucket <strong><%= storage.bucket %></strong>, which keeps the newest <%= site.offsiteKeep %>.</p>
+      <p class="sub"><%= t('Each scheduled backup is copied to') %> <strong><%= tLabel(storage.endpoint) %></strong><%= t(', bucket') %> <strong><%= tLabel(storage.bucket) %></strong><%= t(', which keeps the newest {offsiteKeep}.', { offsiteKeep: site.offsiteKeep }) %></p>
     <% } else if (site.offsiteBackupEmail) { %>
-      <p class="sub">Each scheduled backup is emailed to <strong><%= site.offsiteBackupEmail %></strong>, while it's under 7 MB. Storage (see the README) takes any size.</p>
+      <p class="sub"><%= t('Each scheduled backup is emailed to') %> <strong><%= tLabel(site.offsiteBackupEmail) %></strong><%= t(', while it\'s under 7 MB. Storage (see the README) takes any size.') %></p>
     <% } else { %>
-      <p class="sub">Not set up: backups stay on this server's disk only. Add storage (OFFSITE_S3_* settings, see the README) or an email on the Settings page.</p>
+      <p class="sub"><%= t('Not set up: backups stay on this server\'s disk only. Add storage (OFFSITE_S3_* settings, see the README) or an email on the Settings page.') %></p>
     <% } %>
     <% if (storage || site.offsiteBackupEmail) { %>
-      <p class="sub"><% if (encrypted) { %><span class="badge approved">Encrypted</span> Copies are encrypted with BACKUP_ENCRYPTION_KEY; scripts/decrypt-backup.js turns one back into a database file.<% } else { %><span class="badge pending">Not encrypted</span> Copies hold password hashes and athletes' birth dates. Set BACKUP_ENCRYPTION_KEY (a passphrase of 16 or more characters, kept somewhere safe) to encrypt them.<% } %></p>
+      <p class="sub"><% if (encrypted) { %><span class="badge approved"><%= t('Encrypted') %></span> <%= t('Copies are encrypted with BACKUP_ENCRYPTION_KEY; scripts/decrypt-backup.js turns one back into a database file.') %><% } else { %><span class="badge pending"><%= t('Not encrypted') %></span> <%= t('Copies hold password hashes and athletes\' birth dates. Set BACKUP_ENCRYPTION_KEY (a passphrase of 16 or more characters, kept somewhere safe) to encrypt them.') %><% } %></p>
     <% } %>
     <% if (offsite) { %>
       <% if (offsite.ok) { %>
-        <p><span class="badge approved">Sent</span> <%= offsite.name %>, <%= new Date(offsite.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) %><%= offsite.removed ? ` · ${offsite.removed} older ${offsite.removed === 1 ? 'copy' : 'copies'} deleted from the storage` : '' %></p>
-        <% if (offsite.pruneError) { %><div class="notice error" role="status">Older copies weren't cleared from the storage: <%= offsite.pruneError %> Check the access key can delete as well as write.</div><% } %>
+        <p><span class="badge approved"><%= t('Sent') %></span> <%= tLabel(offsite.name) %>, <%= tLabel(new Date(offsite.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })) %><%= tLabel(offsite.removed ? ` · ${offsite.removed} older ${offsite.removed === 1 ? 'copy' : 'copies'} deleted from the storage` : '') %></p>
+        <% if (offsite.pruneError) { %><div class="notice error" role="status"><%= t('Older copies weren\'t cleared from the storage: {pruneError} Check the access key can delete as well as write.', { pruneError: offsite.pruneError }) %></div><% } %>
       <% } else { %>
-        <div class="notice error" role="status">The last copy (<%= offsite.name %>) didn't go off-site: <%= offsite.error %> <%= offsite.lastOk ? `The last one that did was on ${new Date(offsite.lastOk).toLocaleDateString('en-GB', { dateStyle: 'medium' })}.` : 'None has gone off-site yet.' %></div>
+        <div class="notice error" role="status"><%= t('The last copy ({name}) didn\'t go off-site: {error} {value}', { name: offsite.name, error: offsite.error, value: (offsite.lastOk ? `The last one that did was on ${new Date(offsite.lastOk).toLocaleDateString('en-GB', { dateStyle: 'medium' })}.` : t('None has gone off-site yet.')) }) %></div>
       <% } %>
     <% } %>
     <% if (user.owner && backups.length > 0 && (storage || site.offsiteBackupEmail)) { %>
       <form method="post" action="/admin/backups/offsite">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn secondary" type="submit">Send the newest backup off-site now</button>
+        <button class="btn secondary" type="submit"><%= t('Send the newest backup off-site now') %></button>
       </form>
     <% } %>
   </section>
 
   <section class="card">
     <% if (backups.length === 0) { %>
-      <p class="empty">No backups yet. The first daily backup is made shortly after the server starts, or make one now.</p>
+      <p class="empty"><%= t('No backups yet. The first daily backup is made shortly after the server starts, or make one now.') %></p>
     <% } else { %>
-      <p class="stats"><span><strong><%= backups.length %></strong> backup<%= backups.length === 1 ? '' : 's' %></span><span><strong><%= fileSize(totalSize) %></strong> in total</span></p>
+      <p class="stats"><span><strong><%= backups.length %></strong> <%= tLabel(backups.length === 1 ? t('backup') : t('backups')) %></span><span><strong><%= tLabel(fileSize(totalSize)) %></strong> <%= t('in total') %></span></p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Made</th><th>Type</th><th class="num">Size</th><th></th></tr></thead>
+          <thead><tr><th><%= t('Made') %></th><th><%= t('Type') %></th><th class="num"><%= t('Size') %></th><th></th></tr></thead>
           <tbody>
             <% backups.forEach((b) => { %>
               <tr>
-                <td class="nowrap"><strong><%= formatDate(b.createdAt.slice(0, 10)) %></strong> <%= b.createdAt.slice(11) %></td>
-                <td><%= b.kind === 'daily' ? 'Daily' : b.kind === 'uploaded' ? 'Uploaded' : 'Made by an admin' %></td>
-                <td class="num nowrap"><%= fileSize(b.size) %></td>
-                <td><% if (user.owner) { %><a class="btn secondary small" href="/admin/backups/<%= b.name %>">Download</a><% } else { %><span class="hint">Main admin only</span><% } %></td>
+                <td class="nowrap"><strong><%= tLabel(formatDate(b.createdAt.slice(0, 10))) %></strong> <%= tLabel(b.createdAt.slice(11)) %></td>
+                <td><%= tLabel(b.kind === 'daily' ? t('Daily') : b.kind === 'uploaded' ? t('Uploaded') : t('Made by an admin')) %></td>
+                <td class="num nowrap"><%= tLabel(fileSize(b.size)) %></td>
+                <td><% if (user.owner) { %><a class="btn secondary small" href="/admin/backups/<%= b.name %>"><%= t('Download') %></a><% } else { %><span class="hint"><%= t('Main admin only') %></span><% } %></td>
               </tr>
             <% }) %>
           </tbody>
@@ -78,47 +77,47 @@
       first (from another copy of the site, or a download), then any backup restored. %>
   <% if (user.owner) { %>
     <details class="card fold" id="restore">
-      <summary><h2>Restore a backup</h2></summary>
-      <p class="sub">Restoring replaces <strong>all</strong> the site's data with the backup: accounts, clubs, athletes, entries and results. Anything changed since the backup was made is lost. The data from before is saved as a backup first, so a restore can be undone by restoring that one.</p>
+      <summary><h2><%= t('Restore a backup') %></h2></summary>
+      <p class="sub"><%= t('Restoring replaces') %> <strong><%= t('all') %></strong> <%= t('the site\'s data with the backup: accounts, clubs, athletes, entries and results. Anything changed since the backup was made is lost. The data from before is saved as a backup first, so a restore can be undone by restoring that one.') %></p>
       <form method="post" action="/admin/backups/upload" enctype="multipart/form-data">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <h3>1. Upload a backup <span class="hint">(optional)</span></h3>
+        <h3><%= t('1. Upload a backup') %> <span class="hint"><%= t('(optional)') %></span></h3>
         <div class="field">
-          <label for="backup-file">Backup file</label>
+          <label for="backup-file"><%= t('Backup file') %></label>
           <input id="backup-file" name="backup" type="file" accept=".sqlite" required>
-          <p class="hint">A .sqlite file downloaded from this page, here or on another copy of the site. It's checked before it's kept, and nothing changes until you restore it. Through Cloudflare, uploads stop at 100 MB; for a bigger file, copy it into the backup folder on the server instead.</p>
+          <p class="hint"><%= t('A .sqlite file downloaded from this page, here or on another copy of the site. It\'s checked before it\'s kept, and nothing changes until you restore it. Through Cloudflare, uploads stop at 100 MB; for a bigger file, copy it into the backup folder on the server instead.') %></p>
         </div>
         <div class="field">
-          <label for="upload-password">Your password</label>
+          <label for="upload-password"><%= t('Your password') %></label>
           <input id="upload-password" name="password" type="password" autocomplete="current-password" required>
         </div>
-        <button class="btn secondary" type="submit">Upload</button>
+        <button class="btn secondary" type="submit"><%= t('Upload') %></button>
       </form>
       <% if (backups.length) { %>
-        <form method="post" action="/admin/backups/restore" data-confirm="Replace all the site's data with this backup? Everyone is logged out, and changes since the backup are lost.">
+        <form method="post" action="/admin/backups/restore" data-confirm="<%= t('Replace all the site\'s data with this backup? Everyone is logged out, and changes since the backup are lost.') %>">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <h3>2. Restore</h3>
+          <h3><%= t('2. Restore') %></h3>
           <div class="field">
-            <label for="restore-name">Backup</label>
+            <label for="restore-name"><%= t('Backup') %></label>
             <select id="restore-name" name="name" required>
               <% backups.forEach((b, i) => { %>
-                <option value="<%= b.name %>"<%= i === 0 ? ' selected' : '' %>><%= formatDate(b.createdAt.slice(0, 10)) %> <%= b.createdAt.slice(11) %> · <%= b.kind === 'daily' ? 'Daily' : b.kind === 'uploaded' ? 'Uploaded' : 'Made by an admin' %> · <%= fileSize(b.size) %></option>
+                <option value="<%= b.name %>"<%= i === 0 ? ' selected' : '' %>><%= tLabel(formatDate(b.createdAt.slice(0, 10))) %> <%= tLabel(b.createdAt.slice(11)) %> · <%= tLabel(b.kind === 'daily' ? t('Daily') : b.kind === 'uploaded' ? t('Uploaded') : t('Made by an admin')) %> · <%= tLabel(fileSize(b.size)) %></option>
               <% }) %>
             </select>
           </div>
           <div class="field">
-            <label for="restore-password">Your password</label>
+            <label for="restore-password"><%= t('Your password') %></label>
             <input id="restore-password" name="password" type="password" autocomplete="current-password" required>
           </div>
-          <button class="btn danger" type="submit">Restore</button>
+          <button class="btn danger" type="submit"><%= t('Restore') %></button>
         </form>
       <% } %>
     </details>
   <% } %>
 
   <section class="card">
-    <h2>Keep backups safe</h2>
-    <p class="sub">A backup holds personal data, including children's names and dates of birth, plus everyone's password hashes. Store downloads only where you'd store the original records, and delete old ones you don't need.</p>
+    <h2><%= t('Keep backups safe') %></h2>
+    <p class="sub"><%= t('A backup holds personal data, including children\'s names and dates of birth, plus everyone\'s password hashes. Store downloads only where you\'d store the original records, and delete old ones you don\'t need.') %></p>
   </section>
 <% } %>
 <%- include('../partials/bottom') %>

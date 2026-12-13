@@ -40,7 +40,7 @@
         <% }) %>
       </select>
     </div>
-    <% if (locals.locked) { %><p class="hint">Entered in a competition, so only the name can change. Withdraw or reject the entry to change the rest.</p><% } %>
+    <% if (locals.locked) { %><p class="hint"><%= t('Entered in a competition, so only the name can change. Withdraw or reject the entry to change the rest.') %></p><% } %>
     <p class="hint"><%= t('Weight is entered for each competition, when you register the athlete.') %></p>
     <div class="actions">
       <button class="btn" type="submit"><%= t('Save athlete') %></button>

@@ -161,7 +161,7 @@ The site is also the **GMS** app, made for officials and the tablets at the mats
 
 ## Languages
 
-The footer of every page has a language switch: English, 中文, Bahasa Melayu, 한국어 and 日本語. Visitors first see the language their browser asks for. Logged-in users keep their choice on their account, and coaches get their emails and notifications in it. Public pages, live screens, logging in and every coach page are translated; admin and official pages, PDFs and spreadsheets stay in English, and so do names and what organisers type themselves (division and group names, news). The translations are in `locales/` (one file per language, English phrase to translation) and were drafted by machine, so have a native speaker check them.
+The footer of every page has a language switch: English, 中文, Bahasa Melayu, 한국어 and 日本語. Visitors first see the language their browser asks for. Logged-in users keep their choice on their account, and coaches get their emails and notifications in it. Every page is translated, admin and official pages included; PDFs, spreadsheets and admin emails stay in English, and so do names and what organisers type themselves (division and group names, news). The translations are in `locales/` (one file per language, English phrase to translation) and were drafted by machine, so have a native speaker check them.
 
 ## Dark theme
 

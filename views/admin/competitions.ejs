@@ -1,21 +1,21 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
-    <h1>Competitions</h1>
-    <p class="sub">Create competitions, open and close registration, and run each one. <a href="/">See the public competitions page</a></p>
+    <h1><%= t('Competitions') %></h1>
+    <p class="sub"><%= t('Create competitions, open and close registration, and run each one.') %> <a href="/"><%= t('See the public competitions page') %></a></p>
   </div>
   <div class="actions">
     <%- include('../partials/admin_search', { action: '/admin/competitions', placeholder: 'Search competitions', q }) %>
-    <a class="btn" href="/admin/competitions/new">New competition</a>
+    <a class="btn" href="/admin/competitions/new"><%= t('New competition') %></a>
   </div>
 </div>
 
 <% if (q) { %>
-  <p class="hint"><%= competitions.length %> competition<%= competitions.length === 1 ? '' : 's' %> matching “<%= q %>” · <a href="/admin/competitions">Show all</a></p>
+  <p class="hint"><%= tLabel(competitions.length === 1 ? t('{length} competition matching “{q}” ·', { length: competitions.length, q: q }) : t('{length} competitions matching “{q}” ·', { length: competitions.length, q: q })) %> <a href="/admin/competitions"><%= t('Show all') %></a></p>
 <% } %>
 <% if (competitions.length === 0) { %>
-  <div class="card"><p class="empty"><%= q ? 'No competition’s name or venue matches.' : 'No competitions yet. Create your first one to get started.' %></p></div>
+  <div class="card"><p class="empty"><%= tLabel(q ? t('No competition’s name or venue matches.') : t('No competitions yet. Create your first one to get started.')) %></p></div>
 <% } %>
 
 <% competitions.forEach((c) => { %>
@@ -24,29 +24,29 @@
       <div class="title-row">
         <%- include('../partials/comp_logo', { competition: c, size: 'md' }) %>
         <div>
-          <h2><%= c.name %> <span class="badge <%= c.status %>"><%= c.status === 'draft' && c.announced_at ? 'Announced' : statusLabel(c.status) %></span></h2>
-          <p class="sub"><%= EVENT_TYPES[c.events] %> · <%= eventDatesText(c) %> · <%= c.venue %> · Registration deadline: <%= deadlineText(c) %><% if (isRegistrationOpen(c)) { %> (<%= timeLeft(c) %>)<% } %></p>
+          <h2><%= tLabel(c.name) %> <span class="badge <%= c.status %>"><%= tLabel(c.status === 'draft' && c.announced_at ? t('Announced') : statusLabel(c.status)) %></span></h2>
+          <p class="sub"><%= t('{value} · {value2} · {venue} · Registration deadline: {value3}', { value: (EVENT_TYPES[c.events]), value2: (eventDatesText(c)), venue: c.venue, value3: (deadlineText(c)) }) %><% if (isRegistrationOpen(c)) { %> (<%= tLabel(timeLeft(c)) %>)<% } %></p>
         </div>
       </div>
     </div>
     <% const missing = [!competitionLogoUrl(c.id) && 'a logo', !String(c.description || '').trim() && 'a description'].filter(Boolean); %>
     <%# Only a draft still has to meet these before it can open. %>
     <% if (c.status === 'draft' && missing.length > 0) { %>
-      <div class="notice info">Needs <%= missing.join(' and ') %> before it can open for registration.</div>
+      <div class="notice info"><%= t('Needs {value} before it can open for registration.', { value: (missing.join(' and ')) }) %></div>
     <% } %>
     <% if (hasKyorugi(c)) { %>
       <p class="stats">
-        <% if (hasPoomsae(c)) { %><span>Kyorugi:</span><% } %>
-        <span><strong><%= c.pending || 0 %></strong> pending</span>
-        <span><strong><%= c.approved || 0 %></strong> approved</span>
-        <span><strong><%= c.rejected || 0 %></strong> rejected</span>
+        <% if (hasPoomsae(c)) { %><span><%= t('Kyorugi:') %></span><% } %>
+        <span><strong><%= tLabel(c.pending || 0) %></strong> <%= t('pending') %></span>
+        <span><strong><%= tLabel(c.approved || 0) %></strong> <%= t('approved') %></span>
+        <span><strong><%= tLabel(c.rejected || 0) %></strong> <%= t('rejected') %></span>
       </p>
     <% } %>
     <% if (hasPoomsae(c)) { %>
       <p class="stats">
-        <% if (hasKyorugi(c)) { %><span>Poomsae:</span><% } %>
-        <span><strong><%= c.poomsae_pending %></strong> pending</span>
-        <span><strong><%= c.poomsae_approved %></strong> approved</span>
+        <% if (hasKyorugi(c)) { %><span><%= t('Poomsae:') %></span><% } %>
+        <span><strong><%= tLabel(c.poomsae_pending) %></strong> <%= t('pending') %></span>
+        <span><strong><%= tLabel(c.poomsae_approved) %></strong> <%= t('approved') %></span>
       </p>
     <% } %>
     <%# One button, View more, into the competition (its tabs reach every page inside, and its
@@ -56,28 +56,28 @@
     <% const home = `${base}/${c.status === 'draft' ? 'edit' : c.status === 'open' ? 'registrations' : 'results'}`; %>
     <% const stage = stageOf(c); %>
     <% const entries = (c.pending || 0) + (c.approved || 0) + (c.rejected || 0) + c.poomsae_count; %>
-    <% if (stage.next) { %><p class="hint">Next: <%= stage.next.label %></p><% } %>
+    <% if (stage.next) { %><p class="hint"><%= t('Next: {label}', { label: stage.next.label }) %></p><% } %>
     <div class="actions">
-      <a class="btn small" href="<%= home %>" aria-label="View more about <%= c.name %>">View more</a>
+      <a class="btn small" href="<%= home %>" aria-label="<%= t('View more about {name}', { name: c.name }) %>"><%= t('View more') %></a>
       <details class="menu">
-        <summary class="btn secondary small" aria-label="More for <%= c.name %>">⋯</summary>
+        <summary class="btn secondary small" aria-label="<%= t('More for {name}', { name: c.name }) %>">⋯</summary>
         <div class="menu-list">
           <% if (c.status !== 'draft') { %>
             <form method="post" action="<%= base %>/status">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <button name="status" value="<%= c.status === 'open' ? 'closed' : 'open' %>" type="submit"><%= c.status === 'open' ? 'Close registration' : 'Reopen registration' %></button>
+              <button name="status" value="<%= c.status === 'open' ? 'closed' : 'open' %>" type="submit"><%= tLabel(c.status === 'open' ? t('Close registration') : t('Reopen registration')) %></button>
             </form>
           <% } %>
-          <% if ((c.approved || 0) + (c.poomsae_approved || 0) > 0) { %><a href="<%= base %>/cards.pdf">Athlete cards (PDF)</a><% } %>
+          <% if ((c.approved || 0) + (c.poomsae_approved || 0) > 0) { %><a href="<%= base %>/cards.pdf"><%= t('Athlete cards (PDF)') %></a><% } %>
           <% if (c.status === 'draft' && entries === 0) { %>
             <hr>
-            <form method="post" action="<%= base %>/delete" data-confirm="Delete this draft competition? This cannot be undone.">
+            <form method="post" action="<%= base %>/delete" data-confirm="<%= t('Delete this draft competition? This cannot be undone.') %>">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <button class="menu-danger" type="submit">Delete</button>
+              <button class="menu-danger" type="submit"><%= t('Delete') %></button>
             </form>
           <% } else if (c.status !== 'open') { %>
             <hr>
-            <a class="menu-danger" href="<%= base %>/delete">Delete</a>
+            <a class="menu-danger" href="<%= base %>/delete"><%= t('Delete') %></a>
           <% } %>
         </div>
       </details>
@@ -88,18 +88,18 @@
 <%# The demo competition: the main admin's to make and remove. %>
 <% if (user.owner) { %>
   <section class="card" id="demo">
-    <h2>Demo competition</h2>
+    <h2><%= t('Demo competition') %></h2>
     <% if (demo) { %>
-      <p class="sub">The demo competition, its clubs, their coaches and athletes are on the site. Remove them when you've finished showing the site; nothing else is touched.</p>
-      <form method="post" action="/admin/demo/remove" data-confirm="Remove the demo competition with its clubs, coaches and athletes? This cannot be undone.">
+      <p class="sub"><%= t('The demo competition, its clubs, their coaches and athletes are on the site. Remove them when you\'ve finished showing the site; nothing else is touched.') %></p>
+      <form method="post" action="/admin/demo/remove" data-confirm="<%= t('Remove the demo competition with its clubs, coaches and athletes? This cannot be undone.') %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn danger" type="submit">Remove demo data</button>
+        <button class="btn danger" type="submit"><%= t('Remove demo data') %></button>
       </form>
     <% } else { %>
-      <p class="sub">A ready-to-show competition with three made-up clubs and about thirty athletes, drawn and published with no results yet. It's public until you remove it.</p>
-      <form method="post" action="/admin/demo" data-confirm="Create the demo competition? It will be public on the site until you remove it.">
+      <p class="sub"><%= t('A ready-to-show competition with three made-up clubs and about thirty athletes, drawn and published with no results yet. It\'s public until you remove it.') %></p>
+      <form method="post" action="/admin/demo" data-confirm="<%= t('Create the demo competition? It will be public on the site until you remove it.') %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn secondary" type="submit">Create demo competition</button>
+        <button class="btn secondary" type="submit"><%= t('Create demo competition') %></button>
       </form>
     <% } %>
   </section>

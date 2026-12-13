@@ -131,7 +131,7 @@ test('admins make and download backups; nobody else can', async () => {
   const other = request.agent(plain);
   const t2 = await csrfFrom(other, '/login');
   await other.post('/login').type('form').send({ _csrf: t2, email: 'admin@test.test', password: PASSWORD });
-  assert.match((await other.get('/admin/backups')).text, /Backups aren't set up/);
+  assert.match((await other.get('/admin/backups')).text, /Backups aren(?:'|&#39;)t set up/);
   db.close();
 });
 

@@ -3,25 +3,25 @@
     which the server saves as it is; public/app.js also fills the row in, and typing in it goes back to Custom. %>
 <%# With JavaScript (public/app.js rowLists): Add age group above, Remove on each row, and no blank spare rows. %>
 <div data-row-list>
-<p class="actions"><button class="btn secondary small" type="button" data-row-add hidden>Add age group</button></p>
+<p class="actions"><button class="btn secondary small" type="button" data-row-add hidden><%= t('Add age group') %></button></p>
 <div class="table-wrap">
   <table class="setup-table">
-    <thead><tr><th>Category</th><th>Name</th><th>Min age</th><th>Max age</th><th>Male limits (kg)</th><th>Female limits (kg)</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
+    <thead><tr><th><%= t('Category') %></th><th><%= t('Name') %></th><th><%= t('Min age') %></th><th><%= t('Max age') %></th><th><%= t('Male limits (kg)') %></th><th><%= t('Female limits (kg)') %></th><th><span class="visually-hidden"><%= t('Remove') %></span></th></tr></thead>
     <tbody>
       <% [...rows, {}, {}].forEach((row, i) => { const wt = wtGroupFor(row); %>
         <tr data-age-row>
           <td>
-            <select name="age_preset" data-age-preset aria-label="Age group <%= i + 1 %> category">
-              <option value="">Custom</option>
-              <% WT_KYORUGI_GROUPS.forEach((g) => { %><option value="<%= g.key %>" data-name="<%= g.name %>" data-min="<%= g.min_age %>" data-max="<%= g.max_age %>" data-male="<%= g.male %>" data-female="<%= g.female %>"<%= wt && wt.key === g.key ? ' selected' : '' %>><%= g.label %></option><% }) %>
+            <select name="age_preset" data-age-preset aria-label="<%= t('Age group {value} category', { value: (i + 1) }) %>">
+              <option value=""><%= t('Custom') %></option>
+              <% WT_KYORUGI_GROUPS.forEach((g) => { %><option value="<%= g.key %>" data-name="<%= g.name %>" data-min="<%= g.min_age %>" data-max="<%= g.max_age %>" data-male="<%= g.male %>" data-female="<%= g.female %>"<%= wt && wt.key === g.key ? ' selected' : '' %>><%= tLabel(g.label) %></option><% }) %>
             </select>
           </td>
-          <td><input name="age_name" value="<%= row.name || '' %>" aria-label="Age group <%= i + 1 %> name"></td>
-          <td><input name="age_min" type="number" min="0" value="<%= row.min_age ?? '' %>" aria-label="Age group <%= i + 1 %> minimum age"></td>
-          <td><input name="age_max" type="number" min="0" value="<%= row.max_age ?? '' %>" aria-label="Age group <%= i + 1 %> maximum age"></td>
-          <td><input class="limits" name="age_male" value="<%= row.male || '' %>" aria-label="Age group <%= i + 1 %> male weight limits"></td>
-          <td><input class="limits" name="age_female" value="<%= row.female || '' %>" aria-label="Age group <%= i + 1 %> female weight limits"></td>
-          <td class="row-remove"><button class="link-button" type="button" data-row-remove hidden>Remove</button></td>
+          <td><input name="age_name" value="<%= row.name || '' %>" aria-label="<%= t('Age group {value} name', { value: (i + 1) }) %>"></td>
+          <td><input name="age_min" type="number" min="0" value="<%= row.min_age ?? '' %>" aria-label="<%= t('Age group {value} minimum age', { value: (i + 1) }) %>"></td>
+          <td><input name="age_max" type="number" min="0" value="<%= row.max_age ?? '' %>" aria-label="<%= t('Age group {value} maximum age', { value: (i + 1) }) %>"></td>
+          <td><input class="limits" name="age_male" value="<%= row.male || '' %>" aria-label="<%= t('Age group {value} male weight limits', { value: (i + 1) }) %>"></td>
+          <td><input class="limits" name="age_female" value="<%= row.female || '' %>" aria-label="<%= t('Age group {value} female weight limits', { value: (i + 1) }) %>"></td>
+          <td class="row-remove"><button class="link-button" type="button" data-row-remove hidden><%= t('Remove') %></button></td>
         </tr>
       <% }) %>
     </tbody>

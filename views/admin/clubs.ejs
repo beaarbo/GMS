@@ -1,40 +1,40 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
-    <h1>Clubs and coaches</h1>
-    <p class="sub">Create clubs and approve the coaches who enter athletes for them. Each club's own account approves its coaches too.</p>
+    <h1><%= t('Clubs and coaches') %></h1>
+    <p class="sub"><%= t('Create clubs and approve the coaches who enter athletes for them. Each club\'s own account approves its coaches too.') %></p>
   </div>
   <%- include('../partials/admin_search', { scope: 'clubs', placeholder: 'Search clubs and athletes' }) %>
 </div>
 
 <section class="card">
-  <h2>Coach applications</h2>
+  <h2><%= t('Coach applications') %></h2>
   <% if (applications.length === 0) { %>
-    <p class="empty">No applications are waiting.</p>
+    <p class="empty"><%= t('No applications are waiting.') %></p>
   <% } else { %>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Coach</th><th>Contact</th><th>Applying to</th><th>Decision</th></tr></thead>
+        <thead><tr><th><%= t('Coach') %></th><th><%= t('Contact') %></th><th><%= t('Applying to') %></th><th><%= t('Decision') %></th></tr></thead>
         <tbody>
           <% applications.forEach((a) => { %>
             <tr>
-              <td><strong><%= a.full_name %></strong></td>
-              <td><%= a.email %><br><span class="hint"><%= a.phone %></span></td>
+              <td><strong><%= tLabel(a.full_name) %></strong></td>
+              <td><%= tLabel(a.email) %><br><span class="hint"><%= tLabel(a.phone) %></span></td>
               <td>
-                <%= a.club_name %>
-                <% if (a.current_club) { %><div class="hint">Moving from <%= a.current_club %></div><% } %>
+                <%= tLabel(a.club_name) %>
+                <% if (a.current_club) { %><div class="hint"><%= t('Moving from {current_club}', { current_club: a.current_club }) %></div><% } %>
               </td>
               <td>
                 <div class="actions">
                   <form method="post" action="/admin/clubs/applications/<%= a.id %>/approve">
                     <input type="hidden" name="_csrf" value="<%= csrf %>">
-                    <button class="btn approve small" type="submit">Approve</button>
+                    <button class="btn approve small" type="submit"><%= t('Approve') %></button>
                   </form>
                   <form class="actions" method="post" action="/admin/clubs/applications/<%= a.id %>/reject">
                     <input type="hidden" name="_csrf" value="<%= csrf %>">
-                    <input class="note-field" name="note" maxlength="300" placeholder="Reason for rejecting" aria-label="Reason for rejecting <%= a.full_name %>" required>
-                    <button class="btn danger small" type="submit">Reject</button>
+                    <input class="note-field" name="note" maxlength="300" placeholder="<%= t('Reason for rejecting') %>" aria-label="<%= t('Reason for rejecting {full_name}', { full_name: a.full_name }) %>" required>
+                    <button class="btn danger small" type="submit"><%= t('Reject') %></button>
                   </form>
                 </div>
               </td>
@@ -47,74 +47,74 @@
 </section>
 
 <section class="card">
-  <h2>Add a club</h2>
+  <h2><%= t('Add a club') %></h2>
   <form method="post" action="/admin/clubs" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-row">
       <div class="field">
-        <label for="new-name">Club name</label>
+        <label for="new-name"><%= t('Club name') %></label>
         <input id="new-name" name="name" required>
       </div>
       <div class="field">
-        <label for="new-email">Affiliate email</label>
+        <label for="new-email"><%= t('Affiliate email') %></label>
         <input id="new-email" name="affiliate_email" type="email" autocomplete="off" required>
       </div>
       <div class="field">
-        <label for="new-whatsapp">WhatsApp number</label>
+        <label for="new-whatsapp"><%= t('WhatsApp number') %></label>
         <input id="new-whatsapp" name="whatsapp" type="tel" placeholder="+65 9123 4567" required>
       </div>
       <div class="field">
-        <label for="new-country">Country <span class="hint">(optional)</span></label>
+        <label for="new-country"><%= t('Country') %> <span class="hint"><%= t('(optional)') %></span></label>
         <select id="new-country" name="country">
-          <option value="">Not set</option>
-          <% countries.forEach(([code, name]) => { %><option value="<%= code %>"><%= name %> (<%= code %>)</option><% }) %>
+          <option value=""><%= t('Not set') %></option>
+          <% countries.forEach(([code, name]) => { %><option value="<%= code %>"><%= tLabel(name) %> (<%= tLabel(code) %>)</option><% }) %>
         </select>
       </div>
       <div class="field">
-        <label for="new-logo">Logo <span class="hint">(optional)</span></label>
+        <label for="new-logo"><%= t('Logo') %> <span class="hint"><%= t('(optional)') %></span></label>
         <input id="new-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp">
       </div>
     </div>
-    <p class="hint">Creating the club also makes its own account, named like “Acme Admin 1”, which logs in with the affiliate email. Its one-time password is emailed there, and it must choose its own when it first logs in. The account enters the club’s athletes and approves the coaches who apply to join. The WhatsApp number (with its country code) is only shown to admins. The country’s three-letter code (SGP, MAS…) shows beside the club’s athletes on bout lists and results.</p>
-    <button class="btn" type="submit">Create club</button>
+    <p class="hint"><%= t('Creating the club also makes its own account, named like “Acme Admin 1”, which logs in with the affiliate email. Its one-time password is emailed there, and it must choose its own when it first logs in. The account enters the club’s athletes and approves the coaches who apply to join. The WhatsApp number (with its country code) is only shown to admins. The country’s three-letter code (SGP, MAS…) shows beside the club’s athletes on bout lists and results.') %></p>
+    <button class="btn" type="submit"><%= t('Create club') %></button>
   </form>
 </section>
 
 <% if (clubs.length === 0) { %>
-  <div class="card"><p class="empty">No clubs yet. Coaches can apply once you create one.</p></div>
+  <div class="card"><p class="empty"><%= t('No clubs yet. Coaches can apply once you create one.') %></p></div>
 <% } %>
 
 <% clubs.forEach((club) => { %>
   <section class="card">
-    <h2 class="club-name"><%- include('../partials/club_icon', { clubId: club.id, name: club.name, size: 'md' }) %><%= club.name %><% if (club.country) { %> <span class="badge draft"><%= club.country %></span><% } %></h2>
-    <p class="stats"><a href="/admin/clubs/<%= club.id %>/athletes"><strong><%= club.fighter_count %></strong> athlete<%= club.fighter_count === 1 ? '' : 's' %></a><span><strong><%= club.coaches.length %></strong> coach<%= club.coaches.length === 1 ? '' : 'es' %></span></p>
+    <h2 class="club-name"><%- include('../partials/club_icon', { clubId: club.id, name: club.name, size: 'md' }) %><%= tLabel(club.name) %><% if (club.country) { %> <span class="badge draft"><%= tLabel(club.country) %></span><% } %></h2>
+    <p class="stats"><a href="/admin/clubs/<%= club.id %>/athletes"><strong><%= club.fighter_count %></strong> <%= tLabel(club.fighter_count === 1 ? t('athlete') : t('athletes')) %></a><span><strong><%= club.coaches.length %></strong> <%= club.coaches.length === 1 ? t('coach') : t('coaches') %></span></p>
     <% if (club.affiliate_email || club.whatsapp) { %>
       <p class="club-contact">
-        <% if (club.affiliate_email) { %><a href="mailto:<%= club.affiliate_email %>"><%= club.affiliate_email %></a><% } %>
-        <% if (club.whatsapp) { %><a href="https://wa.me/<%= club.whatsapp.replace(/^\+/, '') %>" target="_blank" rel="noopener">WhatsApp <%= club.whatsapp %></a><% } %>
+        <% if (club.affiliate_email) { %><a href="mailto:<%= club.affiliate_email %>"><%= tLabel(club.affiliate_email) %></a><% } %>
+        <% if (club.whatsapp) { %><a href="https://wa.me/<%= club.whatsapp.replace(/^\+/, '') %>" target="_blank" rel="noopener"><%= t('WhatsApp {whatsapp}', { whatsapp: club.whatsapp }) %></a><% } %>
       </p>
     <% } else { %>
-      <p class="hint">No affiliate email yet, so the club has no account of its own and admins approve its coaches. Add one under Edit club.</p>
+      <p class="hint"><%= t('No affiliate email yet, so the club has no account of its own and admins approve its coaches. Add one under Edit club.') %></p>
     <% } %>
     <% if (club.coaches.length > 0) { %>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Coach</th><th>Contact</th><th></th></tr></thead>
+          <thead><tr><th><%= t('Coach') %></th><th><%= t('Contact') %></th><th></th></tr></thead>
           <tbody>
             <% club.coaches.forEach((coach) => { %>
               <tr>
-                <td><strong><%= coach.full_name %></strong><% if (coach.club_admin) { %> <span class="badge open">Club account</span><% } %></td>
-                <td><%= coach.email %><br><span class="hint"><%= coach.club_admin && coach.must_change_password ? 'Hasn’t chosen its own password yet' : coach.phone %></span></td>
+                <td><strong><%= tLabel(coach.full_name) %></strong><% if (coach.club_admin) { %> <span class="badge open"><%= t('Club account') %></span><% } %></td>
+                <td><%= tLabel(coach.email) %><br><span class="hint"><%= tLabel(coach.club_admin && coach.must_change_password ? t('Hasn’t chosen its own password yet') : coach.phone) %></span></td>
                 <td>
                   <% if (coach.club_admin) { %>
-                    <form method="post" action="/admin/clubs/<%= club.id %>/accounts/<%= coach.id %>/password" data-confirm="Email <%= coach.full_name %> a new one-time password? Its current password stops working.">
+                    <form method="post" action="/admin/clubs/<%= club.id %>/accounts/<%= coach.id %>/password" data-confirm="<%= t('Email {full_name} a new one-time password? Its current password stops working.', { full_name: coach.full_name }) %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
-                      <button class="btn secondary small" type="submit">Send a new password</button>
+                      <button class="btn secondary small" type="submit"><%= t('Send a new password') %></button>
                     </form>
                   <% } else { %>
-                    <form method="post" action="/admin/clubs/coaches/<%= coach.id %>/remove" data-confirm="Remove <%= coach.full_name %> from <%= club.name %>?">
+                    <form method="post" action="/admin/clubs/coaches/<%= coach.id %>/remove" data-confirm="<%= t('Remove {full_name} from {name}?', { full_name: coach.full_name, name: club.name }) %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
-                      <button class="btn danger small" type="submit">Remove</button>
+                      <button class="btn danger small" type="submit"><%= t('Remove') %></button>
                     </form>
                   <% } %>
                 </td>
@@ -126,40 +126,40 @@
     <% } %>
     <% if (club.affiliate_email) { %>
       <details class="division-edit">
-        <summary>Add another club account</summary>
+        <summary><%= t('Add another club account') %></summary>
         <form class="actions" method="post" action="/admin/clubs/<%= club.id %>/accounts">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <input class="note-field" name="email" type="email" placeholder="Their email" aria-label="Email of the new club account for <%= club.name %>" required>
-          <button class="btn secondary small" type="submit">Add club account</button>
+          <input class="note-field" name="email" type="email" placeholder="<%= t('Their email') %>" aria-label="<%= t('Email of the new club account for {name}', { name: club.name }) %>" required>
+          <button class="btn secondary small" type="submit"><%= t('Add club account') %></button>
         </form>
-        <p class="hint">For a club with more than one manager. It's named <%= club.name %> Admin and the next number, logs in with this email, and gets its own one-time password there.</p>
+        <p class="hint"><%= t('For a club with more than one manager. It\'s named {name} Admin and the next number, logs in with this email, and gets its own one-time password there.', { name: club.name }) %></p>
       </details>
     <% } %>
     <details class="division-edit">
-      <summary>Edit club</summary>
+      <summary><%= t('Edit club') %></summary>
       <form method="post" action="/admin/clubs/<%= club.id %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="form-row">
-          <div class="field"><label for="name-<%= club.id %>">Club name</label><input id="name-<%= club.id %>" name="name" value="<%= club.name %>" required></div>
-          <div class="field"><label for="email-<%= club.id %>">Affiliate email</label><input id="email-<%= club.id %>" name="affiliate_email" type="email" value="<%= club.affiliate_email %>"<%= club.affiliate_email ? ' required' : '' %>></div>
-          <div class="field"><label for="whatsapp-<%= club.id %>">WhatsApp number</label><input id="whatsapp-<%= club.id %>" name="whatsapp" type="tel" value="<%= club.whatsapp %>" placeholder="+65 9123 4567"<%= club.affiliate_email ? ' required' : '' %>></div>
+          <div class="field"><label for="name-<%= club.id %>"><%= t('Club name') %></label><input id="name-<%= club.id %>" name="name" value="<%= club.name %>" required></div>
+          <div class="field"><label for="email-<%= club.id %>"><%= t('Affiliate email') %></label><input id="email-<%= club.id %>" name="affiliate_email" type="email" value="<%= club.affiliate_email %>"<%= club.affiliate_email ? ' required' : '' %>></div>
+          <div class="field"><label for="whatsapp-<%= club.id %>"><%= t('WhatsApp number') %></label><input id="whatsapp-<%= club.id %>" name="whatsapp" type="tel" value="<%= club.whatsapp %>" placeholder="+65 9123 4567"<%= club.affiliate_email ? ' required' : '' %>></div>
           <div class="field">
-            <label for="country-<%= club.id %>">Country</label>
+            <label for="country-<%= club.id %>"><%= t('Country') %></label>
             <select id="country-<%= club.id %>" name="country">
-              <option value="">Not set</option>
-              <% countries.forEach(([code, name]) => { %><option value="<%= code %>" <%= club.country === code ? 'selected' : '' %>><%= name %> (<%= code %>)</option><% }) %>
+              <option value=""><%= t('Not set') %></option>
+              <% countries.forEach(([code, name]) => { %><option value="<%= code %>" <%= club.country === code ? 'selected' : '' %>><%= tLabel(name) %> (<%= tLabel(code) %>)</option><% }) %>
             </select>
           </div>
         </div>
-        <p class="hint"><%= club.affiliate_email ? 'The club account logs in with the affiliate email, so changing it changes the account’s login.' : 'Adding an affiliate email makes the club’s own account and emails it a one-time password.' %></p>
-        <div class="actions"><button class="btn secondary small" type="submit">Save</button></div>
+        <p class="hint"><%= tLabel(club.affiliate_email ? t('The club account logs in with the affiliate email, so changing it changes the account’s login.') : t('Adding an affiliate email makes the club’s own account and emails it a one-time password.')) %></p>
+        <div class="actions"><button class="btn secondary small" type="submit"><%= t('Save') %></button></div>
       </form>
     </details>
     <% if (club.fighter_count === 0 && club.coaches.length === 0) { %>
       <div class="actions">
-        <form method="post" action="/admin/clubs/<%= club.id %>/delete" data-confirm="Delete <%= club.name %>? This cannot be undone.">
+        <form method="post" action="/admin/clubs/<%= club.id %>/delete" data-confirm="<%= t('Delete {name}? This cannot be undone.', { name: club.name }) %>">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <button class="btn danger small" type="submit">Delete</button>
+          <button class="btn danger small" type="submit"><%= t('Delete') %></button>
         </form>
       </div>
     <% } %>

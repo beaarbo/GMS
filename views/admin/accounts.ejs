@@ -1,165 +1,165 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin">Admin dashboard</a></p>
+<p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
-    <h1>Accounts</h1>
-    <p class="sub"><%= total %> account<%= total === 1 ? '' : 's' %> in total. Coach approvals are on <a href="/admin/clubs">Clubs and coaches</a>.</p>
+    <h1><%= t('Accounts') %></h1>
+    <p class="sub"><%= tLabel(total === 1 ? t('{total} account in total. Coach approvals are on', { total: total }) : t('{total} accounts in total. Coach approvals are on', { total: total })) %> <a href="/admin/clubs"><%= t('Clubs and coaches') %></a>.</p>
   </div>
 </div>
 
 <section class="card">
   <p class="stats">
-    <a href="/admin/accounts<%= search ? `?q=${encodeURIComponent(search)}` : '' %>" class="<%= type ? '' : 'current-filter' %>">All</a>
+    <a href="/admin/accounts<%= search ? `?q=${encodeURIComponent(search)}` : '' %>" class="<%= type ? '' : 'current-filter' %>"><%= t('All') %></a>
     <% Object.entries(types).forEach(([key, t]) => { %>
-      <a href="/admin/accounts?type=<%= key %><%= search ? `&q=${encodeURIComponent(search)}` : '' %>" class="<%= type === key ? 'current-filter' : '' %>"><%= t.label %> (<%= counts[key] %>)</a>
+      <a href="/admin/accounts?type=<%= key %><%= search ? `&q=${encodeURIComponent(search)}` : '' %>" class="<%= type === key ? 'current-filter' : '' %>"><%= tLabel(t.label) %> (<%= tLabel(counts[key]) %>)</a>
     <% }) %>
   </p>
   <form method="get" class="filters">
     <div>
-      <label for="f-type">Type</label>
+      <label for="f-type"><%= t('Type') %></label>
       <select id="f-type" name="type">
-        <option value="">All</option>
-        <% Object.entries(types).forEach(([key, t]) => { %><option value="<%= key %>" <%= type === key ? 'selected' : '' %>><%= t.label %></option><% }) %>
+        <option value=""><%= t('All') %></option>
+        <% Object.entries(types).forEach(([key, t]) => { %><option value="<%= key %>" <%= type === key ? 'selected' : '' %>><%= tLabel(t.label) %></option><% }) %>
       </select>
     </div>
     <div>
-      <label for="f-q">Name or email</label>
+      <label for="f-q"><%= t('Name or email') %></label>
       <input id="f-q" name="q" value="<%= search %>">
     </div>
     <div class="actions">
-      <button class="btn secondary" type="submit">Filter</button>
-      <a href="/admin/accounts">Clear</a>
+      <button class="btn secondary" type="submit"><%= t('Filter') %></button>
+      <a href="/admin/accounts"><%= t('Clear') %></a>
     </div>
   </form>
 </section>
 
 <%# One row of folds, one per kind of account; the open one drops below the row (styles.css). %>
 <section class="card add-accounts">
-  <h2>Add an account</h2>
+  <h2><%= t('Add an account') %></h2>
   <% if (user.owner) { %>
   <details class="division-edit" id="add-admin">
-    <summary>Add an admin</summary>
-    <p class="sub">Admins can do everything you can, except add or remove admins, download backups and change the security settings. A one-time password is emailed to them, and they must choose their own when they first log in.</p>
+    <summary><%= t('Add an admin') %></summary>
+    <p class="sub"><%= t('Admins can do everything you can, except add or remove admins, download backups and change the security settings. A one-time password is emailed to them, and they must choose their own when they first log in.') %></p>
     <form method="post" action="/admin/accounts/admins">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="form-row">
         <div class="field">
-          <label for="a-name">Name</label>
+          <label for="a-name"><%= t('Name') %></label>
           <input id="a-name" name="full_name" maxlength="100" required>
         </div>
         <div class="field">
-          <label for="a-email">Email</label>
+          <label for="a-email"><%= t('Email') %></label>
           <input id="a-email" name="email" type="email" required>
         </div>
       </div>
-      <button class="btn" type="submit">Add admin and email their password</button>
+      <button class="btn" type="submit"><%= t('Add admin and email their password') %></button>
     </form>
   </details>
   <% } %>
 
   <details class="division-edit" id="add-coach">
-    <summary>Add a coach</summary>
-  <p class="sub"><%= site.coachSignup ? 'Coaches can also sign up themselves and apply to a club.' : 'Coach sign-up is off on the Settings page, so coaches are added here.' %> Choosing a club approves them for it straight away.</p>
+    <summary><%= t('Add a coach') %></summary>
+  <p class="sub"><%= t('{value} Choosing a club approves them for it straight away.', { value: (site.coachSignup ? t('Coaches can also sign up themselves and apply to a club.') : t('Coach sign-up is off on the Settings page, so coaches are added here.')) }) %></p>
   <form method="post" action="/admin/accounts/coaches">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="form-row">
       <div class="field">
-        <label for="c-name">Name</label>
+        <label for="c-name"><%= t('Name') %></label>
         <input id="c-name" name="full_name" maxlength="100" required>
       </div>
       <div class="field">
-        <label for="c-phone">Contact number</label>
+        <label for="c-phone"><%= t('Contact number') %></label>
         <input id="c-phone" name="phone" maxlength="40" required>
       </div>
       <div class="field">
-        <label for="c-email">Email</label>
+        <label for="c-email"><%= t('Email') %></label>
         <input id="c-email" name="email" type="email" required>
       </div>
     </div>
     <div class="form-row">
       <div class="field">
-        <label for="c-club">Club</label>
+        <label for="c-club"><%= t('Club') %></label>
         <select id="c-club" name="club_id">
-          <option value="">None yet (they apply themselves)</option>
-          <% clubs.forEach((club) => { %><option value="<%= club.id %>"><%= club.name %></option><% }) %>
+          <option value=""><%= t('None yet (they apply themselves)') %></option>
+          <% clubs.forEach((club) => { %><option value="<%= club.id %>"><%= tLabel(club.name) %></option><% }) %>
         </select>
       </div>
       <div class="field">
-        <label for="c-password">Starting password</label>
+        <label for="c-password"><%= t('Starting password') %></label>
         <input id="c-password" name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password" required>
       </div>
     </div>
-    <p class="hint">Give them the password privately. They can change it on My account.</p>
-    <button class="btn" type="submit">Add coach</button>
+    <p class="hint"><%= t('Give them the password privately. They can change it on My account.') %></p>
+    <button class="btn" type="submit"><%= t('Add coach') %></button>
   </form>
   </details>
 
   <details class="division-edit" id="add-official">
-    <summary>Add an official station</summary>
-  <p class="sub">A shared login for a desk or court, like "Weigh-in station" or "Court 2 mat": an account name and password, no email. Tick what it can do and which competitions; it can't approve entries, draw bout lists or change settings.</p>
+    <summary><%= t('Add an official station') %></summary>
+  <p class="sub"><%= t('A shared login for a desk or court, like "Weigh-in station" or "Court 2 mat": an account name and password, no email. Tick what it can do and which competitions; it can\'t approve entries, draw bout lists or change settings.') %></p>
   <form method="post" action="/admin/accounts/officials">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <%- include('../partials/official_fields', { official: { permissions: Object.keys(officialPermissions), allCompetitions: false }, competitions: officialCompetitions, maxCourts: officialCourts, permissionsList: officialPermissions, editing: false }) %>
-    <button class="btn" type="submit">Add official station</button>
+    <button class="btn" type="submit"><%= t('Add official station') %></button>
   </form>
 </details>
 </section>
 
 <section class="card">
   <% if (accounts.length === 0) { %>
-    <p class="empty">No accounts match.</p>
+    <p class="empty"><%= t('No accounts match.') %></p>
   <% } else { %>
     <div class="table-wrap">
       <%# Badges say what an account is; every button sits in the last column, in the same order. %>
       <table class="accounts-table">
-        <thead><tr><th>Name</th><th>Phone</th><th>Type</th><th>Club</th><th>Two-step login</th><th>Created</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th><%= t('Name') %></th><th><%= t('Phone') %></th><th><%= t('Type') %></th><th><%= t('Club') %></th><th><%= t('Two-step login') %></th><th><%= t('Created') %></th><th><span class="visually-hidden"><%= t('Actions') %></span></th></tr></thead>
         <tbody>
           <% accounts.forEach((a) => { %>
             <% const who = a.full_name || a.email; %>
             <tr>
               <td>
                 <% const login = a.email || (a.account_name ? `Account name: ${a.account_name}` : ''); %>
-                <strong><%= a.full_name || login || '–' %></strong>
-                <% if (a.full_name && login) { %><div class="hint"><%= login %></div><% } %>
+                <strong><%= tLabel(a.full_name || login || '–') %></strong>
+                <% if (a.full_name && login) { %><div class="hint"><%= tLabel(login) %></div><% } %>
               </td>
-              <td class="nowrap"><%= a.phone || '–' %></td>
+              <td class="nowrap"><%= tLabel(a.phone || '–') %></td>
               <td>
                 <div class="badges">
-                  <% if (a.type === 'admin') { %><span class="badge open"><%= a.owner ? 'Main admin' : 'Admin' %></span><% if (a.must_change_password) { %><span class="badge pending">Hasn't logged in yet</span><% } %>
-                  <% } else if (a.type === 'official') { %><span class="badge open">Official</span><% if (a.expired) { %><span class="badge rejected" title="Its competitions have ended. Add one still to come under Edit to renew it.">Expired</span><% } %>
-                  <% } else if (a.type === 'coach') { %><span class="badge approved">Coach</span>
-                  <% } else if (a.type === 'pending') { %><span class="badge pending">Awaiting approval</span>
-                  <% } else { %><span class="badge draft">No club</span><% } %>
+                  <% if (a.type === 'admin') { %><span class="badge open"><%= tLabel(a.owner ? t('Main admin') : t('Admin')) %></span><% if (a.must_change_password) { %><span class="badge pending"><%= t('Hasn\'t logged in yet') %></span><% } %>
+                  <% } else if (a.type === 'official') { %><span class="badge open"><%= t('Official') %></span><% if (a.expired) { %><span class="badge rejected" title="<%= t('Its competitions have ended. Add one still to come under Edit to renew it.') %>"><%= t('Expired') %></span><% } %>
+                  <% } else if (a.type === 'coach') { %><span class="badge approved"><%= t('Coach') %></span>
+                  <% } else if (a.type === 'pending') { %><span class="badge pending"><%= t('Awaiting approval') %></span>
+                  <% } else { %><span class="badge draft"><%= t('No club') %></span><% } %>
                 </div>
               </td>
-              <td><%= a.club || (a.pending_club ? `Applied to ${a.pending_club}` : '–') %></td>
-              <td class="nowrap"><%= a.two_step ? 'On' : 'Off' %></td>
-              <td class="nowrap"><%= formatActivityTime(a.created_at) %></td>
+              <td><%= tLabel(a.club || (a.pending_club ? `Applied to ${a.pending_club}` : '–')) %></td>
+              <td class="nowrap"><%= tLabel(a.two_step ? t('On') : t('Off')) %></td>
+              <td class="nowrap"><%= tLabel(formatActivityTime(a.created_at)) %></td>
               <td>
                 <div class="row-actions">
-                  <% if (a.type === 'official') { %><a class="btn secondary small" href="/admin/accounts/officials/<%= a.id %>">Edit</a><% } %>
+                  <% if (a.type === 'official') { %><a class="btn secondary small" href="/admin/accounts/officials/<%= a.id %>"><%= t('Edit') %></a><% } %>
                   <% if (a.two_step && a.id !== user.id && !a.owner) { %>
-                    <form method="post" action="/admin/accounts/<%= a.id %>/two-step/off" data-confirm="Turn off two-step login for <%= who %>? Do this only once you're sure it's them, for example if they lost their phone.">
+                    <form method="post" action="/admin/accounts/<%= a.id %>/two-step/off" data-confirm="<%= t('Turn off two-step login for {who}? Do this only once you\'re sure it\'s them, for example if they lost their phone.', { who: who }) %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
                       <input type="hidden" name="type" value="<%= type %>">
-                      <button class="btn secondary small" type="submit">Turn off two-step</button>
+                      <button class="btn secondary small" type="submit"><%= t('Turn off two-step') %></button>
                     </form>
                   <% } %>
                   <% if (a.type === 'admin' && user.owner && !a.owner) { %>
-                    <form method="post" action="/admin/accounts/admins/<%= a.id %>/remove" data-confirm="Remove <%= who %> as an admin? Their account is deleted and they're logged out.">
+                    <form method="post" action="/admin/accounts/admins/<%= a.id %>/remove" data-confirm="<%= t('Remove {who} as an admin? Their account is deleted and they\'re logged out.', { who: who }) %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
-                      <button class="btn danger small" type="submit">Remove</button>
+                      <button class="btn danger small" type="submit"><%= t('Remove') %></button>
                     </form>
                   <% } else if (a.type === 'official') { %>
-                    <form method="post" action="/admin/accounts/officials/<%= a.id %>/remove" data-confirm="Remove <%= a.full_name %>'s official account? They'll be logged out.">
+                    <form method="post" action="/admin/accounts/officials/<%= a.id %>/remove" data-confirm="<%= t('Remove {full_name}\'s official account? They\'ll be logged out.', { full_name: a.full_name }) %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
-                      <button class="btn danger small" type="submit">Remove</button>
+                      <button class="btn danger small" type="submit"><%= t('Remove') %></button>
                     </form>
                   <% } else if (a.role === 'coach') { %>
-                    <form method="post" action="/admin/accounts/coaches/<%= a.id %>/delete" data-confirm="Delete <%= who %>'s account? This cannot be undone.<%= a.club ? ` ${a.club} keeps its athletes and entries.` : '' %>">
+                    <form method="post" action="/admin/accounts/coaches/<%= a.id %>/delete" data-confirm="<%= t('Delete {who}\'s account? This cannot be undone.{value}', { who: who, value: (a.club ? ` ${a.club} keeps its athletes and entries.` : '') }) %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
                       <input type="hidden" name="type" value="<%= type %>">
-                      <button class="btn danger small" type="submit">Delete</button>
+                      <button class="btn danger small" type="submit"><%= t('Delete') %></button>
                     </form>
                   <% } %>
                 </div>

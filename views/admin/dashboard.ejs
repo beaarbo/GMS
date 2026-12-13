@@ -1,22 +1,22 @@
 <%- include('../partials/top') %>
 <div class="page-head">
   <div>
-    <h1>Admin dashboard</h1>
-    <p class="sub">An overview of the whole site: what needs you, totals, and what's coming up.</p>
+    <h1><%= t('Admin dashboard') %></h1>
+    <p class="sub"><%= t('An overview of the whole site: what needs you, totals, and what\'s coming up.') %></p>
   </div>
   <%- include('../partials/admin_search') %>
 </div>
 
 <section class="card">
-  <h2>Needs attention</h2>
+  <h2><%= t('Needs attention') %></h2>
   <% if (attention.length === 0) { %>
-    <p class="empty">Nothing needs you right now.</p>
+    <p class="empty"><%= t('Nothing needs you right now.') %></p>
   <% } else { %>
     <ul class="attention-list">
       <% attention.forEach((item) => { %>
         <li class="attention-item <%= item.level %>">
-          <span><%= item.text %></span>
-          <a class="btn secondary small" href="<%= item.href %>"><%= item.link %></a>
+          <span><%= tLabel(item.text) %></span>
+          <a class="btn secondary small" href="<%= item.href %>"><%= tLabel(item.link) %></a>
         </li>
       <% }) %>
     </ul>
@@ -26,29 +26,29 @@
 <section class="section">
   <div class="stat-grid">
     <a class="stat-tile" href="/admin/competitions">
-      <span class="stat-label">Competitions</span>
-      <strong class="stat-value"><%= totals.open + totals.closed + totals.draft %></strong>
-      <span class="stat-detail"><%= totals.open %> open · <%= totals.closed %> closed · <%= totals.draft %> draft</span>
+      <span class="stat-label"><%= t('Competitions') %></span>
+      <strong class="stat-value"><%= tLabel(totals.open + totals.closed + totals.draft) %></strong>
+      <span class="stat-detail"><%= t('{open} open · {closed} closed · {draft} draft', { open: totals.open, closed: totals.closed, draft: totals.draft }) %></span>
     </a>
     <a class="stat-tile" href="/admin/clubs">
-      <span class="stat-label">Clubs</span>
-      <strong class="stat-value"><%= totals.clubs %></strong>
-      <span class="stat-detail"><%= totals.coaches %> approved coach<%= totals.coaches === 1 ? '' : 'es' %></span>
+      <span class="stat-label"><%= t('Clubs') %></span>
+      <strong class="stat-value"><%= tLabel(totals.clubs) %></strong>
+      <span class="stat-detail"><%= totals.coaches === 1 ? t('{coaches} approved coach', { coaches: totals.coaches }) : t('{coaches} approved coaches', { coaches: totals.coaches }) %></span>
     </a>
     <div class="stat-tile">
-      <span class="stat-label">Athletes</span>
-      <strong class="stat-value"><%= totals.athletes %></strong>
-      <span class="stat-detail">Across all clubs</span>
+      <span class="stat-label"><%= t('Athletes') %></span>
+      <strong class="stat-value"><%= tLabel(totals.athletes) %></strong>
+      <span class="stat-detail"><%= t('Across all clubs') %></span>
     </div>
     <a class="stat-tile" href="/admin/accounts?type=official">
-      <span class="stat-label">Officials</span>
-      <strong class="stat-value"><%= totals.officials %></strong>
-      <span class="stat-detail">For weigh-in and results</span>
+      <span class="stat-label"><%= t('Officials') %></span>
+      <strong class="stat-value"><%= tLabel(totals.officials) %></strong>
+      <span class="stat-detail"><%= t('For weigh-in and results') %></span>
     </a>
     <a class="stat-tile" href="/admin/news">
-      <span class="stat-label">News posts</span>
-      <strong class="stat-value"><%= totals.news %></strong>
-      <span class="stat-detail">On the News page</span>
+      <span class="stat-label"><%= t('News posts') %></span>
+      <strong class="stat-value"><%= tLabel(totals.news) %></strong>
+      <span class="stat-detail"><%= t('On the News page') %></span>
     </a>
   </div>
 </section>
@@ -56,11 +56,11 @@
 <div class="overview-grid">
   <section class="card">
     <div class="section-head">
-      <h2>Coming up</h2>
-      <a href="/admin/competitions">All competitions</a>
+      <h2><%= t('Coming up') %></h2>
+      <a href="/admin/competitions"><%= t('All competitions') %></a>
     </div>
     <% if (upcoming.length === 0) { %>
-      <p class="empty">No competitions coming up. <a href="/admin/competitions/new">Create one</a> on the Competitions page.</p>
+      <p class="empty"><%= t('No competitions coming up.') %> <a href="/admin/competitions/new"><%= t('Create one') %></a> <%= t('on the Competitions page.') %></p>
     <% } else { %>
       <ul class="overview-list">
         <% upcoming.forEach((c) => { %>
@@ -68,10 +68,10 @@
             <div class="title-row">
               <%- include('../partials/comp_logo', { competition: c, size: 'md' }) %>
               <div>
-                <a class="title-link" href="<%= c.stage.next && c.stage.next.href.startsWith('/admin/') ? c.stage.next.href : `/admin/competitions/${c.id}/registrations` %>"><strong><%= c.name %></strong></a>
-                <span class="badge <%= c.status %>"><%= c.stage.label %></span>
-                <div class="hint"><%= eventDatesText(c) %> · <%= c.approved || 0 %> approved, <%= c.pending || 0 %> pending<%= isRegistrationOpen(c) ? ` · ${timeLeft(c)}` : '' %></div>
-                <% if (c.stage.next) { %><div class="hint">Next: <%= c.stage.next.label %></div><% } %>
+                <a class="title-link" href="<%= c.stage.next && c.stage.next.href.startsWith('/admin/') ? c.stage.next.href : `/admin/competitions/${c.id}/registrations` %>"><strong><%= tLabel(c.name) %></strong></a>
+                <span class="badge <%= c.status %>"><%= tLabel(c.stage.label) %></span>
+                <div class="hint"><%= t('{value} · {value2} approved, {value3} pending{value4}', { value: (eventDatesText(c)), value2: (c.approved || 0), value3: (c.pending || 0), value4: (isRegistrationOpen(c) ? ` · ${timeLeft(c)}` : '') }) %></div>
+                <% if (c.stage.next) { %><div class="hint"><%= t('Next: {label}', { label: c.stage.next.label }) %></div><% } %>
               </div>
             </div>
           </li>
@@ -82,15 +82,15 @@
 
   <section class="card">
     <div class="section-head">
-      <h2>Recent activity</h2>
-      <a href="/admin/activity">Activity log</a>
+      <h2><%= t('Recent activity') %></h2>
+      <a href="/admin/activity"><%= t('Activity log') %></a>
     </div>
     <% if (activity.length === 0) { %>
-      <p class="empty">Nothing has happened yet.</p>
+      <p class="empty"><%= t('Nothing has happened yet.') %></p>
     <% } else { %>
       <ul class="overview-list">
         <% activity.forEach((a) => { %>
-          <li><span><%= a.summary %></span><div class="hint"><%= a.actor %> · <%= formatActivityTime(a.at) %></div></li>
+          <li><span><%= tLabel(a.summary) %></span><div class="hint"><%= tLabel(a.actor) %> · <%= tLabel(formatActivityTime(a.at)) %></div></li>
         <% }) %>
       </ul>
     <% } %>
@@ -98,15 +98,15 @@
 
   <section class="card">
     <div class="section-head">
-      <h2>Latest news</h2>
-      <a href="/admin/news">Manage news</a>
+      <h2><%= t('Latest news') %></h2>
+      <a href="/admin/news"><%= t('Manage news') %></a>
     </div>
     <% if (news.length === 0) { %>
-      <p class="empty">No news posted yet.</p>
+      <p class="empty"><%= t('No news posted yet.') %></p>
     <% } else { %>
       <ul class="overview-list">
         <% news.forEach((post) => { %>
-          <li><a class="title-link" href="/news/<%= post.id %>"><strong><%= post.title %></strong></a><div class="hint"><%= postDate(post.created_at) %><%= post.audience === 'members' ? ' · Coaches and organisers' : '' %><%= post.pinned ? ' · Pinned' : '' %></div></li>
+          <li><a class="title-link" href="/news/<%= post.id %>"><strong><%= tLabel(post.title) %></strong></a><div class="hint"><%= tLabel(postDate(post.created_at)) %><%= tLabel(post.audience === 'members' ? t(' · Coaches and organisers') : '') %><%= tLabel(post.pinned ? t(' · Pinned') : '') %></div></li>
         <% }) %>
       </ul>
     <% } %>

@@ -14,26 +14,26 @@
 <body class="mat" data-live-events="<%= events %>">
 <header class="mat-head">
   <div>
-    <h1>Judge <%= judge %></h1>
-    <p class="sub">Court <%= court %> poomsae · <%= dayLabel %> · <%= competition.name %></p>
+    <h1><%= t('Judge {judge}', { judge: judge }) %></h1>
+    <p class="sub"><%= t('Court {court} poomsae · {dayLabel} · {name}', { court: court, dayLabel: dayLabel, name: competition.name }) %></p>
   </div>
-  <nav class="actions" aria-label="Court">
+  <nav class="actions" aria-label="<%= t('Court') %>">
     <span class="screen-status" id="screen-status" hidden></span>
-    <a class="btn secondary small" href="<%= matPath %>">Mat page</a>
+    <a class="btn secondary small" href="<%= matPath %>"><%= t('Mat page') %></a>
   </nav>
 </header>
 
 <main class="mat-main" data-live-part="main">
   <% flash.forEach((item) => { %>
-    <div class="notice <%= item.type %>" role="status"><%= item.text %></div>
+    <div class="notice <%= item.type %>" role="status"><%= tLabel(item.text) %></div>
   <% }) %>
-  <% const sideText = (t) => (t.side ? `${t.side === 'blue' ? 'Blue' : 'Red'} · ` : ''); %>
+  <% const sideText = (task) => (task.side ? `${task.side === 'blue' ? t('Blue') : t('Red')} · ` : ''); %>
 
   <section class="card mat-now">
     <% if (task) { const sheet = task.state.sheet; const parts = sheetParts(sheet); const firstCount = (sheet.first.parts || []).length; const mine = task.mine; %>
-      <p class="sheet-step"><%= sideText(task) %><%= forms > 1 ? `Poomsae ${task.form} of ${forms}` : 'Freestyle' %><% if (now.poomsae && now.poomsae[task.form - 1]) { %> · <strong><%= now.poomsae[task.form - 1] %></strong><% } %></p>
-      <h2 class="<%= task.side ? `${task.side}-text-dark` : '' %>"><%= task.name %></h2>
-      <p class="sub"><%= task.club %> · <%= now.title %></p>
+      <p class="sheet-step"><%= tLabel(sideText(task)) %><%= tLabel(forms > 1 ? `Poomsae ${task.form} of ${forms}` : t('Freestyle')) %><% if (now.poomsae && now.poomsae[task.form - 1]) { %> · <strong><%= tLabel(now.poomsae[task.form - 1]) %></strong><% } %></p>
+      <h2 class="<%= task.side ? `${task.side}-text-dark` : '' %>"><%= tLabel(task.name) %></h2>
+      <p class="sub"><%= tLabel(task.club) %> · <%= tLabel(now.title) %></p>
       <%# Two-handed, like a scoring tablet: the left thumb takes −0.3 (major) and the right −0.1 (minor),
           each with a green button under it that takes one back; the live tiles sit between them. %>
       <% const partValues = parts.map((part, i) => (mine ? mine.parts[i] : partStart(part))); %>
@@ -48,64 +48,64 @@
         <div class="sheet-board<%= sheet.first.start ? ' with-pads' : '' %>">
           <% if (sheet.first.start) { %>
             <div class="sheet-pad" data-sheet-pad hidden>
-              <button class="sheet-tap minus" type="button" data-tap="major" data-step="1" aria-label="Major mistake, minus 0.3">−0.3</button>
-              <button class="sheet-tap plus" type="button" data-tap="major" data-step="-1" aria-label="Take back a major mistake, plus 0.3">+0.3</button>
+              <button class="sheet-tap minus" type="button" data-tap="major" data-step="1" aria-label="<%= t('Major mistake, minus 0.3') %>">−0.3</button>
+              <button class="sheet-tap plus" type="button" data-tap="major" data-step="-1" aria-label="<%= t('Take back a major mistake, plus 0.3') %>">+0.3</button>
             </div>
           <% } %>
           <div class="sheet-centre">
             <div class="sheet-tiles" aria-live="polite">
-              <div class="sheet-tile first"><span><%= sheet.first.label %></span><strong data-sheet-first><%= firstNow.toFixed(1) %></strong></div>
-              <div class="sheet-tile"><span><%= sheet.second.label %></span><strong data-sheet-second><%= secondNow.toFixed(1) %></strong></div>
-              <div class="sheet-tile total"><span>Total</span><strong data-sheet-sum><%= (firstNow + secondNow).toFixed(1) %></strong></div>
+              <div class="sheet-tile first"><span><%= tLabel(sheet.first.label) %></span><strong data-sheet-first><%= tLabel(firstNow.toFixed(1)) %></strong></div>
+              <div class="sheet-tile"><span><%= tLabel(sheet.second.label) %></span><strong data-sheet-second><%= tLabel(secondNow.toFixed(1)) %></strong></div>
+              <div class="sheet-tile total"><span><%= t('Total') %></span><strong data-sheet-sum><%= tLabel((firstNow + secondNow).toFixed(1)) %></strong></div>
             </div>
             <% if (sheet.first.start) { %>
               <div class="sheet-counts">
-                <label class="sheet-count">Major mistakes (−0.3) <input type="number" name="major" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.major : 0 %>" data-count="0.3"></label>
-                <label class="sheet-count">Minor mistakes (−0.1) <input type="number" name="minor" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.minor : 0 %>" data-count="0.1"></label>
+                <label class="sheet-count"><%= t('Major mistakes (−0.3)') %> <input type="number" name="major" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.major : 0 %>" data-count="0.3"></label>
+                <label class="sheet-count"><%= t('Minor mistakes (−0.1)') %> <input type="number" name="minor" min="0" max="99" inputmode="numeric" value="<%= mine ? mine.minor : 0 %>" data-count="0.1"></label>
               </div>
             <% } %>
             <% [['first', sheet.first, 0], ['second', sheet.second, firstCount]].filter(([, half]) => half.parts).forEach(([halfKey, half, offset]) => { %>
               <fieldset class="sheet-half">
-                <legend><%= half.label %></legend>
+                <legend><%= tLabel(half.label) %></legend>
                 <% half.parts.forEach((part, i) => { const n = offset + i + 1; const [label, min, max] = part; %>
-                  <label class="sheet-part"><span><%= label %> <span class="hint"><%= min.toFixed(1) %>–<%= max.toFixed(1) %></span></span>
+                  <label class="sheet-part"><span><%= tLabel(label) %> <span class="hint"><%= tLabel(min.toFixed(1)) %>–<%= tLabel(max.toFixed(1)) %></span></span>
                     <input type="number" name="part_<%= n %>" min="<%= min %>" max="<%= max %>" step="0.1" inputmode="decimal" required value="<%= partValues[n - 1].toFixed(1) %>" data-part="<%= halfKey %>">
                   </label>
                 <% }) %>
               </fieldset>
             <% }) %>
-            <button class="btn sheet-send" type="submit"><%= mine ? 'Send again' : 'Send' %></button>
+            <button class="btn sheet-send" type="submit"><%= tLabel(mine ? t('Send again') : t('Send')) %></button>
           </div>
           <% if (sheet.first.start) { %>
             <div class="sheet-pad" data-sheet-pad hidden>
-              <button class="sheet-tap minus" type="button" data-tap="minor" data-step="1" aria-label="Minor mistake, minus 0.1">−0.1</button>
-              <button class="sheet-tap plus" type="button" data-tap="minor" data-step="-1" aria-label="Take back a minor mistake, plus 0.1">+0.1</button>
+              <button class="sheet-tap minus" type="button" data-tap="minor" data-step="1" aria-label="<%= t('Minor mistake, minus 0.1') %>">−0.1</button>
+              <button class="sheet-tap plus" type="button" data-tap="minor" data-step="-1" aria-label="<%= t('Take back a minor mistake, plus 0.1') %>">+0.1</button>
             </div>
           <% } %>
         </div>
       </form>
     <% } else if (now && open.length === 0 && performances.length > 0) { %>
-      <h2>Scores are in</h2>
-      <p class="empty"><%= now.kind === 'bout' && !now.winner ? 'Waiting for the mat to decide the bout.' : 'Every judge has sent their sheets. The next performer comes up by itself.' %></p>
+      <h2><%= t('Scores are in') %></h2>
+      <p class="empty"><%= tLabel(now.kind === 'bout' && !now.winner ? t('Waiting for the mat to decide the bout.') : t('Every judge has sent their sheets. The next performer comes up by itself.')) %></p>
     <% } else if (now) { %>
-      <h2>Waiting for the other judges</h2>
-      <p class="empty">You've sent all your sheets for this performance. You can change one until every judge has sent theirs.</p>
+      <h2><%= t('Waiting for the other judges') %></h2>
+      <p class="empty"><%= t('You\'ve sent all your sheets for this performance. You can change one until every judge has sent theirs.') %></p>
     <% } else { %>
-      <h2>Nothing to score</h2>
-      <p class="empty">There's no performer on this court right now. This page updates by itself.</p>
+      <h2><%= t('Nothing to score') %></h2>
+      <p class="empty"><%= t('There\'s no performer on this court right now. This page updates by itself.') %></p>
     <% } %>
   </section>
 
   <% if (tasks.length > 0) { %>
     <section class="card">
-      <h2>Your sheets</h2>
+      <h2><%= t('Your sheets') %></h2>
       <ul class="sheet-list">
-        <% tasks.forEach((t) => { %>
+        <% tasks.forEach((task) => { %>
           <li>
-            <span><%= sideText(t) %><%= t.name %><%= forms > 1 ? ` · poomsae ${t.form}` : '' %></span>
-            <% if (t.mine && !t.state.complete) { %><a href="<%= path %>?edit=<%= t.key %>">Change</a><% } %>
-            <span class="badge <%= t.mine ? 'approved' : 'draft' %>"><%= t.mine ? 'Sent' : 'To send' %></span>
-            <span class="hint"><%= t.state.sent[t.form - 1] %> of <%= competition.poomsae_judges %> judges</span>
+            <span><%= tLabel(sideText(task)) %><%= tLabel(task.name) %><%= tLabel(forms > 1 ? ` · poomsae ${task.form}` : '') %></span>
+            <% if (task.mine && !task.state.complete) { %><a href="<%= path %>?edit=<%= task.key %>"><%= t('Change') %></a><% } %>
+            <span class="badge <%= task.mine ? 'approved' : 'draft' %>"><%= tLabel(task.mine ? t('Sent') : t('To send')) %></span>
+            <span class="hint"><%= t('{value} of {poomsae_judges} judges', { value: (task.state.sent[task.form - 1]), poomsae_judges: competition.poomsae_judges }) %></span>
           </li>
         <% }) %>
       </ul>
@@ -114,11 +114,11 @@
 
   <% if (next.length > 0) { %>
     <section class="card">
-      <h2>Up next</h2>
+      <h2><%= t('Up next') %></h2>
       <ol class="overview-list">
         <% next.forEach((i) => { %>
-          <% if (i.kind === 'perform') { %><li><strong><%= i.name %></strong> · <%= i.time %><br><span class="hint"><%= i.club %> · <%= i.title %></span></li>
-          <% } else { %><li><strong>Bout <%= i.number %></strong> · <%= i.time %><br><span class="hint"><%= i.blue ? i.blue.name : i.bluePlaceholder %> vs <%= i.red ? i.red.name : i.redPlaceholder %> · <%= i.title %></span></li><% } %>
+          <% if (i.kind === 'perform') { %><li><strong><%= tLabel(i.name) %></strong> · <%= tLabel(i.time) %><br><span class="hint"><%= tLabel(i.club) %> · <%= tLabel(i.title) %></span></li>
+          <% } else { %><li><strong><%= t('Bout {number}', { number: i.number }) %></strong> · <%= tLabel(i.time) %><br><span class="hint"><%= t('{value} vs {value2} · {title}', { value: (i.blue ? i.blue.name : i.bluePlaceholder), value2: (i.red ? i.red.name : i.redPlaceholder), title: i.title }) %></span></li><% } %>
         <% }) %>
       </ol>
     </section>

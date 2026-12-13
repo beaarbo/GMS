@@ -1,9 +1,9 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin/settings">Settings</a></p>
+<p class="breadcrumb"><a href="/admin/settings"><%= t('Settings') %></a></p>
 <div class="page-head">
   <div>
-    <h1>Competition defaults</h1>
-    <p class="sub">What each new competition starts with. Every competition can still change its own afterwards, and existing ones keep theirs.</p>
+    <h1><%= t('Competition defaults') %></h1>
+    <p class="sub"><%= t('What each new competition starts with. Every competition can still change its own afterwards, and existing ones keep theirs.') %></p>
   </div>
 </div>
 
@@ -13,65 +13,65 @@
   <input type="hidden" name="_csrf" value="<%= csrf %>">
 
   <section class="card">
-    <h2>Rules</h2>
+    <h2><%= t('Rules') %></h2>
     <div class="form-row">
       <div class="field">
-        <label for="default_max_per_club">Most entries per club in one division <span class="hint">(optional)</span></label>
-        <input id="default_max_per_club" name="default_max_per_club" type="number" min="1" max="50" inputmode="numeric" value="<%= values.default_max_per_club %>" placeholder="No limit">
+        <label for="default_max_per_club"><%= t('Most entries per club in one division') %> <span class="hint"><%= t('(optional)') %></span></label>
+        <input id="default_max_per_club" name="default_max_per_club" type="number" min="1" max="50" inputmode="numeric" value="<%= values.default_max_per_club %>" placeholder="<%= t('No limit') %>">
       </div>
     </div>
   </section>
 
   <section class="card">
-    <h2>Kyorugi schedule</h2>
+    <h2><%= t('Kyorugi schedule') %></h2>
     <div class="form-row">
-      <div class="field"><label for="default_bout_courts">Courts</label><input id="default_bout_courts" name="default_bout_courts" type="number" min="1" max="20" inputmode="numeric" value="<%= values.default_bout_courts %>" required></div>
-      <div class="field"><label for="default_bout_start">Start time</label><input id="default_bout_start" name="default_bout_start" type="time" value="<%= values.default_bout_start %>" required></div>
-      <div class="field"><label for="default_bout_minutes">Minutes per bout</label><input id="default_bout_minutes" name="default_bout_minutes" type="number" min="1" max="120" inputmode="numeric" value="<%= values.default_bout_minutes %>" required></div>
-      <div class="field"><label for="default_bout_rest">Minimum rest between bouts (minutes)</label><input id="default_bout_rest" name="default_bout_rest" type="number" min="0" max="240" inputmode="numeric" value="<%= values.default_bout_rest %>" required></div>
+      <div class="field"><label for="default_bout_courts"><%= t('Courts') %></label><input id="default_bout_courts" name="default_bout_courts" type="number" min="1" max="20" inputmode="numeric" value="<%= values.default_bout_courts %>" required></div>
+      <div class="field"><label for="default_bout_start"><%= t('Start time') %></label><input id="default_bout_start" name="default_bout_start" type="time" value="<%= values.default_bout_start %>" required></div>
+      <div class="field"><label for="default_bout_minutes"><%= t('Minutes per bout') %></label><input id="default_bout_minutes" name="default_bout_minutes" type="number" min="1" max="120" inputmode="numeric" value="<%= values.default_bout_minutes %>" required></div>
+      <div class="field"><label for="default_bout_rest"><%= t('Minimum rest between bouts (minutes)') %></label><input id="default_bout_rest" name="default_bout_rest" type="number" min="0" max="240" inputmode="numeric" value="<%= values.default_bout_rest %>" required></div>
     </div>
   </section>
 
   <section class="card">
-    <h2>Poomsae</h2>
+    <h2><%= t('Poomsae') %></h2>
     <div class="form-row">
       <div class="field">
-        <label for="default_poomsae_format">Format</label>
+        <label for="default_poomsae_format"><%= t('Format') %></label>
         <select id="default_poomsae_format" name="default_poomsae_format">
-          <% Object.entries(POOMSAE_FORMATS).forEach(([value, label]) => { %><option value="<%= value %>" <%= values.default_poomsae_format === value ? 'selected' : '' %>><%= label %></option><% }) %>
+          <% Object.entries(POOMSAE_FORMATS).forEach(([value, label]) => { %><option value="<%= value %>" <%= values.default_poomsae_format === value ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
         </select>
       </div>
-      <div class="field"><label for="default_poomsae_cut">Top entries into the bracket</label><input id="default_poomsae_cut" name="default_poomsae_cut" type="number" min="2" max="<%= MAX_CUT %>" inputmode="numeric" value="<%= values.default_poomsae_cut %>" required></div>
+      <div class="field"><label for="default_poomsae_cut"><%= t('Top entries into the bracket') %></label><input id="default_poomsae_cut" name="default_poomsae_cut" type="number" min="2" max="<%= MAX_CUT %>" inputmode="numeric" value="<%= values.default_poomsae_cut %>" required></div>
       <div class="field">
-        <label for="default_poomsae_judges">Judges</label>
+        <label for="default_poomsae_judges"><%= t('Judges') %></label>
         <select id="default_poomsae_judges" name="default_poomsae_judges">
-          <% JUDGE_COUNTS.forEach((n) => { %><option value="<%= n %>" <%= Number(values.default_poomsae_judges) === n ? 'selected' : '' %>><%= n %></option><% }) %>
+          <% JUDGE_COUNTS.forEach((n) => { %><option value="<%= n %>" <%= Number(values.default_poomsae_judges) === n ? 'selected' : '' %>><%= tLabel(n) %></option><% }) %>
         </select>
       </div>
     </div>
     <div class="form-row">
-      <div class="field"><label for="default_poomsae_courts">Courts</label><input id="default_poomsae_courts" name="default_poomsae_courts" type="number" min="1" max="20" inputmode="numeric" value="<%= values.default_poomsae_courts %>" required></div>
-      <div class="field"><label for="default_poomsae_start">Start time</label><input id="default_poomsae_start" name="default_poomsae_start" type="time" value="<%= values.default_poomsae_start %>" required></div>
-      <div class="field"><label for="default_poomsae_minutes">Minutes per performance or bout</label><input id="default_poomsae_minutes" name="default_poomsae_minutes" type="number" min="1" max="60" inputmode="numeric" value="<%= values.default_poomsae_minutes %>" required></div>
-      <div class="field"><label for="default_poomsae_rest">Rest between bouts (minutes)</label><input id="default_poomsae_rest" name="default_poomsae_rest" type="number" min="0" max="120" inputmode="numeric" value="<%= values.default_poomsae_rest %>" required></div>
+      <div class="field"><label for="default_poomsae_courts"><%= t('Courts') %></label><input id="default_poomsae_courts" name="default_poomsae_courts" type="number" min="1" max="20" inputmode="numeric" value="<%= values.default_poomsae_courts %>" required></div>
+      <div class="field"><label for="default_poomsae_start"><%= t('Start time') %></label><input id="default_poomsae_start" name="default_poomsae_start" type="time" value="<%= values.default_poomsae_start %>" required></div>
+      <div class="field"><label for="default_poomsae_minutes"><%= t('Minutes per performance or bout') %></label><input id="default_poomsae_minutes" name="default_poomsae_minutes" type="number" min="1" max="60" inputmode="numeric" value="<%= values.default_poomsae_minutes %>" required></div>
+      <div class="field"><label for="default_poomsae_rest"><%= t('Rest between bouts (minutes)') %></label><input id="default_poomsae_rest" name="default_poomsae_rest" type="number" min="0" max="120" inputmode="numeric" value="<%= values.default_poomsae_rest %>" required></div>
     </div>
   </section>
 
   <section class="card">
-    <h2>Kyorugi age groups and weight classes</h2>
-    <p class="sub">Pick a World Taekwondo category for each row, or Custom to type your own. List limits in increasing order. <strong>-45</strong> means up to and including 45 kg, and <strong>+78</strong> is the open class above 78 kg. To remove a row, set it to Custom and clear its fields.</p>
+    <h2><%= t('Kyorugi age groups and weight classes') %></h2>
+    <p class="sub"><%= t('Pick a World Taekwondo category for each row, or Custom to type your own. List limits in increasing order.') %> <strong>-45</strong> <%= t('means up to and including 45 kg, and') %> <strong>+78</strong> <%= t('is the open class above 78 kg. To remove a row, set it to Custom and clear its fields.') %></p>
     <%- include('../partials/kyorugi_age_rows', { rows: ageRows }) %>
   </section>
 
   <section class="card">
-    <h2>Poomsae age groups</h2>
-    <p class="sub">Each group covers ages from its minimum to its maximum. A pair or team goes by its oldest athlete. World Taekwondo uses different groups for individuals, for pairs and teams, and for freestyle; an event with no groups of its own uses the individual ones. Clear a row's fields to remove it.</p>
+    <h2><%= t('Poomsae age groups') %></h2>
+    <p class="sub"><%= t('Each group covers ages from its minimum to its maximum. A pair or team goes by its oldest athlete. World Taekwondo uses different groups for individuals, for pairs and teams, and for freestyle; an event with no groups of its own uses the individual ones. Clear a row\'s fields to remove it.') %></p>
     <%- include('../partials/poomsae_age_rows', { rows: poomsaeRows }) %>
   </section>
 
   <div class="actions">
-    <button class="btn" type="submit">Save defaults</button>
-    <a class="btn secondary" href="/admin/settings">Cancel</a>
+    <button class="btn" type="submit"><%= t('Save defaults') %></button>
+    <a class="btn secondary" href="/admin/settings"><%= t('Cancel') %></a>
   </div>
 </form>
 <%- include('../partials/bottom') %>
