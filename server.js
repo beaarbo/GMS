@@ -7,7 +7,7 @@ const { createPush } = require('./src/push');
 const { ensureAdmin, cleanUpDocuments } = require('./src/services');
 const { sendDeadlineReminders, sendClubAccountReminders } = require('./src/notifications');
 const { sendOffsite, offsiteConfig, encryptionKey } = require('./src/offsite');
-const { defaultBackupDir, runDailyBackup, restoreBackup, DEFAULT_KEEP } = require('./src/backups');
+const { defaultBackupDir, runDailyBackup, restoreBackup, takeScheduledRestore, DEFAULT_KEEP } = require('./src/backups');
 const { loadSettings, applyTimeZone, backupKeep } = require('./src/settings');
 
 const PLACEHOLDER = /^replace-with/;
@@ -74,6 +74,14 @@ async function main() {
     } else {
       console.warn(`RESTORE_BACKUP ignored: ${result.reason}`);
     }
+  }
+
+  // A restore chosen on the Backups page: the page restarts the server, and it happens here.
+  const scheduled = takeScheduledRestore(backups.dir);
+  if (scheduled) {
+    const result = await restoreBackup(databasePath, backups.dir, scheduled, { once: false });
+    if (result.restored) console.log(`Restored ${scheduled} from the Backups page. The database from before is saved as ${result.safety || '(there was none)'}.`);
+    else console.warn(`The restore chosen on the Backups page didn't happen: ${result.reason}`);
   }
 
   const db = openDb(databasePath);
@@ -144,7 +152,15 @@ async function main() {
   checkReminders();
   setInterval(checkReminders, REMINDER_CHECK_MS).unref();
 
-  createApp({ db, sessionSecret, production, mailer, push, publicUrl, backups, trustProxy }).listen(port, () => {
+  // The Backups page's Restore ends the process so the backup is swapped in at the next start.
+  // Exit code 1 so hosts that restart only on failure (Railway's default) start it again.
+  const restart = () => setTimeout(() => {
+    console.log('Restarting to restore a backup.');
+    db.close();
+    process.exit(1);
+  }, 500);
+
+  createApp({ db, sessionSecret, production, mailer, push, publicUrl, backups, trustProxy, restart }).listen(port, () => {
     console.log(`Game Management System running on http://localhost:${port}`);
   });
 }

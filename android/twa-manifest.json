@@ -1,6 +1,6 @@
 {
   "packageId": "app.gms.android",
-  "host": "gms-demo-961e.up.railway.app",
+  "host": "gmstkd.org",
   "name": "GMS",
   "launcherName": "GMS",
   "display": "standalone",
@@ -14,18 +14,18 @@
   "backgroundColor": "#101828",
   "enableNotifications": false,
   "startUrl": "/official",
-  "iconUrl": "https://gms-demo-961e.up.railway.app/icons/icon-512.png",
-  "maskableIconUrl": "https://gms-demo-961e.up.railway.app/icons/maskable-512.png",
+  "iconUrl": "https://gmstkd.org/icons/icon-512.png",
+  "maskableIconUrl": "https://gmstkd.org/icons/maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./gms-release.keystore",
     "alias": "gms"
   },
-  "appVersion": "1",
-  "appVersionCode": 1,
+  "appVersion": "2",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
-  "webManifestUrl": "https://gms-demo-961e.up.railway.app/manifest.webmanifest",
+  "webManifestUrl": "https://gmstkd.org/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
   "alphaDependencies": {
@@ -34,7 +34,7 @@
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
-  "fullScopeUrl": "https://gms-demo-961e.up.railway.app/",
+  "fullScopeUrl": "https://gmstkd.org/",
   "minSdkVersion": 24,
   "fingerprints": [
     { "name": "release", "value": "B4:0E:D1:9B:CA:47:33:A2:3C:F2:02:C5:DE:B7:95:61:3F:E5:B6:DB:75:F0:F5:91:4F:08:63:18:72:58:6F:FF" }

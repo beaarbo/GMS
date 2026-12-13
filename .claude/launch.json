@@ -5,7 +5,8 @@
       "name": "gms",
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
       "runtimeArgs": ["server.js"],
-      "port": 3000
+      "env": { "PORT": "3100" },
+      "port": 3100
     }
   ]
 }

@@ -338,6 +338,10 @@ Admins can make a backup and download any of them from **Backups** in the admin 
 
 Restoring replaces the live database, so anything after the backup is lost.
 
+**From the site** (the main admin): on the Backups page, open **Restore a backup**. To restore a file from elsewhere (a download, another copy of the site, a decrypted off-site copy), upload it there first; it's checked (a SQLite file that passes the integrity check, with this site's tables, not from a newer version) and kept as an "uploaded" backup. Then choose a backup, type your password and press **Restore**. The server saves the current database as a backup, restarts (it exits with code 1, so Railway and the home start script start it again), and swaps the backup in as it starts. Everyone logs in again.
+
+**With a setting**, if the site won't start:
+
 1. On the Backups page, note the file name of the backup to restore, for example `gms-20270108-063000-daily.sqlite`.
 2. Set the variable `RESTORE_BACKUP` to that name and redeploy (on Railway, adding a variable redeploys).
 3. On start, the server saves the current database as a new backup first, then swaps in the one you named. Its log says what it did.
@@ -349,7 +353,7 @@ This restores backups still in the backups folder. To restore an encrypted off-s
 BACKUP_ENCRYPTION_KEY="your passphrase" node scripts/decrypt-backup.js gms-20270108-063000-daily.sqlite.enc
 ```
 
-To restore a copy you downloaded or decrypted, put it in that folder first, or replace the database file by hand while the service is stopped. To look inside a backup, copy it to `data/gms.sqlite` on your computer and run `npm start`.
+To restore a copy you downloaded or decrypted without the site, put it in that folder first, or replace the database file by hand while the service is stopped. To look inside a backup, copy it to `data/gms.sqlite` on your computer and run `npm start`.
 
 ## Not included yet
 

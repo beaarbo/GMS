@@ -63,7 +63,7 @@
             <% backups.forEach((b) => { %>
               <tr>
                 <td class="nowrap"><strong><%= formatDate(b.createdAt.slice(0, 10)) %></strong> <%= b.createdAt.slice(11) %></td>
-                <td><%= b.kind === 'daily' ? 'Daily' : 'Made by an admin' %></td>
+                <td><%= b.kind === 'daily' ? 'Daily' : b.kind === 'uploaded' ? 'Uploaded' : 'Made by an admin' %></td>
                 <td class="num nowrap"><%= fileSize(b.size) %></td>
                 <td><% if (user.owner) { %><a class="btn secondary small" href="/admin/backups/<%= b.name %>">Download</a><% } else { %><span class="hint">Main admin only</span><% } %></td>
               </tr>
@@ -74,10 +74,51 @@
     <% } %>
   </section>
 
+  <%# Restore: the main admin's, as it replaces every account. A backup can be uploaded
+      first (from another copy of the site, or a download), then any backup restored. %>
+  <% if (user.owner) { %>
+    <details class="card fold" id="restore">
+      <summary><h2>Restore a backup</h2></summary>
+      <p class="sub">Restoring replaces <strong>all</strong> the site's data with the backup: accounts, clubs, athletes, entries and results. Anything changed since the backup was made is lost. The data from before is saved as a backup first, so a restore can be undone by restoring that one.</p>
+      <form method="post" action="/admin/backups/upload" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <h3>1. Upload a backup <span class="hint">(optional)</span></h3>
+        <div class="field">
+          <label for="backup-file">Backup file</label>
+          <input id="backup-file" name="backup" type="file" accept=".sqlite" required>
+          <p class="hint">A .sqlite file downloaded from this page, here or on another copy of the site. It's checked before it's kept, and nothing changes until you restore it.</p>
+        </div>
+        <div class="field">
+          <label for="upload-password">Your password</label>
+          <input id="upload-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn secondary" type="submit">Upload</button>
+      </form>
+      <% if (backups.length) { %>
+        <form method="post" action="/admin/backups/restore" data-confirm="Replace all the site's data with this backup? Everyone is logged out, and changes since the backup are lost.">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <h3>2. Restore</h3>
+          <div class="field">
+            <label for="restore-name">Backup</label>
+            <select id="restore-name" name="name" required>
+              <% backups.forEach((b, i) => { %>
+                <option value="<%= b.name %>"<%= i === 0 ? ' selected' : '' %>><%= formatDate(b.createdAt.slice(0, 10)) %> <%= b.createdAt.slice(11) %> · <%= b.kind === 'daily' ? 'Daily' : b.kind === 'uploaded' ? 'Uploaded' : 'Made by an admin' %> · <%= fileSize(b.size) %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="field">
+            <label for="restore-password">Your password</label>
+            <input id="restore-password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+          <button class="btn danger" type="submit">Restore</button>
+        </form>
+      <% } %>
+    </details>
+  <% } %>
+
   <section class="card">
     <h2>Keep backups safe</h2>
     <p class="sub">A backup holds personal data, including children's names and dates of birth, plus everyone's password hashes. Store downloads only where you'd store the original records, and delete old ones you don't need.</p>
-    <p class="hint">To restore a backup, see "Restore a backup" in the README. It replaces the live database, so everything after the backup is lost.</p>
   </section>
 <% } %>
 <%- include('../partials/bottom') %>

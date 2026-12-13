@@ -5,8 +5,14 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 
-const NAME_PATTERN = /^gms-(\d{8})-(\d{6})-(daily|manual)\.sqlite$/;
-const DEFAULT_KEEP = { daily: 7, manual: 10 };
+const NAME_PATTERN = /^gms-(\d{8})-(\d{6})-(daily|manual|uploaded)\.sqlite$/;
+const DEFAULT_KEEP = { daily: 7, manual: 10, uploaded: 5 };
+// An uploaded backup can hold every card and photo, so it is read to disk, never memory.
+const MAX_BACKUP_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+// The tables every GMS database has; a file without them is not one of ours.
+const REQUIRED_TABLES = ['users', 'clubs', 'fighters', 'competitions', 'site_settings'];
+// A file in the backup folder naming the backup to swap in at the next start.
+const PENDING_FILE = '.restore-next';
 
 // Backups sit in a folder beside the database, so on a host they share its volume.
 function defaultBackupDir(databasePath) {
@@ -42,6 +48,55 @@ function listBackups(dir) {
       };
     })
     .sort((a, b) => b.name.localeCompare(a.name));
+}
+
+// Why a file can't be used as a GMS database, or null when it can: it opens as SQLite,
+// passes the integrity check, has the GMS tables and isn't from a newer version of the site.
+function backupProblem(file, currentVersion) {
+  let copy;
+  try {
+    copy = new Database(file, { readonly: true, fileMustExist: true });
+    const check = copy.pragma('quick_check', { simple: true });
+    if (check !== 'ok') return `It failed the database integrity check (${check}).`;
+    const tables = new Set(copy.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
+    const missing = REQUIRED_TABLES.filter((t) => !tables.has(t));
+    if (missing.length) return 'It is a database, but not one from this site.';
+    const version = copy.pragma('user_version', { simple: true });
+    if (currentVersion && version > currentVersion) return 'It comes from a newer version of the site. Update this site first.';
+    return null;
+  } catch (error) {
+    return 'It is not a database backup from this site.';
+  } finally {
+    if (copy) copy.close();
+  }
+}
+
+// Moves a checked upload into the folder as gms-<time>-uploaded.sqlite. Returns its details.
+function keepUploadedBackup(dir, file, { now = new Date() } = {}) {
+  fs.mkdirSync(dir, { recursive: true });
+  let name = `gms-${stamp(now)}-uploaded.sqlite`;
+  for (let extra = 1; fs.existsSync(path.join(dir, name)); extra += 1) {
+    name = `gms-${stamp(new Date(now.getTime() + extra * 1000))}-uploaded.sqlite`;
+  }
+  fs.renameSync(file, path.join(dir, name));
+  return listBackups(dir).find((b) => b.name === name);
+}
+
+// The Backups page's Restore: names the backup for server.js to swap in at the next start.
+function scheduleRestore(dir, name) {
+  if (!backupPath(dir, name)) return false;
+  fs.writeFileSync(path.join(dir, PENDING_FILE), name);
+  return true;
+}
+
+// The backup scheduled for this start, if any. The request is cleared as it is read,
+// so a backup that can't be restored doesn't stop every start after it.
+function takeScheduledRestore(dir) {
+  const file = dir && path.join(dir, PENDING_FILE);
+  if (!file || !fs.existsSync(file)) return null;
+  const name = fs.readFileSync(file, 'utf8').trim();
+  fs.rmSync(file, { force: true });
+  return name;
 }
 
 function backupPath(dir, name) {
@@ -82,7 +137,7 @@ async function createBackup(db, dir, { kind = 'manual', now = new Date() } = {})
 // Deletes the oldest backups of each kind beyond the number to keep.
 function pruneBackups(dir, keep = DEFAULT_KEEP) {
   const removed = [];
-  ['daily', 'manual'].forEach((kind) => {
+  ['daily', 'manual', 'uploaded'].forEach((kind) => {
     listBackups(dir)
       .filter((b) => b.kind === kind)
       .slice(keep[kind] ?? DEFAULT_KEEP[kind])
@@ -122,11 +177,15 @@ async function runDailyBackup(db, dir, { keep = DEFAULT_KEEP, now = new Date(), 
 // Swaps a backup in for the database file, before the server opens it. The
 // current database is first saved as a backup of its own, and a marker stops a
 // restart with the same setting from restoring again. Returns what it did.
-async function restoreBackup(databasePath, dir, name, { now = new Date() } = {}) {
+// `once: false` (the Backups page's Restore) leaves no marker, so the same backup can be
+// restored again later.
+async function restoreBackup(databasePath, dir, name, { now = new Date(), once = true } = {}) {
   const source = backupPath(dir, name);
   if (!source) return { restored: false, reason: `There is no backup called ${name} in ${dir}.` };
+  const problem = backupProblem(source);
+  if (problem) return { restored: false, reason: `${name} can't be used: ${problem}` };
   const marker = path.join(dir, `.restored-${name}`);
-  if (fs.existsSync(marker)) {
+  if (once && fs.existsSync(marker)) {
     return { restored: false, reason: `${name} was already restored. Remove the RESTORE_BACKUP setting.` };
   }
   let safety = null;
@@ -141,12 +200,17 @@ async function restoreBackup(databasePath, dir, name, { now = new Date() } = {})
   ['-wal', '-shm'].forEach((suffix) => fs.rmSync(`${databasePath}${suffix}`, { force: true }));
   fs.mkdirSync(path.dirname(path.resolve(databasePath)), { recursive: true });
   fs.copyFileSync(source, databasePath);
-  fs.writeFileSync(marker, `Restored ${new Date().toISOString()}\n`);
+  if (once) fs.writeFileSync(marker, `Restored ${new Date().toISOString()}\n`);
   return { restored: true, safety: safety && safety.name };
 }
 
 module.exports = {
   DEFAULT_KEEP,
+  MAX_BACKUP_UPLOAD_BYTES,
+  backupProblem,
+  keepUploadedBackup,
+  scheduleRestore,
+  takeScheduledRestore,
   restoreBackup,
   defaultBackupDir,
   isBackupName,

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const rateLimit = require('express-rate-limit');
 const express = require('express');
@@ -13,6 +14,7 @@ const { createMailer } = require('./mailer');
 const { createPush } = require('./push');
 const { logActivity } = require('./activity');
 const { createLiveUpdates } = require('./live');
+const { MAX_BACKUP_UPLOAD_BYTES } = require('./backups');
 const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEWS_FILES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
 const { MAX_IMPORT_BYTES } = require('./athleteImport');
 const { officialAccess, officialExpired, competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
@@ -127,9 +129,13 @@ function createApp({
   backups = { dir: null },
   // Proxy hops to trust for the visitor's address (rate limits, secure cookies).
   trustProxy = production ? 1 : false,
+  // Ends the process so server.js swaps in a backup chosen on the Backups page. Tests and
+  // apps without one say to restart the server by hand.
+  restart = null,
 }) {
   const app = express();
   app.locals.backups = backups;
+  app.locals.restart = restart;
   app.locals.production = production;
   const live = createLiveUpdates();
   app.locals.live = live;
@@ -257,6 +263,26 @@ function createApp({
       limits: { fileSize: MAX_ATTACHMENT_BYTES, files: MAX_NEW_COMPETITION_FILES + MAX_COMPETITION_PHOTOS + 1, fields: 40 },
     }).fields([{ name: 'logo', maxCount: 1 }, { name: 'files', maxCount: MAX_NEW_COMPETITION_FILES }, { name: 'photos', maxCount: MAX_COMPETITION_PHOTOS }]),
   });
+  // An uploaded database backup: big, so written straight to a temporary file in the
+  // backup folder. The route moves it in once checked; anything left is deleted when the
+  // answer is sent, whatever happened (a refused CSRF token, the wrong account, a bad file).
+  if (backups.dir) {
+    uploads.push({
+      path: /^\/admin\/backups\/upload$/,
+      tooBig: 'That file is over the 2 GB limit.',
+      read: multer({
+        storage: multer.diskStorage({
+          destination: (req, file, done) => {
+            fs.mkdirSync(backups.dir, { recursive: true });
+            done(null, backups.dir);
+          },
+          filename: (req, file, done) => done(null, `.upload-${crypto.randomBytes(8).toString('hex')}.partial`),
+        }),
+        limits: { fileSize: MAX_BACKUP_UPLOAD_BYTES, files: 1, fields: 5 },
+      }).single('backup'),
+      cleanUp: true,
+    });
+  }
   app.use((req, res, next) => {
     if (req.method !== 'POST' || !req.session.userId || !req.is('multipart/form-data')) return next();
     const upload = uploads.find((u) => u.path.test(req.path));
@@ -268,6 +294,11 @@ function createApp({
       req.on('end', () => res.redirect(upload.back));
       req.resume();
       return undefined;
+    }
+    if (upload.cleanUp) {
+      res.on('close', () => {
+        if (req.file && req.file.path) fs.rm(req.file.path, { force: true }, () => {});
+      });
     }
     return upload.read(req, res, (error) => {
       if (error) {

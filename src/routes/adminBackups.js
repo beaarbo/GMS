@@ -1,6 +1,7 @@
 // Admins make, list and download database backups.
 const express = require('express');
-const { listBackups, backupPath, createBackup, pruneBackups } = require('../backups');
+const bcrypt = require('bcryptjs');
+const { listBackups, backupPath, createBackup, pruneBackups, backupProblem, keepUploadedBackup, scheduleRestore } = require('../backups');
 const { backupKeep } = require('../settings');
 const { offsiteConfig, offsiteStatus, sendOffsite, encryptionKey } = require('../offsite');
 const { requireRole, requireOwner, notFound, wrap } = require('./helpers');
@@ -60,6 +61,62 @@ router.post('/', wrap(async (req, res) => {
     req.flash('error', `The backup failed: ${error.message}`);
   }
   return res.redirect('/admin/backups');
+}));
+
+// Upload and restore replace every account and password, so both are the main admin's,
+// with their password typed again.
+async function passwordMatches(req) {
+  const { password_hash: hash } = req.app.locals.db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+  return bcrypt.compare(String(req.body.password || ''), hash);
+}
+
+// A backup file from this site or another copy of it (Railway, a home server), checked
+// before it's kept. app.js writes it to a temporary file and deletes whatever is left.
+router.post('/upload', requireOwner, wrap(async (req, res) => {
+  const { db, backups: { dir, keep: startKeep } } = req.app.locals;
+  const fail = (message) => {
+    req.flash('error', message);
+    return res.redirect('/admin/backups#restore');
+  };
+  if (!dir) return fail('Backups are not set up on this server.');
+  if (req.uploadError) return fail(req.uploadError);
+  if (!req.file) return fail('Choose a backup file (.sqlite) to upload.');
+  if (!(await passwordMatches(req))) return fail('Enter your password to upload a backup.');
+  const problem = backupProblem(req.file.path, db.pragma('user_version', { simple: true }));
+  if (problem) return fail(`That file can't be used: ${problem}`);
+  const backup = keepUploadedBackup(dir, req.file.path);
+  pruneBackups(dir, backupKeep(db, startKeep));
+  req.logActivity('backup.uploaded', `Uploaded a backup (${backup.name})`);
+  req.flash('success', `Uploaded as ${backup.name}. Press Restore beside it to replace the site's data with it.`);
+  return res.redirect('/admin/backups#restore');
+}));
+
+// Restoring swaps the database file, which only works while it's closed: the backup is
+// named for the next start (server.js) and the server restarts. Everyone logs in again.
+router.post('/restore', requireOwner, wrap(async (req, res) => {
+  const { dir } = req.app.locals.backups;
+  const name = String(req.body.name || '');
+  const file = backupPath(dir, name);
+  if (!file) {
+    req.flash('error', 'Choose a backup to restore.');
+    return res.redirect('/admin/backups#restore');
+  }
+  if (!(await passwordMatches(req))) {
+    req.flash('error', 'Enter your password to restore a backup.');
+    return res.redirect('/admin/backups#restore');
+  }
+  const problem = backupProblem(file, req.app.locals.db.pragma('user_version', { simple: true }));
+  if (problem) {
+    req.flash('error', `${name} can't be restored: ${problem}`);
+    return res.redirect('/admin/backups#restore');
+  }
+  scheduleRestore(dir, name);
+  // Logged in the database being replaced, which is kept as a backup first.
+  req.logActivity('backup.restore', `Restored the backup ${name}; the data from before is kept as a backup`);
+  const { restart } = req.app.locals;
+  res.render('admin/restoring', { title: 'Restoring a backup', name, automatic: Boolean(restart) });
+  if (restart) restart();
+  return undefined;
 }));
 
 // A backup holds everyone's personal data and password hashes, so each download is logged.

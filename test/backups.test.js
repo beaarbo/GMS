@@ -10,6 +10,7 @@ const { createApp } = require('../src/app');
 const { ensureAdmin, createClub } = require('../src/services');
 const {
   defaultBackupDir, isBackupName, listBackups, createBackup, pruneBackups, runDailyBackup, restoreBackup,
+  backupProblem, takeScheduledRestore,
 } = require('../src/backups');
 
 const PASSWORD = 'test-password-123';
@@ -131,5 +132,100 @@ test('admins make and download backups; nobody else can', async () => {
   const t2 = await csrfFrom(other, '/login');
   await other.post('/login').type('form').send({ _csrf: t2, email: 'admin@test.test', password: PASSWORD });
   assert.match((await other.get('/admin/backups')).text, /Backups aren't set up/);
+  db.close();
+});
+
+test('the main admin uploads a backup from another copy of the site and restores it at the next start', async () => {
+  const root = tempDir();
+  const dir = path.join(root, 'backups');
+  const file = path.join(root, 'gms.sqlite');
+  const db = openDb(file);
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  createClub(db, { name: 'Home Club', city: 'City' });
+  // The other copy (Railway, say) has its own data.
+  const otherFile = path.join(root, 'railway.sqlite');
+  const other = openDb(otherFile);
+  await ensureAdmin(other, 'admin@test.test', PASSWORD);
+  createClub(other, { name: 'Railway Club', city: 'City' });
+  other.close();
+
+  let restarts = 0;
+  const app = createApp({ db, sessionSecret: 'test-secret', backups: { dir, keep: { daily: 7, manual: 10 } }, restart: () => { restarts += 1; } });
+  const admin = request.agent(app);
+  const loginToken = await csrfFrom(admin, '/login');
+  await admin.post('/login').type('form').send({ _csrf: loginToken, email: 'admin@test.test', password: PASSWORD });
+  const upload = async (content, name, password = PASSWORD, csrf = null) => {
+    const token = csrf || await csrfFrom(admin, '/admin/backups');
+    return admin.post('/admin/backups/upload').field('_csrf', token).field('password', password).attach('backup', content, name);
+  };
+  const leftovers = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.partial')) : []);
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+  assert.match((await admin.get('/admin/backups')).text, /Restore a backup/);
+  // Not a database, the wrong password or a refused form: nothing is kept, no temporary file stays.
+  await upload(Buffer.from('not a database'), 'gms.sqlite');
+  assert.match((await admin.get('/admin/backups')).text, /That file can(&#39;|')t be used: It is not a database backup from this site/);
+  await upload(fs.readFileSync(otherFile), 'railway.sqlite', 'wrong-password');
+  assert.match((await admin.get('/admin/backups')).text, /Enter your password to upload a backup/);
+  assert.equal((await upload(fs.readFileSync(otherFile), 'railway.sqlite', PASSWORD, 'bad-token')).status, 403);
+  await settle();
+  assert.deepEqual(listBackups(dir), []);
+  assert.deepEqual(leftovers(), []);
+  const blank = path.join(root, 'blank.sqlite');
+  new Database(blank).exec('CREATE TABLE notes (id INTEGER)');
+  assert.match(backupProblem(blank), /not one from this site/);
+
+  // A real backup is kept as "uploaded", and nothing changes yet.
+  await upload(fs.readFileSync(otherFile), 'railway.sqlite');
+  await settle();
+  const [uploaded] = listBackups(dir);
+  assert.equal(uploaded.kind, 'uploaded');
+  assert.deepEqual(leftovers(), []);
+  assert.deepEqual(db.prepare('SELECT name FROM clubs').all().map((c) => c.name), ['Home Club']);
+
+  // Restoring needs the password, then schedules it and restarts.
+  const restore = async (password) => {
+    const token = await csrfFrom(admin, '/admin/backups');
+    return admin.post('/admin/backups/restore').type('form').send({ _csrf: token, name: uploaded.name, password });
+  };
+  await restore('wrong-password');
+  assert.equal(restarts, 0);
+  const done = await restore(PASSWORD);
+  assert.match(done.text, /restarting to swap in this backup/);
+  assert.equal(restarts, 1);
+  const actions = db.prepare("SELECT action FROM activity_log WHERE action LIKE 'backup.%' ORDER BY id").all().map((r) => r.action);
+  assert.deepEqual(actions, ['backup.uploaded', 'backup.restore']);
+  db.close();
+
+  // What server.js does at the next start: the backup goes in, the old data is kept.
+  const name = takeScheduledRestore(dir);
+  assert.equal(name, uploaded.name);
+  assert.equal(takeScheduledRestore(dir), null, 'it runs once');
+  const result = await restoreBackup(file, dir, name, { once: false });
+  assert.equal(result.restored, true);
+  assert.deepEqual(clubNames(file), ['Railway Club']);
+  assert.deepEqual(clubNames(path.join(dir, result.safety)), ['Home Club']);
+  // The same backup can be restored again later (no marker).
+  assert.equal((await restoreBackup(file, dir, name, { once: false })).restored, true);
+});
+
+test('only the main admin sees and uses upload and restore', async () => {
+  const root = tempDir();
+  const dir = path.join(root, 'backups');
+  const db = openDb(path.join(root, 'gms.sqlite'));
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const hash = db.prepare("SELECT password_hash FROM users WHERE email = 'admin@test.test'").get().password_hash;
+  db.prepare("INSERT INTO users (email, password_hash, role, full_name) VALUES ('sub@test.test', ?, 'admin', 'Sub')").run(hash);
+  await createBackup(db, dir);
+  const app = createApp({ db, sessionSecret: 'test-secret', backups: { dir, keep: { daily: 7, manual: 10 } }, restart: () => assert.fail('no restart') });
+  const sub = request.agent(app);
+  const loginToken = await csrfFrom(sub, '/login');
+  await sub.post('/login').type('form').send({ _csrf: loginToken, email: 'sub@test.test', password: PASSWORD });
+  assert.doesNotMatch((await sub.get('/admin/backups')).text, /Restore a backup/);
+  const [backup] = listBackups(dir);
+  const token = await csrfFrom(sub, '/admin/backups');
+  const res = await sub.post('/admin/backups/restore').type('form').send({ _csrf: token, name: backup.name, password: PASSWORD });
+  assert.equal(res.status, 403);
+  assert.equal(takeScheduledRestore(dir), null);
   db.close();
 });

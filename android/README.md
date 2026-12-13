@@ -6,7 +6,7 @@ It's the same site, logins and data, so site updates reach the app at once; a ne
 only needed when the app's name, icon, address or package changes.
 
 - App name **GMS**, package `app.gms.android` (permanent: Android treats a new package as a new app).
-- Opens `/official` on `https://gms-demo-961e.up.railway.app`, the address in `twa-manifest.json`.
+- Opens `/official` on `https://gmstkd.org` (version 2; version 1 opened the Railway address), the address in `twa-manifest.json`.
 - Icons are `public/icons/` (the red and blue disc), read from the live site when building.
 
 ## What lives here
@@ -44,7 +44,7 @@ the passwords if signing fails, so don't share its output. `signing-key.txt` (gi
 holds the password; `assetlinks.json` holds the key's SHA-256 fingerprint (also in
 `twa-manifest.json` under `fingerprints`), and only changes if the key does.
 
-Commit `gms.apk` (and `assetlinks.json` if it changed) and push. Once Railway has redeployed,
+Commit `gms.apk` (and `assetlinks.json` if it changed) and push. Once the live site has the new file (on the home server: `git pull` in `C:\gms`),
 staff download the app from **Android app** in the site's footer (`/official/app`).
 
 For a new version, raise `appVersionCode` (and `appVersion`, the name shown) in

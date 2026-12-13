@@ -1,0 +1,17 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Restoring a backup</h1>
+    <p class="sub"><%= name %></p>
+  </div>
+</div>
+<section class="card">
+  <% if (automatic) { %>
+    <p>The site is restarting to swap in this backup. It's back in about a minute, and everyone, you included, logs in again with the accounts in the backup.</p>
+    <p><a class="btn" href="/login">Log in</a></p>
+  <% } else { %>
+    <p>This backup is swapped in the next time the server starts. Restart the server now to finish; until then the site keeps its current data.</p>
+  <% } %>
+  <p class="hint">The data from before is saved as a backup first, so restoring that one undoes this.</p>
+</section>
+<%- include('../partials/bottom') %>

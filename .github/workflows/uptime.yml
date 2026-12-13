@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: The site answers
         env:
-          SITE_URL: ${{ vars.UPTIME_URL || 'https://gms-demo-961e.up.railway.app' }}
+          SITE_URL: ${{ vars.UPTIME_URL || 'https://gmstkd.org' }}
         run: |
           for attempt in 1 2 3; do
             if curl -fsS --max-time 20 "$SITE_URL/healthz" | grep -qx ok; then

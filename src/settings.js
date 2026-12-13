@@ -119,7 +119,7 @@ function loadSettings(db) {
     publicNames: PUBLIC_NAMES[raw.public_names] ? raw.public_names : 'full',
     publicClubIcons: raw.public_club_icons === '1',
     documentRetentionDays: int(raw.document_retention_days),
-    backupKeep: { daily: int(raw.backup_keep_daily) || 7, manual: int(raw.backup_keep_manual) || 10 },
+    backupKeep: { daily: int(raw.backup_keep_daily) || 7, manual: int(raw.backup_keep_manual) || 10, uploaded: 5 },
     backupFrequency: BACKUP_FREQUENCIES[raw.backup_frequency] ? raw.backup_frequency : 'daily',
     offsiteKeep: int(raw.offsite_keep) || 3,
     offsiteBackupEmail: raw.offsite_backup_email,
