@@ -2698,5 +2698,7 @@
   "All your athletes are entered.": "Semua atlet anda sudah didaftarkan.",
   "Waiting for the organiser to check the card.": "Menunggu penganjur menyemak kad.",
   "Waiting for the organiser to approve.": "Menunggu kelulusan penganjur.",
-  "Taekwondo kyorugi and poomsae registration": "Pendaftaran taekwondo kyorugi dan poomsae"
+  "Taekwondo kyorugi and poomsae registration": "Pendaftaran taekwondo kyorugi dan poomsae",
+  "{done} of {total} recorded": "{done} daripada {total} direkodkan",
+  "Each division is folded: open it to record its bouts, or choose a day and a court to see them all.": "Setiap bahagian dilipat: bukanya untuk merekod perlawanannya, atau pilih hari dan gelanggang untuk melihat semuanya."
 }

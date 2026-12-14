@@ -2698,5 +2698,7 @@
   "All your athletes are entered.": "모든 선수가 참가 신청되었습니다.",
   "Waiting for the organiser to check the card.": "주최 측의 카드 확인을 기다리는 중입니다.",
   "Waiting for the organiser to approve.": "주최 측의 승인을 기다리는 중입니다.",
-  "Taekwondo kyorugi and poomsae registration": "태권도 겨루기·품새 참가 신청"
+  "Taekwondo kyorugi and poomsae registration": "태권도 겨루기·품새 참가 신청",
+  "{done} of {total} recorded": "{total}개 중 {done}개 기록됨",
+  "Each division is folded: open it to record its bouts, or choose a day and a court to see them all.": "각 체급은 접혀 있습니다. 펼쳐서 경기를 기록하거나, 날짜와 코트를 골라 모두 보세요."
 }

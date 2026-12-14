@@ -2362,7 +2362,11 @@ test('officials record results from a mat page for one court', async () => {
   assert.equal(db.prepare('SELECT winner_registration_id FROM bouts WHERE id = ?').get(first.id).winner_registration_id, null);
   // Without the mat field, recording still returns to the results page.
   const plain = await post(admin, `/admin/competitions/${compId}/results/${first.id}`, { winner: 'red' }, mat);
-  assert.equal(plain.headers.location, `/admin/competitions/${compId}/results`);
+  assert.equal(plain.headers.location, `/admin/competitions/${compId}/results?bout=${first.id}#bout-${first.id}`);
+  // Divisions are folded on Results, except the one whose bout was just saved.
+  const back = (await admin.get(`/admin/competitions/${compId}/results?bout=${first.id}`)).text;
+  assert.match(back, new RegExp(`<details class="card fold" id="result-kyorugi-[^"]+" open>[\\s\\S]*id="bout-${first.id}"`));
+  assert.doesNotMatch((await admin.get(`/admin/competitions/${compId}/results`)).text, /<details class="card fold" id="result-kyorugi-[^"]+" open>/);
 
   // Officials can use it; coaches can't; unknown courts don't exist.
   await post(admin, '/admin/accounts/officials', { account_name: 'Olive', password: PASSWORD, permissions: ['weigh_in', 'results', 'poomsae_scoring', 'poomsae_judge', 'calls'], all_competitions: '1', station: 'home' }, '/admin/accounts');

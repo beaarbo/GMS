@@ -449,6 +449,8 @@ router.get('/competitions/:id(\\d+)/results', (req, res) => {
     // One event at a time (?event=kyorugi or poomsae), or both.
     event: bothEvents && ['kyorugi', 'poomsae'].includes(req.query.event) ? req.query.event : null,
     kyorugiDivisions,
+    // The bout just saved here, so its division opens again.
+    openBout: /^\d+$/.test(req.query.bout || '') ? req.query.bout : null,
     day,
     court,
     days: uniqueBy('day', 'dayLabel'),
@@ -585,7 +587,10 @@ router.post('/competitions/:id(\\d+)/results/:boutId(\\d+)', (req, res) => {
     applyWalkovers(db, req.competition.id).forEach((item) => logWalkover(req, db, item));
   }
   const fromMat = req.body.back === 'mat' && /^\d+$/.test(req.body.day || '') && /^\d+$/.test(req.body.court || '');
-  return res.redirect(fromMat ? matPath(req.competition, req.body.day, req.body.court) : resultsPath(req.competition, req.body.day, req.body.court, req.body.event));
+  if (fromMat) return res.redirect(matPath(req.competition, req.body.day, req.body.court));
+  // Back to the bout, its division open.
+  const back = resultsPath(req.competition, req.body.day, req.body.court, req.body.event);
+  return res.redirect(`${back}${back.includes('?') ? '&' : '?'}bout=${boutId}#bout-${boutId}`);
 });
 
 const matPath = (competition, day, court) => `/admin/competitions/${competition.id}/mat/${day}/${court}`;

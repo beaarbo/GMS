@@ -81,11 +81,15 @@
 
     <% if (kyorugiDivisions.length === 0) { %><section class="card"><p class="empty"><%= t('No bouts on this day and court.') %></p></section><% } %>
     <% kyorugiDivisions.forEach((d) => { %>
-      <section class="card" id="result-kyorugi-<%= d.key %>">
-        <div class="division-head">
-          <h2><%= tLabel(d.title) %></h2>
-          <p class="stats"><span><%= t('Day') %> <strong><%= tLabel(d.dayLabel) %></strong></span><span><%= t('Court') %> <strong><%= tLabel(d.court) %></strong></span></p>
-        </div>
+      <%# Folded so the page stays short; open for one day and court, and the division whose result was just saved. %>
+      <% const recorded = d.bouts.filter((b) => b.winner || b.noContest).length; %>
+      <details class="card fold" id="result-kyorugi-<%= d.key %>"<%= (day && court) || d.bouts.some((b) => String(b.id) === openBout) ? ' open' : '' %>>
+        <summary class="division-head">
+          <div>
+            <h2><%= tLabel(d.title) %></h2>
+            <p class="stats"><span><%= t('Day') %> <strong><%= tLabel(d.dayLabel) %></strong></span><span><%= t('Court') %> <strong><%= tLabel(d.court) %></strong></span><span><%= t('{done} of {total} recorded', { done: recorded, total: d.bouts.length }) %></span></p>
+          </div>
+        </summary>
         <% const medalLine = [['Gold', d.medalists.gold ? [d.medalists.gold] : []], ['Silver', d.medalists.silver ? [d.medalists.silver] : []], ['Bronze', d.medalists.bronze]].filter(([, list]) => list.length > 0); %>
         <% if (medalLine.length > 0) { %>
           <p class="stats"><% medalLine.forEach(([medal, list]) => { %><span><strong><%= tLabel(medal) %>:</strong> <%= tLabel(list.map((f) => f.name).join(', ')) %></span><% }) %></p>
@@ -95,7 +99,7 @@
             <thead><tr><th><%= t('Bout') %></th><th><%= t('When') %></th><th><%= t('Athletes') %></th><th></th></tr></thead>
             <tbody>
               <% d.bouts.forEach((bout) => { %>
-                <tr class="<%= bout.winner || bout.noContest ? 'result-row-done' : '' %>">
+                <tr id="bout-<%= bout.id %>" class="<%= bout.winner || bout.noContest ? 'result-row-done' : '' %>">
                   <td class="num"><strong><%= tLabel(bout.number) %></strong><% if (taReady.has(bout.id)) { %><%- include('../partials/ta_print', { bout: taReady.get(bout.id) }) %><% } %></td>
                   <td class="nowrap"><%= tLabel(bout.time) %></td>
                   <td>
@@ -143,7 +147,7 @@
             </tbody>
           </table>
         </div>
-      </section>
+      </details>
     <% }) %>
 
     <%- include('../partials/medals', { medals, medalTitle: poomsaeDivisions ? 'Kyorugi medal standings' : 'Medal standings' }) %>
@@ -156,6 +160,7 @@
   'Tap the winner. They move into their next bout automatically.',
   'How a bout was won and its score are optional.',
   'To record at one court, open its mat from Record at a mat.',
+  'Each division is folded: open it to record its bouts, or choose a day and a court to see them all.',
   isAdmin ? 'Results are public as soon as they\'re recorded, once the bout list is published.' : null,
 ] }) %>
 <%- include('../partials/bottom') %>

@@ -2698,5 +2698,7 @@
   "All your athletes are entered.": "你的运动员都已报名。",
   "Waiting for the organiser to check the card.": "等待主办方检查证件。",
   "Waiting for the organiser to approve.": "等待主办方批准。",
-  "Taekwondo kyorugi and poomsae registration": "跆拳道竞技与品势报名"
+  "Taekwondo kyorugi and poomsae registration": "跆拳道竞技与品势报名",
+  "{done} of {total} recorded": "已记录 {done}/{total}",
+  "Each division is folded: open it to record its bouts, or choose a day and a court to see them all.": "每个级别默认折叠：展开即可记录其比赛，或选择日期和场地以全部展开。"
 }

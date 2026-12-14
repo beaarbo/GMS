@@ -2698,5 +2698,7 @@
   "All your athletes are entered.": "すべての選手がエントリー済みです。",
   "Waiting for the organiser to check the card.": "主催者によるカード確認待ちです。",
   "Waiting for the organiser to approve.": "主催者の承認待ちです。",
-  "Taekwondo kyorugi and poomsae registration": "テコンドー キョルギ・プムセ エントリー"
+  "Taekwondo kyorugi and poomsae registration": "テコンドー キョルギ・プムセ エントリー",
+  "{done} of {total} recorded": "{total} 試合中 {done} 試合記録済み",
+  "Each division is folded: open it to record its bouts, or choose a day and a court to see them all.": "各階級は折りたたまれています。開いて試合を記録するか、日とコートを選ぶとすべて表示されます。"
 }

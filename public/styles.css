@@ -962,6 +962,7 @@ body.mat { background: var(--page); }
 .fold[open] > summary::after { content: "Hide"; }
 .fold > summary h2 { margin: 0; }
 .fold[open] > summary { margin-bottom: var(--space-3); }
+.fold:not([open]) > summary.division-head { margin-bottom: 0; }
 
 /* TV screens read from across a hall: type scales with the screen (22px at full HD). */
 html.screen-page { font-size: clamp(16px, 1.15vw, 30px); }
