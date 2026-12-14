@@ -844,7 +844,6 @@
   "A photo is over the 5 MB limit.": "有照片超过 5 MB 上限。",
   "A post can have at most {MAX_NEWS_FILES} documents.": "一篇文章最多 {MAX_NEWS_FILES} 个文件。",
   "A post can have at most {MAX_NEWS_FILES} documents; it has {have}. Remove one first.": "一篇文章最多 {MAX_NEWS_FILES} 个文件；现有 {have} 个。请先删除一个。",
-  "A ready-to-show competition with three made-up clubs and about thirty athletes, drawn and published with no results yet. It's public until you remove it.": "一个可直接展示的赛事，含三个虚构道馆和约三十名运动员，已抽签并发布，尚无成绩。删除前对外公开。",
   "A registration deadline still ahead": "尚未到期的报名截止日期",
   "A result can only be undone while the next bout has no result.": "只有在下一场尚无结果时，才能撤销结果。",
   "A score can be changed until the division's bracket is drawn.": "在该组别对阵图抽签之前都可以修改分数。",
@@ -2692,5 +2691,12 @@
   "Poomsae: recognized individual": "Poomsae：公认个人",
   "Poomsae: recognized pair and team": "Poomsae：公认双人和团体",
   "Poomsae: freestyle": "Poomsae：自由品势",
-  "Level {level} · size {size}": "等级 {level} · 尺码 {size}"
+  "Level {level} · size {size}": "等级 {level} · 尺码 {size}",
+  "A ready-to-show competition with twenty made-up clubs and 300 athletes, drawn and published with no results yet. It's public until you remove it.": "一个可直接展示的赛事，含二十个虚构道馆和300名运动员，已抽签并发布，尚无成绩。删除前对外公开。",
+  "Check {count} card": "检查 {count} 张证件",
+  "Check {count} cards": "检查 {count} 张证件",
+  "All your athletes are entered.": "你的运动员都已报名。",
+  "Waiting for the organiser to check the card.": "等待主办方检查证件。",
+  "Waiting for the organiser to approve.": "等待主办方批准。",
+  "Taekwondo kyorugi and poomsae registration": "跆拳道竞技与品势报名"
 }

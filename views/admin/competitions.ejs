@@ -96,7 +96,7 @@
         <button class="btn danger" type="submit"><%= t('Remove demo data') %></button>
       </form>
     <% } else { %>
-      <p class="sub"><%= t('A ready-to-show competition with three made-up clubs and about thirty athletes, drawn and published with no results yet. It\'s public until you remove it.') %></p>
+      <p class="sub"><%= t('A ready-to-show competition with twenty made-up clubs and 300 athletes, drawn and published with no results yet. It\'s public until you remove it.') %></p>
       <form method="post" action="/admin/demo" data-confirm="<%= t('Create the demo competition? It will be public on the site until you remove it.') %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <button class="btn secondary" type="submit"><%= t('Create demo competition') %></button>

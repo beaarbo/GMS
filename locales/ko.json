@@ -844,7 +844,6 @@
   "A photo is over the 5 MB limit.": "사진이 5 MB 한도를 넘었습니다.",
   "A post can have at most {MAX_NEWS_FILES} documents.": "게시물당 문서는 최대 {MAX_NEWS_FILES}개입니다.",
   "A post can have at most {MAX_NEWS_FILES} documents; it has {have}. Remove one first.": "게시물당 문서는 최대 {MAX_NEWS_FILES}개이며 현재 {have}개입니다. 먼저 하나를 지우세요.",
-  "A ready-to-show competition with three made-up clubs and about thirty athletes, drawn and published with no results yet. It's public until you remove it.": "가상의 도장 세 곳과 선수 약 30명으로 된, 추첨과 공개까지 마친(결과 없음) 시연용 대회입니다. 삭제하기 전까지 공개됩니다.",
   "A registration deadline still ahead": "아직 남은 신청 마감일",
   "A result can only be undone while the next bout has no result.": "결과는 다음 경기에 결과가 없을 때만 취소할 수 있습니다.",
   "A score can be changed until the division's bracket is drawn.": "부문 대진표를 추첨하기 전까지 점수를 바꿀 수 있습니다.",
@@ -2692,5 +2691,12 @@
   "Poomsae: recognized individual": "품새: 공인 개인",
   "Poomsae: recognized pair and team": "품새: 공인 페어 및 팀",
   "Poomsae: freestyle": "품새: 자유품새",
-  "Level {level} · size {size}": "레벨 {level} · 크기 {size}"
+  "Level {level} · size {size}": "레벨 {level} · 크기 {size}",
+  "A ready-to-show competition with twenty made-up clubs and 300 athletes, drawn and published with no results yet. It's public until you remove it.": "가상의 도장 스무 곳과 선수 300명으로 된, 추첨과 공개까지 마친(결과 없음) 시연용 대회입니다. 삭제하기 전까지 공개됩니다.",
+  "Check {count} card": "카드 {count}장 확인",
+  "Check {count} cards": "카드 {count}장 확인",
+  "All your athletes are entered.": "모든 선수가 참가 신청되었습니다.",
+  "Waiting for the organiser to check the card.": "주최 측의 카드 확인을 기다리는 중입니다.",
+  "Waiting for the organiser to approve.": "주최 측의 승인을 기다리는 중입니다.",
+  "Taekwondo kyorugi and poomsae registration": "태권도 겨루기·품새 참가 신청"
 }

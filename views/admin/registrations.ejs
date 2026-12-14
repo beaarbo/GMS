@@ -116,7 +116,8 @@
                 <td><input class="note-input" name="note_<%= r.id %>" value="<%= r.review_note %>" maxlength="300" aria-label="<%= t('Rejection reason for {first_name} {last_name}', { first_name: r.first_name, last_name: r.last_name }) %>"></td>
                 <td>
                   <div class="actions">
-                    <% if (r.status !== 'approved') { %><button class="btn approve small" type="submit" name="single" value="approved:<%= r.id %>"><%= t('Approve') %></button><% } %>
+                    <%# With documents required, approving waits for the card check (the link beside the card). %>
+                    <% if (r.status !== 'approved' && !(site.requireDocument && !r.card_checked_at)) { %><button class="btn approve small" type="submit" name="single" value="approved:<%= r.id %>"><%= t('Approve') %></button><% } %>
                     <% if (r.status !== 'rejected') { %><button class="btn danger small" type="submit" name="single" value="rejected:<%= r.id %>"><%= t('Reject') %></button><% } %>
                   </div>
                 </td>

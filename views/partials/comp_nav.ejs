@@ -22,7 +22,9 @@
 <% const navStage = stageOf(competition); %>
 <% const navNext = navStage.next && (navAdmin || navStage.next.staff) ? navStage.next : null; %>
 <% const nextPath = navNext && navNext.href.startsWith(navBase + '/') ? navNext.href.slice(navBase.length + 1).split(/[/?#]/)[0] : null; %>
-<% const nextTab = nextPath && navTabs.some(([path, , , notYet]) => !notYet && (path === nextPath || (path === 'edit' && setupPages.some(([p]) => p === nextPath)))) ? (setupPages.some(([p]) => p === nextPath) ? 'edit' : nextPath) : null; %>
+<%# Check cards belongs to Registrations, and the Setup sub-pages to Setup. %>
+<% const nextTabPath = nextPath === 'cards' ? 'registrations' : setupPages.some(([p]) => p === nextPath) ? 'edit' : nextPath; %>
+<% const nextTab = nextPath && navTabs.some(([path, , , notYet]) => !notYet && path === nextTabPath) ? nextTabPath : null; %>
 <nav class="comp-nav" aria-label="<%= t('{name} pages', { name: competition.name }) %>">
   <p class="breadcrumb"><% if (navAdmin) { %><a href="/admin/competitions"><%= t('Competitions') %></a><% } else { %><a href="/official"><%= t('Competition day') %></a><% } %> <span aria-hidden="true">›</span> <%= tLabel(competition.name) %></p>
   <div class="comp-tabs">

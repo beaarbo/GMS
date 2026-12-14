@@ -387,6 +387,12 @@ tr:last-child td { border-bottom: 0; }
 td strong { color: var(--ink); font-weight: 600; }
 .num { font-variant-numeric: tabular-nums; }
 td.nowrap { white-space: nowrap; }
+/* A table read as one block per row on a phone, instead of scrolling sideways. */
+@media (max-width: 640px) {
+  table.stack-phone thead { display: none; }
+  table.stack-phone tr { display: block; padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+  table.stack-phone td { display: block; padding: var(--space-1) 0; border-bottom: 0; }
+}
 
 /* Badges */
 

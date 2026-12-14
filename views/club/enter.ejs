@@ -1,5 +1,5 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
+<p class="breadcrumb"><a href="/"><%= t('Competitions') %></a></p>
 <div class="page-head">
   <div>
     <h1><%= competition.name %></h1>
@@ -18,7 +18,7 @@
   <% if (!open) { %>
     <p class="empty"><%= t('Registration for this competition closed. The deadline was {date}.', { date: deadlineText(competition) }) %></p>
   <% } else if (available.length === 0) { %>
-    <p class="empty"><%= t("All your athletes are entered, or you haven't added any yet.") %> <a href="/club/fighters/new?back=<%= encodeURIComponent(`/club/competitions/${competition.id}`) %>"><%= t('Add an athlete') %></a>.</p>
+    <p class="empty"><%= registrations.some((r) => r.status !== 'rejected') ? t('All your athletes are entered.') : t("You haven't added any athletes yet.") %> <a href="/club/fighters/new?back=<%= encodeURIComponent(`/club/competitions/${competition.id}`) %>"><%= t('Add an athlete') %></a>.</p>
   <% } else { %>
     <p class="sub"><%= t('Tick each athlete and choose their weight class. The system works out their age and belt division, and the host then approves it.') %></p>
     <form method="post" action="/club/competitions/<%= competition.id %>/enter">
@@ -65,7 +65,7 @@
     <p class="empty"><%= t("You haven't entered any athletes yet.") %></p>
   <% } else { %>
     <div class="table-wrap">
-      <table>
+      <table class="stack-phone">
         <thead><tr><th><%= t('Athlete') %></th><th><%= t('Division') %></th><th><%= t('Status') %></th><th></th></tr></thead>
         <tbody>
           <% registrations.forEach((r) => { %>
@@ -83,6 +83,7 @@
                 <% if (r.withdrawn_at && r.withdrawal_note) { %><div class="hint"><%= r.withdrawal_note %></div><% } %>
                 <% if (r.merged_from) { %><div class="hint"><%= t('Moved to this division by the organiser, so they have an opponent.') %></div><% } %>
                 <% if (r.review_note) { %><div class="hint"><%= r.review_note %></div><% } %>
+                <% if (r.status === 'pending' && !r.withdrawn_at) { %><div class="hint"><%= cardWaiting.has(r.fighter_id) ? t('Waiting for the organiser to check the card.') : t('Waiting for the organiser to approve.') %></div><% } %>
               </td>
               <td>
                 <% if (r.status === 'pending') { %>

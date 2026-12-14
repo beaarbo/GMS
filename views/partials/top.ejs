@@ -34,7 +34,7 @@
     <%
       // Marks the section the visitor is in. A competition's admin pages belong to Competitions.
       const current = (href) => {
-        if (href === '/') return currentPath === '/' || currentPath.startsWith('/competitions');
+        if (href === '/') return currentPath === '/' || currentPath.startsWith('/competitions') || currentPath.startsWith('/club/competitions');
         if (href === '/news') return currentPath === '/news' || currentPath.startsWith('/news/') || currentPath.startsWith('/admin/news');
         if (href === '/admin') return currentPath === '/admin';
         // The clubs-and-athletes search (/admin/search?in=clubs) belongs to Clubs and coaches.
@@ -42,7 +42,8 @@
         if (href === '/admin/competitions') return currentPath.startsWith('/admin/competitions') || currentPath.startsWith('/admin/fighters') || currentPath.startsWith('/competitions');
         if (href === '/official') return currentPath === '/official' || currentPath.startsWith('/admin/competitions') || currentPath.startsWith('/screens');
         // A club account's Coaches page is its own tab, not part of Athletes.
-        if (href === '/club') return (currentPath === '/club' || currentPath.startsWith('/club/')) && !currentPath.startsWith('/club/coaches');
+        // A club's competition entry pages belong to Competitions.
+        if (href === '/club') return (currentPath === '/club' || currentPath.startsWith('/club/')) && !currentPath.startsWith('/club/coaches') && !currentPath.startsWith('/club/competitions');
         return currentPath === href || currentPath.startsWith(`${href}/`);
       };
       const link = (href, label) => `<a href="${href}"${current(href) ? ' aria-current="page"' : ''}>${escapeHtml(t(label))}</a>`;

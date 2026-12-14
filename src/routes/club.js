@@ -609,6 +609,8 @@ router.get('/competitions/:id(\\d+)', (req, res) => {
     title: competition.name,
     competition,
     registrations,
+    // Pending entries held up by a card the organiser hasn't checked yet.
+    cardWaiting: req.site.requireDocument ? uncheckedCards(db, registrations.filter((r) => r.status === 'pending').map((r) => r.fighter_id)) : new Set(),
     available,
     open: isRegistrationOpen(competition),
   });

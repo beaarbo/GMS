@@ -1266,7 +1266,10 @@ function competitionStage(db, competition) {
 
   const pending = n("SELECT COUNT(*) AS n FROM registrations WHERE competition_id = ? AND status = 'pending'")
     + n("SELECT COUNT(*) AS n FROM poomsae_entries WHERE competition_id = ? AND status = 'pending'");
-  const review = pending > 0 ? go(`${base}/registrations?status=pending`, `Review ${plural(pending, 'entry', 'entries')}`) : null;
+  // Approving needs checked cards when documents are required, so checking them comes first.
+  const cards = pending > 0 && loadSettings(db).requireDocument ? cardQueue(db, id).waiting.length : 0;
+  const review = cards > 0 ? go(`${base}/cards`, `Check ${plural(cards, 'card', 'cards')}`)
+    : pending > 0 ? go(`${base}/registrations?status=pending`, `Review ${plural(pending, 'entry', 'entries')}`) : null;
   if (competition.status === 'open') {
     return at('open', 'Registration open', `Clubs can enter until ${formatDay(competition.registration_deadline)}.`, review);
   }
@@ -1296,6 +1299,11 @@ function competitionStage(db, competition) {
     return at('finished', 'Finished', 'Results are on the public results page.', go(`/competitions/${id}/results`, 'See the results', true));
   }
   const open = n('SELECT COUNT(*) AS n FROM bouts WHERE competition_id = ? AND is_bye = 0 AND winner_registration_id IS NULL AND no_contest = 0');
+  // A bout list drawn before the weigh-in: weigh in first, until the first result is in.
+  const waiting = kyorugi ? weighInCounts(db, id).waiting : 0;
+  if (waiting > 0 && !n('SELECT COUNT(*) AS n FROM bouts WHERE competition_id = ? AND is_bye = 0 AND winner_registration_id IS NOT NULL AND walkover = 0')) {
+    return at('running', 'Bout list published', `${plural(waiting, 'athlete is', 'athletes are')} not weighed yet.`, go(`${base}/weigh-in`, 'Weigh-in', true));
+  }
   return at('running', 'Bout list published', open > 0
     ? `${plural(open, 'bout is', 'bouts are')} still to fight. Results go public as soon as they're recorded.`
     : 'Results go public as soon as they\'re recorded.', go(`${base}/results`, 'Record results', true));

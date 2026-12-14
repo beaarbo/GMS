@@ -844,7 +844,6 @@
   "A photo is over the 5 MB limit.": "5 MB の上限を超える写真があります。",
   "A post can have at most {MAX_NEWS_FILES} documents.": "1つの投稿に添付できる書類は {MAX_NEWS_FILES} 件までです。",
   "A post can have at most {MAX_NEWS_FILES} documents; it has {have}. Remove one first.": "1つの投稿の書類は {MAX_NEWS_FILES} 件までで、現在 {have} 件です。先に1件削除してください。",
-  "A ready-to-show competition with three made-up clubs and about thirty athletes, drawn and published with no results yet. It's public until you remove it.": "架空の道場3つと約30人の選手による、抽選・公開済み（結果なし）のデモ用大会です。削除するまで公開されます。",
   "A registration deadline still ahead": "まだ先の受付締切",
   "A result can only be undone while the next bout has no result.": "結果は次の試合に結果がない間だけ取り消せます。",
   "A score can be changed until the division's bracket is drawn.": "部門のトーナメント表を抽選するまで得点を変更できます。",
@@ -2692,5 +2691,12 @@
   "Poomsae: recognized individual": "Poomsae：公認個人",
   "Poomsae: recognized pair and team": "Poomsae：公認ペアとチーム",
   "Poomsae: freestyle": "Poomsae：フリースタイル",
-  "Level {level} · size {size}": "レベル {level} · サイズ {size}"
+  "Level {level} · size {size}": "レベル {level} · サイズ {size}",
+  "A ready-to-show competition with twenty made-up clubs and 300 athletes, drawn and published with no results yet. It's public until you remove it.": "架空の道場20と選手300人による、抽選・公開済み（結果なし）のデモ用大会です。削除するまで公開されます。",
+  "Check {count} card": "カード {count} 枚を確認",
+  "Check {count} cards": "カード {count} 枚を確認",
+  "All your athletes are entered.": "すべての選手がエントリー済みです。",
+  "Waiting for the organiser to check the card.": "主催者によるカード確認待ちです。",
+  "Waiting for the organiser to approve.": "主催者の承認待ちです。",
+  "Taekwondo kyorugi and poomsae registration": "テコンドー キョルギ・プムセ エントリー"
 }

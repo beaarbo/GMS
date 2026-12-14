@@ -95,7 +95,11 @@
       </select>
       <p class="hint"><%= t('Poomsae has individual, pair and team events. Fixed once clubs have entered.') %></p>
     </div>
-    <% if (!creating) { %>
+    <% if (!creating && locked && !hasPoomsae(competition)) { %>
+    <%# Kyorugi only, fixed now: nothing to choose, so keep the saved values. %>
+    <input type="hidden" name="poomsae_format" value="<%= competition.poomsae_format || 'score' %>">
+    <input type="hidden" name="poomsae_cut" value="<%= competition.poomsae_cut ?? 16 %>">
+    <% } else if (!creating) { %>
     <div class="form-row">
       <div class="field">
         <label for="poomsae_format"><%= t('Poomsae format') %></label>

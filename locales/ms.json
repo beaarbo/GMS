@@ -844,7 +844,6 @@
   "A photo is over the 5 MB limit.": "Satu foto melebihi had 5 MB.",
   "A post can have at most {MAX_NEWS_FILES} documents.": "Satu hantaran boleh mempunyai paling banyak {MAX_NEWS_FILES} dokumen.",
   "A post can have at most {MAX_NEWS_FILES} documents; it has {have}. Remove one first.": "Satu hantaran boleh mempunyai paling banyak {MAX_NEWS_FILES} dokumen; ia ada {have}. Buang satu dahulu.",
-  "A ready-to-show competition with three made-up clubs and about thirty athletes, drawn and published with no results yet. It's public until you remove it.": "Pertandingan sedia untuk ditunjukkan dengan tiga kelab rekaan dan kira-kira tiga puluh atlet, sudah dicabut dan diterbitkan tanpa keputusan lagi. Ia awam sehingga anda membuangnya.",
   "A registration deadline still ahead": "Tarikh tutup pendaftaran yang belum tiba",
   "A result can only be undone while the next bout has no result.": "Keputusan hanya boleh dibatalkan selagi perlawanan seterusnya belum ada keputusan.",
   "A score can be changed until the division's bracket is drawn.": "Markah boleh diubah sehingga carta kategori dicabut.",
@@ -2692,5 +2691,12 @@
   "Poomsae: recognized individual": "Poomsae: individu diiktiraf",
   "Poomsae: recognized pair and team": "Poomsae: pasangan dan pasukan diiktiraf",
   "Poomsae: freestyle": "Poomsae: gaya bebas",
-  "Level {level} · size {size}": "Tahap {level} · saiz {size}"
+  "Level {level} · size {size}": "Tahap {level} · saiz {size}",
+  "A ready-to-show competition with twenty made-up clubs and 300 athletes, drawn and published with no results yet. It's public until you remove it.": "Pertandingan sedia untuk ditunjukkan dengan dua puluh kelab rekaan dan 300 atlet, sudah dicabut dan diterbitkan tanpa keputusan lagi. Ia awam sehingga anda membuangnya.",
+  "Check {count} card": "Semak {count} kad",
+  "Check {count} cards": "Semak {count} kad",
+  "All your athletes are entered.": "Semua atlet anda sudah didaftarkan.",
+  "Waiting for the organiser to check the card.": "Menunggu penganjur menyemak kad.",
+  "Waiting for the organiser to approve.": "Menunggu kelulusan penganjur.",
+  "Taekwondo kyorugi and poomsae registration": "Pendaftaran taekwondo kyorugi dan poomsae"
 }

@@ -3229,6 +3229,13 @@ test('each competition page says where it stands and the one thing to do next', 
   assert.deepEqual([stageOf(draft).stage, stageOf(draft).next.href], ['draft', `/admin/competitions/${draft}/files`]);
 
   const { compId, admin } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['D', 'Bravo']]);
+  // An entry waiting on an unchecked card: checking cards comes before reviewing.
+  const held = db.prepare('SELECT id, fighter_id FROM registrations WHERE competition_id = ? LIMIT 1').get(compId);
+  db.prepare("UPDATE registrations SET status = 'pending' WHERE id = ?").run(held.id);
+  db.prepare('UPDATE fighter_documents SET checked_at = NULL WHERE fighter_id = ?').run(held.fighter_id);
+  assert.deepEqual([stageOf(compId).next.href, stageOf(compId).next.label], [`/admin/competitions/${compId}/cards`, 'Check 1 card']);
+  assert.match((await admin.get(`/admin/competitions/${compId}/registrations`)).text, /registrations"[^>]*>Registrations<span class="tab-next"/, 'Check cards is part of the Registrations tab');
+  db.prepare("UPDATE registrations SET status = 'approved' WHERE id = ?").run(held.id);
   // Closed, nobody weighed: the weigh-in, which officials can reach too.
   let stage = stageOf(compId);
   assert.equal(stage.stage, 'closed');
@@ -3244,6 +3251,10 @@ test('each competition page says where it stands and the one thing to do next', 
   assert.deepEqual([stageOf(compId).stage, stageOf(compId).next.label], ['drawn', 'Publish the bout list']);
   db.prepare("UPDATE competitions SET bouts_published_at = datetime('now') WHERE id = ?").run(compId);
   assert.deepEqual([stageOf(compId).stage, stageOf(compId).next.label], ['running', 'Record results']);
+  // Drawn before the weigh-in: weigh in first, until the first result.
+  db.prepare('UPDATE registrations SET weigh_status = NULL').run();
+  assert.deepEqual([stageOf(compId).stage, stageOf(compId).next.label], ['running', 'Weigh-in']);
+  db.prepare("UPDATE registrations SET weigh_status = 'passed'").run();
   // Once its days are over, it's finished and points at the results.
   db.prepare("UPDATE competition_dates SET event_date = '2020-01-01' WHERE competition_id = ?").run(compId);
   db.prepare("UPDATE competitions SET event_date = '2020-01-01' WHERE id = ?").run(compId);
@@ -3767,4 +3778,17 @@ test('the paper pack and the System page are for admins', async () => {
   assert.match(system.text, /Scheduled backup/);
   assert.match(system.text, /Email/);
   assert.notEqual((await club.get('/admin/system')).status, 200);
+});
+
+test('logging in returns to the page that asked for it only when the account can open it', async () => {
+  const { app } = await setup();
+  await signUpCoach(app, 'saved@test.test');
+  const coach = request.agent(app);
+  // An admin page opened while logged out (an athlete card's QR, say) saves it for after logging in.
+  assert.equal((await coach.get('/admin/competitions')).status, 302);
+  const res = await post(coach, '/login', { email: 'saved@test.test', password: PASSWORD }, '/login');
+  assert.ok(!res.headers.location.startsWith('/admin'), `a coach isn't sent to a page they can't open (${res.headers.location})`);
+  const admin = request.agent(app);
+  await admin.get('/admin/competitions');
+  assert.equal((await post(admin, '/login', { email: 'admin@test.test', password: PASSWORD }, '/login')).headers.location, '/admin/competitions');
 });

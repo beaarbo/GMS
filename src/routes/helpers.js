@@ -52,13 +52,22 @@ function homeFor(user) {
   return user.club_id ? '/home' : '/coach';
 }
 
+// Whether this account's role opens a saved page, so logging in never lands on "Not allowed"
+// (a coach who had opened an athlete card's QR link, say). Admins reach everything.
+function reachable(user, path) {
+  if (user.role === 'admin') return true;
+  if (path.startsWith('/club')) return user.role === 'coach';
+  if (user.role === 'official') return !path.startsWith('/admin') || path.startsWith('/admin/competitions/');
+  return !path.startsWith('/admin') && !path.startsWith('/official');
+}
+
 // Where to go after logging in: the page that asked for it, if it's on this
 // site, else the account's home. Read once.
 // An official station account goes to its station at today's competition (stationPath).
 function afterLogin(req, user) {
   const target = req.session.returnTo;
   delete req.session.returnTo;
-  if (typeof target === 'string' && /^\/(?![/\\])/.test(target)) return target;
+  if (typeof target === 'string' && /^\/(?![/\\])/.test(target) && reachable(user, target)) return target;
   // Required here, not at the top: services.js is loaded after this file.
   if (user.role === 'official') return require('../services').stationPath(req.app.locals.db, user);
   return homeFor(user);

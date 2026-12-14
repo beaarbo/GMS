@@ -134,7 +134,7 @@
               <span class="hint"><%= tLabel(p.bye ? (p.next ? `then bout ${p.next}` : '') : [p.time ? (free ? `about ${p.time}` : p.time) : '', !free && p.court ? `Court ${p.court}` : ''].filter(Boolean).join(' · ')) %></span>
               <% if (ready.has(p.id)) { %><span class="badge approved"><%= t('TA sheet ready') %></span><% } %>
             </div>
-            <% [['blue', 'Chung'], ['red', 'Hong']].forEach(([side, corner]) => { const r = p[side]; %>
+            <% [['blue', 'Blue'], ['red', 'Red']].forEach(([side, corner]) => { const r = p[side]; %>
               <div class="weigh-side <%= side %><%= !r ? ' no-athlete' : deciding(r) ? ' row-attention' : '' %>"<%- r ? ` id="reg-${r.id}"` : '' %>>
                 <% if (!r) { %>
                   <p class="hint"><%= t('No opponent{value}.', { value: (p.next ? `: goes straight to bout ${p.next}` : '') }) %></p>

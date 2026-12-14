@@ -42,7 +42,7 @@
                   <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/review" class="inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrf %>">
                     <input type="hidden" name="back" value="registrations">
-                    <% if (e.status !== 'approved') { %><button class="btn approve small" name="single" value="approved:<%= e.id %>" type="submit"><%= t('Approve') %></button><% } %>
+                    <% if (e.status !== 'approved' && !(site.requireDocument && unchecked.length > 0)) { %><button class="btn approve small" name="single" value="approved:<%= e.id %>" type="submit"><%= t('Approve') %></button><% } %>
                     <% if (e.status !== 'rejected') { %>
                       <input class="note-input" name="note_<%= e.id %>" maxlength="300" placeholder="<%= t('Reason to reject') %>" aria-label="<%= t('Reason to reject {names}', { names: e.names }) %>">
                       <button class="btn danger small" name="single" value="rejected:<%= e.id %>" type="submit"><%= t('Reject') %></button>

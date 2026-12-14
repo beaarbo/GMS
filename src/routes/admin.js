@@ -204,6 +204,9 @@ function attentionItems(db, competitions, { emailConfigured, backupsDir, t }) {
   competitions.forEach((c) => {
     if (c.pending > 0) {
       items.push({ level: 'info', text: t(c.pending === 1 ? '{count} registration waiting for review in {name}.' : '{count} registrations waiting for review in {name}.', { count: c.pending, name: c.name }), href: `/admin/competitions/${c.id}/registrations?status=pending`, link: 'Review' });
+      // Cards to check come before approving: point there, as the competition's next step does.
+      const next = competitionStage(db, c).next;
+      if (next && next.href.endsWith('/cards')) Object.assign(items[items.length - 1], { href: next.href, link: 'Check cards' });
     }
     if (c.poomsae_pending > 0) {
       items.push({ level: 'info', text: t(c.poomsae_pending === 1 ? '{count} poomsae entry waiting for review in {name}.' : '{count} poomsae entries waiting for review in {name}.', { count: c.poomsae_pending, name: c.name }), href: `/admin/competitions/${c.id}/registrations#poomsae`, link: 'Review' });
