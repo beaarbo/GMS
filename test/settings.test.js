@@ -164,7 +164,7 @@ test('reading the settings form keeps values in range', () => {
 test('document clean-up keeps documents of athletes in recent or coming competitions', async () => {
   const { db } = await setup();
   const clubId = createClub(db, { name: 'Tigers', city: 'City' });
-  const fighter = (name) => Number(db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'X', 'M', '2010-01-01', 1)").run(clubId, name).lastInsertRowid);
+  const fighter = (name) => Number(db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'X', 'M', '2010-01-01', 4)").run(clubId, name).lastInsertRowid);
   const [oldOne, entered] = [fighter('Old'), fighter('Entered')];
   [oldOne, entered].forEach((id) => db.prepare("INSERT INTO fighter_documents (fighter_id, doc_type, content_type, data, uploaded_at) VALUES (?, 'grading_card', 'image/png', x'00', datetime('now', '-400 days'))").run(id));
   const compId = createCompetition(db, { name: 'Cup', event_date: '2099-05-01', registration_deadline: '2099-04-01', venue: 'Hall' });

@@ -39,7 +39,7 @@ test('the admin edits a list, spins for a division, and everyone sees the poomsa
   const id = createCompetition(db, { name: 'Forms Cup', event_date: `${YEAR}-12-01`, registration_deadline: `${YEAR}-11-01`, venue: 'Hall', status: 'open', events: 'poomsae', poomsae_format: 'score' });
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const ana = db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Ana', 'X', 'F', ?, 3)").run(clubId, `${YEAR - 16}-03-01`).lastInsertRowid
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Ana', 'X', 'F', ?, 7)").run(clubId, `${YEAR - 16}-03-01`).lastInsertRowid
   );
   assert.ok(enterPoomsae(db, competition, clubId, 'individual', [ana]).ok);
   db.prepare("UPDATE poomsae_entries SET status = 'approved'").run();

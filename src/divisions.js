@@ -1,10 +1,7 @@
 // Pure kyorugi division logic: no database or web dependencies.
 
-const BELTS = [
-  { rank: 1, name: 'Blue' },
-  { rank: 2, name: 'Red' },
-  { rank: 3, name: 'Black' },
-];
+// The Singapore Taekwondo Federation's belts, lowest first. Poom is the black belt for juniors.
+const BELTS = ['White', 'Yellow', 'Green', 'Blue', 'Red', 'Poom', 'Black'].map((name, i) => ({ rank: i + 1, name }));
 
 const GENDERS = { M: 'Male', F: 'Female' };
 
@@ -58,11 +55,11 @@ const DEFAULT_AGE_GROUPS = [
   ...WT_KYORUGI_GROUPS.slice(0, 3).map(({ name, min_age, max_age, male, female }) => ({ name, min_age, max_age, male, female })),
 ];
 
-const DEFAULT_BELT_GROUPS = [
-  { name: 'Blue Belt', min_rank: 1, max_rank: 1 },
-  { name: 'Red Belt', min_rank: 2, max_rank: 2 },
-  { name: 'Black Belt', min_rank: 3, max_rank: 3 },
-];
+// One group per belt. Kyorugi starts at Blue and poomsae at Yellow, as in the federation's
+// Pesta Sukan rules; each competition can change that.
+const DEFAULT_BELT_GROUPS = BELTS.map(({ rank, name }) => ({
+  name: `${name} Belt`, min_rank: rank, max_rank: rank, no_kyorugi: rank < 4 ? 1 : 0, no_poomsae: rank < 2 ? 1 : 0,
+}));
 
 function beltName(rank) {
   const belt = BELTS.find((b) => b.rank === Number(rank));
@@ -232,6 +229,7 @@ function divisionOptions({ fighter, competition, ageGroups, beltGroups, weightCl
 
   const beltGroup = findBeltGroup(beltGroups, fighter.belt_rank);
   if (!beltGroup) return { ok: false, error: `No belt group for ${beltName(fighter.belt_rank)} belt.` };
+  if (beltGroup.no_kyorugi) return { ok: false, error: `${beltName(fighter.belt_rank)} belts can't enter kyorugi in this competition.` };
 
   const classes = weightClasses.filter((c) => c.age_group_id === ageGroup.id && c.gender === fighter.gender);
   if (classes.length === 0) {

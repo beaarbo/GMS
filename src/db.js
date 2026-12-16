@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
-const { DEFAULT_BELT_GROUPS } = require('./divisions');
 const { DEFAULT_POOMSAE_AGE_GROUPS, defaultDesignated } = require('./poomsae');
 
 const SCHEMA = `
@@ -586,7 +585,7 @@ function migrateBelts(db) {
     );
     db.prepare('SELECT id FROM competitions').all().forEach(({ id }) => {
       const oldIds = db.prepare('SELECT id FROM belt_groups WHERE competition_id = ?').all(id).map((g) => g.id);
-      DEFAULT_BELT_GROUPS.forEach((group) => {
+      [['Blue Belt', 1], ['Red Belt', 2], ['Black Belt', 3]].map(([name, rank]) => ({ name, min_rank: rank, max_rank: rank })).forEach((group) => {
         const newId = insertGroup.run(id, group.name, group.min_rank, group.max_rank).lastInsertRowid;
         moveRegistrations.run(newId, id, group.min_rank);
       });
@@ -1211,6 +1210,34 @@ function migrateYearOfBirth(db) {
 
 // v46: safer logins. One-time passwords already sent get a week from now, and everyone with
 // an account counts as having confirmed their email.
+// Which events a belt group can't enter, per competition.
+function migrateBeltEvents(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'belt_groups', 'no_kyorugi', 'INTEGER NOT NULL DEFAULT 0');
+    addColumnIfMissing(db, 'belt_groups', 'no_poomsae', 'INTEGER NOT NULL DEFAULT 0');
+    db.pragma('user_version = 47');
+  })();
+}
+
+// Blue, Red and Black (ranks 1 to 3) become the federation's seven belts (ranks 1 to 7).
+// Who can enter existing competitions stays the same: the new lower belts start unticked,
+// and Poom, until now registered as Black, follows Black. Where clubs have already entered
+// the two share Black's group, so nobody's division changes.
+function migrateAllBelts(db) {
+  db.transaction(() => {
+    db.exec(`UPDATE fighters SET belt_rank = CASE belt_rank WHEN 1 THEN 4 WHEN 2 THEN 5 ELSE 7 END;
+      UPDATE belt_groups SET min_rank = CASE min_rank WHEN 1 THEN 4 WHEN 2 THEN 5 ELSE 7 END, max_rank = CASE max_rank WHEN 1 THEN 4 WHEN 2 THEN 5 ELSE 7 END;`);
+    const insert = db.prepare('INSERT INTO belt_groups (competition_id, name, min_rank, max_rank, no_kyorugi, no_poomsae) VALUES (?, ?, ?, ?, ?, ?)');
+    db.prepare('SELECT * FROM belt_groups WHERE max_rank = 7').all().forEach((black) => {
+      ['White Belt', 'Yellow Belt', 'Green Belt'].forEach((name, i) => insert.run(black.competition_id, name, i + 1, i + 1, 1, 1));
+      const entered = db.prepare('SELECT EXISTS (SELECT 1 FROM registrations WHERE competition_id = @id) OR EXISTS (SELECT 1 FROM poomsae_entries WHERE competition_id = @id) AS n').get({ id: black.competition_id }).n;
+      if (entered) db.prepare('UPDATE belt_groups SET min_rank = 6 WHERE id = ?').run(black.id);
+      else insert.run(black.competition_id, 'Poom Belt', 6, 6, black.no_kyorugi, black.no_poomsae);
+    });
+    db.pragma('user_version = 48');
+  })();
+}
+
 function migrateLogins(db) {
   db.transaction(() => {
     addColumnIfMissing(db, 'users', 'last_login_at', 'TEXT');
@@ -1268,6 +1295,8 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 44) migrateArchivedAthletes(db);
   if (db.pragma('user_version', { simple: true }) < 45) migrateYearOfBirth(db);
   if (db.pragma('user_version', { simple: true }) < 46) migrateLogins(db);
+  if (db.pragma('user_version', { simple: true }) < 47) migrateBeltEvents(db);
+  if (db.pragma('user_version', { simple: true }) < 48) migrateAllBelts(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

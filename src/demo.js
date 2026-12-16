@@ -102,21 +102,21 @@ function athleteName(club, gender, n) {
   return [firsts[n % firsts.length], club.last[(n + Math.floor(n / firsts.length)) % club.last.length]];
 }
 
-// Who fights, 300 athletes in all: gender, age at the event, belt (1 Blue, 2 Red, 3 Black),
+// Who fights, 300 athletes in all: gender, age at the event, belt (4 Blue, 5 Red, 6 Poom, 7 Black),
 // a weight (the same weight puts them in the same division) and how many. poomsae:
 // these athletes also enter individual poomsae; 'bracket' makes that a head-to-head division.
 const COHORTS = [
   // Kids
-  ['M', 9, 1, 27, 8, 'list'], ['M', 9, 1, 33, 6], ['M', 10, 2, 37, 5], ['F', 9, 1, 25, 6], ['F', 10, 1, 29, 7], ['F', 10, 2, 35, 4],
+  ['M', 9, 4, 27, 8, 'list'], ['M', 9, 4, 33, 6], ['M', 10, 5, 37, 5], ['F', 9, 4, 25, 6], ['F', 10, 4, 29, 7], ['F', 10, 5, 35, 4],
   // Cadets
-  ['M', 13, 1, 40, 8], ['M', 13, 2, 44, 14, 'list'], ['M', 13, 2, 52, 7], ['M', 13, 3, 48, 6], ['M', 13, 3, 60, 5],
-  ['F', 13, 1, 36, 7], ['F', 13, 2, 43, 9], ['F', 13, 2, 50, 5], ['F', 13, 3, 46, 6],
+  ['M', 13, 4, 40, 8], ['M', 13, 5, 44, 14, 'list'], ['M', 13, 5, 52, 7], ['M', 13, 6, 48, 6], ['M', 13, 6, 60, 5],
+  ['F', 13, 4, 36, 7], ['F', 13, 5, 43, 9], ['F', 13, 5, 50, 5], ['F', 13, 6, 46, 6],
   // Juniors
-  ['M', 16, 2, 50, 6], ['M', 16, 2, 58, 8], ['M', 16, 3, 55, 10], ['M', 16, 3, 62, 12], ['M', 16, 3, 67, 9], ['M', 16, 3, 80, 4],
-  ['F', 16, 2, 48, 6], ['F', 16, 3, 45, 8, 'bracket'], ['F', 16, 3, 51, 10], ['F', 16, 3, 58, 7],
+  ['M', 16, 5, 50, 6], ['M', 16, 5, 58, 8], ['M', 16, 7, 55, 10], ['M', 16, 7, 62, 12], ['M', 16, 7, 67, 9], ['M', 16, 7, 80, 4],
+  ['F', 16, 5, 48, 6], ['F', 16, 7, 45, 8, 'bracket'], ['F', 16, 7, 51, 10], ['F', 16, 7, 58, 7],
   // Seniors
-  ['M', 22, 3, 53, 9], ['M', 22, 3, 57, 16], ['M', 22, 3, 62, 16], ['M', 22, 3, 67, 12], ['M', 22, 3, 73, 10, 'list'], ['M', 22, 3, 85, 6], ['M', 22, 2, 70, 5],
-  ['F', 22, 3, 48, 13], ['F', 22, 3, 52, 10, 'list'], ['F', 22, 3, 56, 9], ['F', 22, 3, 61, 7], ['F', 22, 2, 55, 4],
+  ['M', 22, 7, 53, 9], ['M', 22, 7, 57, 16], ['M', 22, 7, 62, 16], ['M', 22, 7, 67, 12], ['M', 22, 7, 73, 10, 'list'], ['M', 22, 7, 85, 6], ['M', 22, 5, 70, 5],
+  ['F', 22, 7, 48, 13], ['F', 22, 7, 52, 10, 'list'], ['F', 22, 7, 56, 9], ['F', 22, 7, 61, 7], ['F', 22, 5, 55, 4],
 ].map(([gender, age, belt, weight, count, poomsae]) => ({ gender, age, belt, weights: Array(count).fill(weight), poomsae }));
 
 // A placeholder the entries need while the demo is built, replaced by giveSampleCards afterwards.

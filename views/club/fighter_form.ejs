@@ -3,7 +3,7 @@
 <div class="card narrow">
   <h1><%= t(title) %></h1>
   <%- include('../partials/errors') %>
-  <form method="post" action="<%= action %>">
+  <form method="post" action="<%= action %>"<%- locals.withFiles ? ' enctype="multipart/form-data"' : '' %>>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <% if (locals.back) { %><input type="hidden" name="back" value="<%= back %>"><% } %>
     <div class="form-row">
@@ -41,10 +41,29 @@
       </select>
     </div>
     <% if (locals.locked) { %><p class="hint"><%= t('Entered in a competition, so only the name can change. Withdraw or reject the entry to change the rest.') %></p><% } %>
+    <% if (locals.withFiles) { %>
+      <div class="field">
+        <label for="document"><%= t('Grading card or black belt certificate (optional)') %></label>
+        <input id="document" name="document" type="file" accept="<%= { any: 'image/jpeg,image/png,image/webp,application/pdf', images: 'image/jpeg,image/png,image/webp', pdf: 'application/pdf' }[site.documentTypes] %>" data-shrink-photo="2097152" data-shrink-side="2400">
+        <p class="hint"><%= t('{types}, up to 5 MB. Only your club and the organisers can see it.', { types: t({ any: 'JPG, PNG, WebP or PDF', images: 'JPG, PNG or WebP', pdf: 'PDF' }[site.documentTypes]) }) %> <% if (site.requireDocument) { %><%= t('You can add it later, but they need it before they can enter a competition.') %><% } %></p>
+      </div>
+      <div class="field">
+        <label for="photo"><%= t('Photo of the athlete (optional)') %></label>
+        <input id="photo" name="photo" type="file" accept="image/jpeg,image/png" data-shrink-photo="1048576">
+        <p class="hint"><%= t('Photos: shown on your athlete list, on the athlete card printed for competition day, and to the organisers and officials who check them in. They never appear on public pages.') %> <a href="/privacy"><%= t('Privacy notice') %></a></p>
+      </div>
+    <% } %>
+    <% if (locals.duplicate) { %>
+      <div class="notice error" role="alert">
+        <p><%= t('{name}, born {year}, is already on your athlete list.', { name: `${fighter.first_name} ${fighter.last_name}`, year: fighter.birth_year }) %></p>
+        <label class="check"><input type="checkbox" name="duplicate_ok" value="1"> <%= t('This is a different athlete: add them anyway') %></label>
+      </div>
+    <% } %>
     <p class="hint"><%= t('Weight is entered for each competition, when you register the athlete.') %></p>
     <div class="actions">
       <button class="btn" type="submit"><%= t('Save athlete') %></button>
-      <a class="btn secondary" href="<%= locals.home || '/club' %>"><%= t('Cancel') %></a>
+      <% if (locals.withFiles) { %><button class="btn secondary" type="submit" name="another" value="1"><%= t('Save and add another') %></button><% } %>
+      <a class="btn secondary" href="<%= locals.home || locals.back || '/club' %>"><%= t('Cancel') %></a>
     </div>
   </form>
 </div>

@@ -53,7 +53,7 @@
                     <span class="badge closed"><%= t('Locked') %></span><br><span class="hint"><%= t('An approved entry holds it.') %></span>
                   <% } else { %>
                     <span class="badge <%= f.document_type ? 'approved' : 'pending' %>"><%= f.document_type ? t('Uploaded') : t('Missing') %></span>
-                    <input type="file" name="document_<%= f.id %>" accept="<%= documentAccept %>" aria-label="<%= t('{document} for {name}', { document: t(f.label), name }) %>">
+                    <input type="file" name="document_<%= f.id %>" accept="<%= documentAccept %>" data-shrink-photo="2097152" data-shrink-side="2400" aria-label="<%= t('{document} for {name}', { document: t(f.label), name }) %>">
                   <% } %>
                 </td>
                 <td>

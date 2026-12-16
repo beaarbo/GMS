@@ -15,6 +15,7 @@ const {
   competitionOverview,
   competitionStage,
   saveDivisionSetup,
+  saveBeltEvents,
   savePoomsaeAgeGroups,
   getEventDates,
   saveEventDates,
@@ -103,7 +104,7 @@ const { writeBoutListPdf } = require('../boutlistPdf');
 const { writePaperPack, runningOrders, athletesByClub } = require('../paperPack');
 const { entriesSheets, placingsSheets, sendXlsx } = require('../exports');
 const { cardAthletes, cardClubs, writeAthleteCards } = require('../athleteCards');
-const { clean, toArray, requireRole, requireOwner, notFound, wrap, passwordError, readSetup, readPoomsaeAges } = require('./helpers');
+const { clean, toArray, requireRole, requireOwner, notFound, wrap, passwordError, readSetup, readBeltEvents, readPoomsaeAges } = require('./helpers');
 const { createDemoCompetition, removeDemoData, loadDemo } = require('../demo');
 const { resultsPath, poomsaeDrawSummary, readPoomsaeSchedule, drawReadyPoomsae, addUnitQr } = require('./competitionDay');
 const { createBackup, pruneBackups, listBackups } = require('../backups');
@@ -890,18 +891,25 @@ router.post('/competitions/:id(\\d+)/setup', (req, res) => {
   const current = loadDivisionSetup(db, competition.id);
   const setup = hasKyorugi(competition) ? readSetup(req.body) : null;
   const poomsaeAges = hasPoomsae(competition) ? readPoomsaeAges(req.body) : null;
-  const errors = [...(setup ? validateSetup(setup) : []), ...(poomsaeAges ? validatePoomsaeAgeGroups(poomsaeAges) : [])];
+  const belts = readBeltEvents(req.body, current.beltGroups, { kyorugi: hasKyorugi(competition), poomsae: hasPoomsae(competition) });
+  const errors = [
+    ...(setup ? validateSetup(setup) : []),
+    ...(poomsaeAges ? validatePoomsaeAgeGroups(poomsaeAges) : []),
+    ...(setup && belts.every((g) => g.no_kyorugi) ? ['Tick at least one belt for kyorugi.'] : []),
+    ...(poomsaeAges && belts.every((g) => g.no_poomsae) ? ['Tick at least one belt for poomsae.'] : []),
+  ];
   if (errors.length > 0) {
     return setupPage(res, competition, {
       status: 400,
       ageRows: setup ? setup.ageGroups.map((g) => ({ ...g, min_age: g.minRaw, max_age: g.maxRaw })) : setupRowsForForm(current),
       poomsaeRows: poomsaeAges ? poomsaeAges.map((g) => ({ ...g, min_age: g.minRaw, max_age: g.maxRaw })) : current.poomsaeAgeGroups,
-      beltRows: current.beltGroups,
+      beltRows: belts,
       errors,
     });
   }
   db.transaction(() => {
     if (setup) saveDivisionSetup(db, competition.id, setup);
+    saveBeltEvents(db, competition.id, belts);
     if (poomsaeAges) savePoomsaeAgeGroups(db, competition.id, poomsaeAges);
   })();
   req.logActivity('competition.divisions', `Changed the division setup for ${competition.name}`, competition.id);

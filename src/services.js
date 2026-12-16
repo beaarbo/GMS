@@ -10,6 +10,7 @@ const { clearAttempts } = require('./logins');
 const PASSWORD_COST = 12;
 const {
   DEFAULT_BELT_GROUPS,
+  findBeltGroup,
   GENDERS,
   assignDivision,
   checkWeight,
@@ -221,7 +222,7 @@ function countRegistrations(db, competitionId) {
 // this once registrations exist, because registrations point at these rows.
 function saveDivisionSetup(db, competitionId, { ageGroups, beltGroups }) {
   const insertAge = db.prepare('INSERT INTO age_groups (competition_id, name, min_age, max_age) VALUES (?, ?, ?, ?)');
-  const insertBelt = db.prepare('INSERT INTO belt_groups (competition_id, name, min_rank, max_rank) VALUES (?, ?, ?, ?)');
+  const insertBelt = db.prepare('INSERT INTO belt_groups (competition_id, name, min_rank, max_rank, no_kyorugi, no_poomsae) VALUES (?, ?, ?, ?, ?, ?)');
   const insertWeight = db.prepare(
     'INSERT INTO weight_classes (competition_id, age_group_id, gender, label, max_kg) VALUES (?, ?, ?, ?, ?)'
   );
@@ -245,10 +246,18 @@ function saveDivisionSetup(db, competitionId, { ageGroups, beltGroups }) {
       });
     });
     beltGroups.forEach((group) => {
-      insertBelt.run(competitionId, group.name, group.min_rank, group.max_rank);
+      insertBelt.run(competitionId, group.name, group.min_rank, group.max_rank, group.no_kyorugi, group.no_poomsae);
     });
     applyPssValues(db, competitionId, kept);
   })();
+}
+
+// Which events each belt can enter: groups with no_kyorugi and no_poomsae, matched by belt.
+// Locked, like the rest of the setup, once entries exist.
+function saveBeltEvents(db, competitionId, beltGroups) {
+  if (countRegistrations(db, competitionId) > 0) throw new Error('Division setup is locked once registrations exist.');
+  const update = db.prepare('UPDATE belt_groups SET no_kyorugi = ?, no_poomsae = ? WHERE competition_id = ? AND min_rank = ?');
+  beltGroups.forEach((g) => update.run(g.no_kyorugi, g.no_poomsae, competitionId, g.min_rank));
 }
 
 // Each weight class's hit level and PSS size, by age group name, gender and label, so they
@@ -291,7 +300,11 @@ function copyCompetitionSetup(db, fromId, toId) {
   db.transaction(() => {
     saveDivisionSetup(db, toId, {
       ageGroups: from.ageGroups.map((g) => ({ name: g.name, min_age: g.min_age, max_age: g.max_age, male: limits(g.id, 'M'), female: limits(g.id, 'F') })),
-      beltGroups: from.beltGroups.map(({ name, min_rank, max_rank }) => ({ name, min_rank, max_rank })),
+      // Competitions from before Poom had its own group keep it with Black, so each belt looks up its own events.
+      beltGroups: DEFAULT_BELT_GROUPS.map((g) => {
+        const { no_kyorugi, no_poomsae } = findBeltGroup(from.beltGroups, g.min_rank) || g;
+        return { ...g, no_kyorugi, no_poomsae };
+      }),
     });
     applyPssValues(db, toId, pssValues(db, fromId));
     savePoomsaeAgeGroups(db, toId, from.poomsaeAgeGroups.map((g) => ({ name: g.name, min_age: g.min_age, max_age: g.max_age, family: g.family, designated: JSON.parse(g.designated || '[]') })));
@@ -419,6 +432,33 @@ function createCompetition(db, { event_dates: eventDates, ...fields }) {
 }
 
 // Enters a fighter, or re-enters one who was rejected. Returns { ok, error? }.
+// The competition may cap one club's entries in a division. Rejected entries and the
+// athlete's own don't count. Returns what's wrong, or null.
+function clubLimitError(db, competition, fighter, placement) {
+  const limit = competition.max_per_club_division;
+  if (!limit) return null;
+  const { n } = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM registrations
+       WHERE competition_id = ? AND club_id = ? AND status != 'rejected' AND age_group_id = ? AND belt_group_id = ? AND weight_class_id = ? AND fighter_id != ?`
+    )
+    .get(competition.id, fighter.club_id, placement.ageGroup.id, placement.beltGroup.id, placement.weightClass.id, fighter.id);
+  return n < limit ? null : `Your club already has ${n} athlete${n === 1 ? '' : 's'} in ${placement.weightClass.label} for this age and belt group, the most this competition allows per club.`;
+}
+
+// A coach moves their athlete's pending entry to another weight class. An entry the
+// organiser moved to another division (merged_from) stays where they put it.
+function changeWeightClass(db, competition, fighter, weightClassId) {
+  const placement = assignDivision({ fighter, weightClassId, competition, ...loadDivisionSetup(db, competition.id) });
+  if (!placement.ok) return placement;
+  const full = clubLimitError(db, competition, fighter, placement);
+  if (full) return { ok: false, error: full };
+  const { changes } = db
+    .prepare("UPDATE registrations SET weight_class_id = ? WHERE competition_id = ? AND fighter_id = ? AND status = 'pending' AND merged_from IS NULL")
+    .run(placement.weightClass.id, competition.id, fighter.id);
+  return changes > 0 ? { ok: true, placement } : { ok: false, error: 'Only an entry still waiting for approval can change weight class.' };
+}
+
 function enterFighter(db, competition, fighter, weightClassId) {
   const placement = assignDivision({
     fighter,
@@ -439,22 +479,8 @@ function enterFighter(db, competition, fighter, weightClassId) {
     return { ok: false, error: 'Already registered for this competition.' };
   }
 
-  // The competition may cap one club's entries in a division. Rejected entries don't count.
-  const limit = competition.max_per_club_division;
-  if (limit) {
-    const { n } = db
-      .prepare(
-        `SELECT COUNT(*) AS n FROM registrations
-         WHERE competition_id = ? AND club_id = ? AND status != 'rejected' AND age_group_id = ? AND belt_group_id = ? AND weight_class_id = ?`
-      )
-      .get(competition.id, fighter.club_id, placement.ageGroup.id, placement.beltGroup.id, placement.weightClass.id);
-    if (n >= limit) {
-      return {
-        ok: false,
-        error: `Your club already has ${n} athlete${n === 1 ? '' : 's'} in ${placement.weightClass.label} for this age and belt group, the most this competition allows per club.`,
-      };
-    }
-  }
+  const full = clubLimitError(db, competition, fighter, placement);
+  if (full) return { ok: false, error: full };
 
   const values = {
     competition_id: competition.id,
@@ -3645,6 +3671,7 @@ module.exports = {
   loadDivisionSetup,
   countRegistrations,
   saveDivisionSetup,
+  saveBeltEvents,
   savePoomsaeAgeGroups,
   applyAllSchedules,
   savePoomsaeDays,
@@ -3669,6 +3696,7 @@ module.exports = {
   saveEventDates,
   createCompetition,
   enterFighter,
+  changeWeightClass,
   saveFighterDocument,
   getFighterDocument,
   saveClubIcon,

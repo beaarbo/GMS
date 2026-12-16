@@ -46,13 +46,13 @@ test('fewer clicks: live courts on the cards, a first password goes home, entry 
   const again = await club.post('/account/password').type('form').send({ _csrf: await csrfOf(club, '/account'), current_password: 'lion-own-password-1', new_password: 'lion-own-password-2', confirm_password: 'lion-own-password-2' });
   assert.equal(again.headers.location, '/account');
 
-  // Adding an athlete from an entry page goes on to their card, then back to that entry page.
+  // Adding an athlete from an entry page goes back to that entry page.
   const back = `/club/competitions/${competition.id}`;
   const form = (await club.get(`/club/fighters/new?back=${encodeURIComponent(back)}`)).text;
   assert.match(form, new RegExp(`name="back" value="${back}"`));
-  const added = await club.post('/club/fighters').type('form').send({ _csrf: await csrfOf(club, '/club/fighters/new'), back, first_name: 'Nia', last_name: 'Ng', gender: 'F', date_of_birth: '2012-05-01', belt_rank: '1' });
-  assert.match(added.headers.location, new RegExp(`^/club/fighters/\\d+/document\\?back=${encodeURIComponent(back)}$`));
+  const added = await club.post('/club/fighters').type('form').send({ _csrf: await csrfOf(club, '/club/fighters/new'), back, first_name: 'Nia', last_name: 'Ng', gender: 'F', date_of_birth: '2012-05-01', belt_rank: '4' });
+  assert.equal(added.headers.location, back);
   // Any other address is ignored.
-  const elsewhere = await club.post('/club/fighters').type('form').send({ _csrf: await csrfOf(club, '/club/fighters/new'), back: 'https://evil.test/', first_name: 'Ola', last_name: 'Ng', gender: 'F', date_of_birth: '2012-05-01', belt_rank: '1' });
-  assert.match(elsewhere.headers.location, /^\/club\/fighters\/\d+\/document$/);
+  const elsewhere = await club.post('/club/fighters').type('form').send({ _csrf: await csrfOf(club, '/club/fighters/new'), back: 'https://evil.test/', first_name: 'Ola', last_name: 'Ng', gender: 'F', date_of_birth: '2012-05-01', belt_rank: '4' });
+  assert.equal(elsewhere.headers.location, '/club');
 });

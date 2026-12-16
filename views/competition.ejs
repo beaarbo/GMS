@@ -135,16 +135,18 @@
 </details>
 <% } %>
 
-<details class="card fold">
-  <summary><h2><%= t('Belt groups') %></h2></summary>
+<%# Open when a belt is left out of an event, so nobody misses it. %>
+<% const beltEvents = [['no_kyorugi', 'Kyorugi', hasKyorugi(competition)], ['no_poomsae', 'Poomsae', hasPoomsae(competition)]].filter(([, , held]) => held); %>
+<details class="card fold" <%= setup.beltGroups.some((g) => beltEvents.some(([key]) => g[key])) ? 'open' : '' %>>
+  <summary><h2><%= t('Which belts can enter') %></h2></summary>
   <div class="table-wrap">
     <table>
-      <thead><tr><th><%= t('Group') %></th><th><%= t('Belts') %></th></tr></thead>
+      <thead><tr><th><%= t('Belt') %></th><% beltEvents.forEach(([, label]) => { %><th><%= t(label) %></th><% }) %></tr></thead>
       <tbody>
         <% setup.beltGroups.forEach((g) => { %>
           <tr>
-            <td><strong><%= g.name %></strong></td>
-            <td><%= BELTS.filter((b) => b.rank >= g.min_rank && b.rank <= g.max_rank).map((b) => t(b.name)).join(', ') %></td>
+            <td><strong><%= tLabel(g.name) %></strong><% if (g.min_rank < g.max_rank) { %> <span class="hint">(<%= BELTS.filter((b) => b.rank >= g.min_rank && b.rank <= g.max_rank).map((b) => t(b.name)).join(', ') %>)</span><% } %></td>
+            <% beltEvents.forEach(([key]) => { %><td><%= g[key] ? t('No') : t('Yes') %></td><% }) %>
           </tr>
         <% }) %>
       </tbody>

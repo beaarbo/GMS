@@ -27,6 +27,7 @@ const {
   enterPoomsae,
   competitionResults,
   competitionProgramme,
+  copyCompetitionSetup,
 } = require('../src/services');
 const { computeMedals } = require('../src/bracket');
 const { divisionOptions, findWeightClass } = require('../src/divisions');
@@ -119,13 +120,13 @@ async function addFighter(agent, fields, { withDocument = true } = {}) {
   const res = await post(
     agent,
     '/club/fighters',
-    { first_name: 'Ana', last_name: 'Reyes', gender: 'F', date_of_birth: '2010-03-01', belt_rank: '3', ...fields },
+    { first_name: 'Ana', last_name: 'Reyes', gender: 'F', date_of_birth: '2010-03-01', belt_rank: '7', duplicate_ok: '1', ...fields },
     '/club/fighters/new'
   );
   assert.equal(res.status, 302);
-  const fighterId = res.headers.location.match(/fighters\/(\d+)\/document/)[1];
+  const fighterId = Math.max(...[...(await agent.get('/club')).text.matchAll(/\/club\/fighters\/(\d+)\//g)].map((m) => Number(m[1])));
   if (withDocument) assert.equal((await uploadDocument(agent, fighterId, CARD_PNG)).status, 302);
-  return Number(fighterId);
+  return fighterId;
 }
 
 // Competitions need a logo and a description to open, so test ones get both.
@@ -327,7 +328,7 @@ test('a fighter with an active registration cannot be edited', async () => {
   await post(
     club,
     `/club/fighters/${fighter.id}`,
-    { first_name: 'Changed', last_name: 'Reyes', gender: 'M', date_of_birth: JUNIOR_DOB, belt_rank: '1' },
+    { first_name: 'Changed', last_name: 'Reyes', gender: 'M', date_of_birth: JUNIOR_DOB, belt_rank: '4' },
     form
   );
   assert.equal(db.prepare('SELECT gender FROM fighters').get().gender, 'F');
@@ -658,7 +659,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 46);
+  assert.equal(db.pragma('user_version', { simple: true }), 48);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -823,7 +824,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 46);
+  assert.equal(db.pragma('user_version', { simple: true }), 48);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -867,17 +868,21 @@ test('the belt migration converts old ranks and moves registrations', () => {
     )
     .all();
   assert.deepEqual(placed, [
-    { name: 'White', rank: 1, grp: 'Blue Belt' },
-    { name: 'Blue', rank: 1, grp: 'Blue Belt' },
-    { name: 'Purple', rank: 2, grp: 'Red Belt' },
-    { name: 'Red', rank: 2, grp: 'Red Belt' },
-    { name: 'Black', rank: 3, grp: 'Black Belt' },
+    { name: 'White', rank: 4, grp: 'Blue Belt' },
+    { name: 'Blue', rank: 4, grp: 'Blue Belt' },
+    { name: 'Purple', rank: 5, grp: 'Red Belt' },
+    { name: 'Red', rank: 5, grp: 'Red Belt' },
+    { name: 'Black', rank: 7, grp: 'Black Belt' },
   ]);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM belt_groups WHERE competition_id = ?').get(compId).n, 3);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM belt_groups WHERE competition_id = ?').get(compId).n, 6);
+  // Poom shares Black's group where clubs have entered, and the new lower belts stay out.
+  assert.deepEqual(db.prepare('SELECT name, min_rank, max_rank, no_kyorugi, no_poomsae FROM belt_groups WHERE competition_id = ? ORDER BY min_rank').raw().all(compId), [
+    ['White Belt', 1, 1, 1, 1], ['Yellow Belt', 2, 2, 1, 1], ['Green Belt', 3, 3, 1, 1], ['Blue Belt', 4, 4, 0, 0], ['Red Belt', 5, 5, 0, 0], ['Black Belt', 6, 7, 0, 0],
+  ]);
 
   // Running again must not convert anything a second time.
   migrate(db);
-  assert.equal(db.prepare("SELECT belt_rank FROM fighters WHERE first_name = 'Black'").get().belt_rank, 3);
+  assert.equal(db.prepare("SELECT belt_rank FROM fighters WHERE first_name = 'Black'").get().belt_rank, 7);
 });
 
 test('a competition can run over two separate weekends', async () => {
@@ -997,7 +1002,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 46);
+  assert.equal(db.pragma('user_version', { simple: true }), 48);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1337,7 +1342,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 46);
+  assert.equal(db.pragma('user_version', { simple: true }), 48);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1347,8 +1352,8 @@ test('athletes need the right document before they can enter', async () => {
   const form = `/club/competitions/${compId}`;
   const count = () => db.prepare('SELECT COUNT(*) AS n FROM registrations').get().n;
 
-  const black = await addFighter(club, { date_of_birth: JUNIOR_DOB, belt_rank: '3' }, { withDocument: false });
-  const blue = await addFighter(club, { date_of_birth: JUNIOR_DOB, belt_rank: '1', first_name: 'Bo' }, { withDocument: false });
+  const black = await addFighter(club, { date_of_birth: JUNIOR_DOB, belt_rank: '7' }, { withDocument: false });
+  const blue = await addFighter(club, { date_of_birth: JUNIOR_DOB, belt_rank: '4', first_name: 'Bo' }, { withDocument: false });
   assert.match((await club.get(`/club/fighters/${black}/document`)).text, /needs a black belt certificate/);
   assert.match((await club.get(`/club/fighters/${blue}/document`)).text, /needs a grading card/);
   assert.match((await club.get(form)).text, /Upload black belt certificate first/);
@@ -1426,13 +1431,13 @@ test('an approved athlete keeps their document, and a belt change needs a new on
   const { db, app } = await setup();
   const compId = openCompetition(db);
   const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
-  const id = await addFighter(club, { date_of_birth: JUNIOR_DOB, belt_rank: '1' });
+  const id = await addFighter(club, { date_of_birth: JUNIOR_DOB, belt_rank: '4' });
   const form = `/club/competitions/${compId}`;
 
-  await post(club, `/club/fighters/${id}`, { first_name: 'Ana', last_name: 'Reyes', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '2' }, `/club/fighters/${id}/edit`);
+  await post(club, `/club/fighters/${id}`, { first_name: 'Ana', last_name: 'Reyes', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '5' }, `/club/fighters/${id}/edit`);
   assert.ok(db.prepare('SELECT 1 FROM fighter_documents').get(), 'blue to red both use a grading card');
 
-  const toBlack = await post(club, `/club/fighters/${id}`, { first_name: 'Ana', last_name: 'Reyes', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' }, `/club/fighters/${id}/edit`);
+  const toBlack = await post(club, `/club/fighters/${id}`, { first_name: 'Ana', last_name: 'Reyes', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' }, `/club/fighters/${id}/edit`);
   assert.equal(toBlack.headers.location, `/club/fighters/${id}/document`);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fighter_documents').get().n, 0);
 
@@ -2029,7 +2034,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 46);
+  assert.equal(db.pragma('user_version', { simple: true }), 48);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2394,16 +2399,16 @@ test('poomsae: coaches enter individuals, pairs and teams, the admin approves, a
   const { app, db, mailer } = await setup();
   const compId = openCompetition(db, { name: 'Poomsae Open', events: 'both' });
   const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
-  const ana = await addFighter(club, { first_name: 'Ana', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' });
-  const eve = await addFighter(club, { first_name: 'Eve', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' });
-  const ben = await addFighter(club, { first_name: 'Ben', gender: 'M', date_of_birth: `${EVENT_YEAR - 13}-03-01`, belt_rank: '1' });
-  const dan = await addFighter(club, { first_name: 'Dan', gender: 'M', date_of_birth: JUNIOR_DOB, belt_rank: '2' }, { withDocument: false });
+  const ana = await addFighter(club, { first_name: 'Ana', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' });
+  const eve = await addFighter(club, { first_name: 'Eve', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' });
+  const ben = await addFighter(club, { first_name: 'Ben', gender: 'M', date_of_birth: `${EVENT_YEAR - 13}-03-01`, belt_rank: '4' });
+  const dan = await addFighter(club, { first_name: 'Dan', gender: 'M', date_of_birth: JUNIOR_DOB, belt_rank: '5' }, { withDocument: false });
   const page = `/club/competitions/${compId}/poomsae`;
   const enter = (fields) => post(club, `${page}/enter`, fields, page);
   const entries = () => db.prepare('SELECT * FROM poomsae_entries WHERE competition_id = ? ORDER BY id').all(compId);
 
-  // The kyorugi page links to poomsae entries.
-  assert.match((await club.get(`/club/competitions/${compId}`)).text, new RegExp(`href="${page}">Poomsae entries`));
+  // Both events share one entry form.
+  assert.match((await club.get(`/club/competitions/${compId}`)).text, /name="fighter_ids"[\s\S]*name="poomsae_individual"/);
 
   await enter({ event: 'individual', fighter_ids: [String(ana), String(eve), String(dan)] });
   assert.equal(entries().length, 2, 'Dan has no document');
@@ -2411,7 +2416,7 @@ test('poomsae: coaches enter individuals, pairs and teams, the admin approves, a
   await enter({ event: 'pair', member: [String(ana), String(ben)] });
   const [pair] = entries().filter((e) => e.event === 'pair');
   const junior = db.prepare("SELECT id FROM poomsae_age_groups WHERE competition_id = ? AND name = 'Junior (U18)' AND family = 'team'").get(compId).id;
-  const black = db.prepare("SELECT id FROM belt_groups WHERE competition_id = ? AND min_rank = 3").get(compId).id;
+  const black = db.prepare("SELECT id FROM belt_groups WHERE competition_id = ? AND min_rank = 7").get(compId).id;
   assert.deepEqual([pair.gender, pair.age_group_id, pair.belt_group_id], ['X', junior, black], 'mixed, oldest age, highest belt');
 
   // One entry per athlete per event.
@@ -2475,7 +2480,9 @@ test('poomsae: coaches enter individuals, pairs and teams, the admin approves, a
   assert.equal((await club.get(`/club/competitions/${kyorugi}/poomsae`)).status, 404);
   assert.equal((await admin.get(`/admin/competitions/${kyorugi}/poomsae`)).status, 404);
   const forms = openCompetition(db, { name: 'Forms only', events: 'poomsae' });
-  assert.equal((await club.get(`/club/competitions/${forms}`)).headers.location, `/club/competitions/${forms}/poomsae`);
+  const formsPage = (await club.get(`/club/competitions/${forms}`)).text;
+  assert.match(formsPage, /name="poomsae_individual"/);
+  assert.doesNotMatch(formsPage, /name="fighter_ids"/);
   assert.match((await request(app).get(`/competitions/${forms}`)).text, /Poomsae divisions/);
   assert.doesNotMatch((await request(app).get(`/competitions/${forms}`)).text, /Kyorugi divisions/);
 });
@@ -2512,7 +2519,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   initialise(db);
   const club = createClub(db, { name: 'Club', city: 'City' });
   const comp = openCompetition(db, { events: 'poomsae' });
-  const fighter = db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'A', 'B', 'F', '2000-01-01', 3)").run(club).lastInsertRowid;
+  const fighter = db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'A', 'B', 'F', '2000-01-01', 7)").run(club).lastInsertRowid;
   const kyorugiAge = db.prepare('SELECT id FROM age_groups WHERE competition_id = ? ORDER BY min_age DESC').get(comp).id;
   const belt = db.prepare('SELECT id FROM belt_groups WHERE competition_id = ? AND min_rank = 3').get(comp).id;
   // Rebuild the version 12 shape: entries referencing age_groups, no poomsae groups.
@@ -2529,7 +2536,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 46);
+  assert.equal(db.pragma('user_version', { simple: true }), 48);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -2542,7 +2549,7 @@ test('poomsae score round then bracket: the top entries are seeded in, and offic
   const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
   const names = ['Ana', 'Eve', 'Fay'];
   const ids = [];
-  for (const first of names) ids.push(await addFighter(club, { first_name: first, gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' }));
+  for (const first of names) ids.push(await addFighter(club, { first_name: first, gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' }));
   const page = `/club/competitions/${compId}/poomsae`;
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids.map(String) }, page);
   const admin = await login(app, 'admin@test.test');
@@ -2607,7 +2614,7 @@ test('poomsae single elimination draws straight away, with byes and no scores', 
   const compId = openCompetition(db, { name: 'Bracket Cup', events: 'poomsae', poomsae_format: 'elimination' });
   const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
   const ids = [];
-  for (const first of ['Ana', 'Eve', 'Fay']) ids.push(await addFighter(club, { first_name: first, gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' }));
+  for (const first of ['Ana', 'Eve', 'Fay']) ids.push(await addFighter(club, { first_name: first, gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' }));
   const page = `/club/competitions/${compId}/poomsae`;
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids.map(String) }, page);
   const admin = await login(app, 'admin@test.test');
@@ -2633,9 +2640,9 @@ test('poomsae divisions choose their own format and day, and brackets get courts
   saveEventDates(db, compId, [`${EVENT_YEAR}-12-01`, `${EVENT_YEAR}-12-02`]);
   const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
   const girls = [];
-  for (const first of ['Ana', 'Eve', 'Fay']) girls.push(await addFighter(club, { first_name: first, gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' }));
+  for (const first of ['Ana', 'Eve', 'Fay']) girls.push(await addFighter(club, { first_name: first, gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' }));
   const boys = [];
-  for (const first of ['Ben', 'Cal']) boys.push(await addFighter(club, { first_name: first, gender: 'M', date_of_birth: JUNIOR_DOB, belt_rank: '3' }));
+  for (const first of ['Ben', 'Cal']) boys.push(await addFighter(club, { first_name: first, gender: 'M', date_of_birth: JUNIOR_DOB, belt_rank: '7' }));
   const page = `/club/competitions/${compId}/poomsae`;
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: [...girls, ...boys].map(String) }, page);
   const admin = await login(app, 'admin@test.test');
@@ -2682,8 +2689,8 @@ test('ranked poomsae gets a random performance order with times, published to co
   const { app, db, mailer } = await setup();
   const compId = openCompetition(db, { name: 'Order Cup', events: 'poomsae' });
   const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
-  for (const first of ['Ana', 'Eve', 'Fay']) await addFighter(club, { first_name: first, gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' });
-  for (const first of ['Ben', 'Cal']) await addFighter(club, { first_name: first, gender: 'M', date_of_birth: JUNIOR_DOB, belt_rank: '3' });
+  for (const first of ['Ana', 'Eve', 'Fay']) await addFighter(club, { first_name: first, gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' });
+  for (const first of ['Ben', 'Cal']) await addFighter(club, { first_name: first, gender: 'M', date_of_birth: JUNIOR_DOB, belt_rank: '7' });
   const ids = db.prepare('SELECT id FROM fighters ORDER BY id').all().map((r) => String(r.id));
   const page = `/club/competitions/${compId}/poomsae`;
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
@@ -2781,7 +2788,7 @@ test('published bout lists are public: kyorugi, and poomsae order and brackets a
   const formsId = openCompetition(db, { name: 'Forms', events: 'poomsae', poomsae_format: 'cut', poomsae_cut: 2 });
   const club = await signUpClub(app, 'Cranes', 'cranes@test.test');
   const ids = [];
-  for (const first of ['Ana', 'Eve', 'Fay']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Crane', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' })));
+  for (const first of ['Ana', 'Eve', 'Fay']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Crane', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' })));
   const page = `/club/competitions/${formsId}/poomsae`;
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
   const review = `/admin/competitions/${formsId}/poomsae`;
@@ -2903,7 +2910,7 @@ test('poomsae on court screens and the mat page, judges\' scores, and final resu
   const competition = () => db.prepare('SELECT * FROM competitions WHERE id = ?').get(compId);
   const tigers = db.prepare("SELECT id FROM clubs WHERE name = 'Tigers'").get().id;
   for (const first of ['Ana', 'Eve', 'Fay']) {
-    const id = await addFighter(club, { first_name: first, last_name: 'Form', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' });
+    const id = await addFighter(club, { first_name: first, last_name: 'Form', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' });
     assert.ok(enterPoomsae(db, competition(), tigers, 'individual', [db.prepare('SELECT * FROM fighters WHERE id = ?').get(id)]).ok);
   }
   db.prepare("UPDATE poomsae_entries SET status = 'approved'").run();
@@ -3079,7 +3086,7 @@ test('poomsae judges score from their phones by logging in as officials, and the
   const compId = openCompetition(db, { name: 'Judge Cup', events: 'poomsae' });
   const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
   const ids = [];
-  for (const first of ['Ana', 'Eve']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Judo', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' })));
+  for (const first of ['Ana', 'Eve']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Judo', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' })));
   const page = `/club/competitions/${compId}/poomsae`;
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
   const admin = await login(app, 'admin@test.test');
@@ -3179,7 +3186,7 @@ test('poomsae bracket bouts are decided by the judges\' sheets, and freestyle is
   const compId = openCompetition(db, { name: 'Bracket Cup', events: 'poomsae', poomsae_format: 'elimination' });
   const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
   const ids = [];
-  for (const first of ['Ana', 'Eve']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Duel', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' })));
+  for (const first of ['Ana', 'Eve']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Duel', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' })));
   const page = `/club/competitions/${compId}/poomsae`;
   assert.match((await club.get(page)).text, /Freestyle individual[\s\S]*Freestyle team/);
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
@@ -3751,7 +3758,7 @@ test('courts as they free up: a poomsae division loads onto a court as a whole, 
   const compId = openCompetition(db, { name: 'Free Forms', events: 'poomsae' });
   const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
   const ids = [];
-  for (const first of ['Ana', 'Eve', 'Fay']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Free', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '3' })));
+  for (const first of ['Ana', 'Eve', 'Fay']) ids.push(String(await addFighter(club, { first_name: first, last_name: 'Free', gender: 'F', date_of_birth: JUNIOR_DOB, belt_rank: '7' })));
   const page = `/club/competitions/${compId}/poomsae`;
   await post(club, `${page}/enter`, { event: 'individual', fighter_ids: ids }, page);
   const admin = await login(app, 'admin@test.test');
@@ -3836,4 +3843,142 @@ test('logging in returns to the page that asked for it only when the account can
   const admin = request.agent(app);
   await admin.get('/admin/competitions');
   assert.equal((await post(admin, '/login', { email: 'admin@test.test', password: PASSWORD }, '/login')).headers.location, '/admin/competitions');
+});
+
+test('a coach adds an athlete with their card and photo at once, and a duplicate is questioned', async () => {
+  const { db, app } = await setup();
+  const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
+  const send = async (fields, files = {}) => {
+    const req = club.post('/club/fighters').field('_csrf', await csrfFrom(club, '/club/fighters/new'));
+    Object.entries({ first_name: 'Ana', last_name: 'Reyes', gender: 'F', birth_year: '2012', belt_rank: '4', ...fields }).forEach(([k, v]) => req.field(k, v));
+    Object.entries(files).forEach(([k, v]) => req.attach(k, v, `${k}.png`));
+    return req;
+  };
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM fighters').get().n;
+
+  const added = await send({ another: '1' }, { document: CARD_PNG, photo: CARD_PNG });
+  assert.equal(added.headers.location, '/club/fighters/new');
+  assert.equal(db.prepare('SELECT doc_type FROM fighter_documents').get().doc_type, 'grading_card');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fighter_photos').get().n, 1);
+
+  const again = await send({ first_name: ' ana ' });
+  assert.equal(again.status, 400);
+  assert.match(again.text, /already on your athlete list[\s\S]*name="duplicate_ok"/);
+  assert.equal(count(), 1);
+  assert.equal((await send({ duplicate_ok: '1' })).headers.location, '/club');
+  assert.equal(count(), 2);
+
+  // A wrong file saves nothing and keeps what was typed.
+  const wrong = await send({ first_name: 'Bea' }, { document: Buffer.from('not a picture at all') });
+  assert.equal(wrong.status, 400);
+  assert.match(wrong.text, /value="Bea"[\s\S]*Save and add another/);
+  assert.match(wrong.text, /not accepted/);
+  const big = await send({ first_name: 'Bea' }, { document: Buffer.alloc(5 * 1024 * 1024 + 1) });
+  assert.match(big.text, /over the 5 MB limit/);
+  assert.equal(count(), 2);
+});
+
+test('one form enters both events, keeps what failed, suggests the last weight class and can change it', async () => {
+  const { db, app } = await setup();
+  openCompetition(db, { name: 'Earlier', event_date: `${EVENT_YEAR}-11-01`, registration_deadline: `${EVENT_YEAR}-10-01` });
+  const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
+  const rival = await signUpClub(app, 'Dragons', 'dragons@test.test');
+  const ana = { id: await addFighter(club, { date_of_birth: JUNIOR_DOB }) };
+  const bea = { id: await addFighter(club, { first_name: 'Bea', date_of_birth: JUNIOR_DOB }) };
+  const tot = await addFighter(club, { first_name: 'Tot', date_of_birth: TODDLER_DOB });
+  const first = db.prepare('SELECT id FROM competitions').get().id;
+  await post(club, `/club/competitions/${first}/enter`, { fighter_ids: String(ana.id), ...weightField(db, ana, 50) }, `/club/competitions/${first}`);
+
+  const compId = openCompetition(db, { name: 'Both', events: 'both', max_per_club_division: 1 });
+  const page = `/club/competitions/${compId}`;
+  const suggested = (await club.get(page)).text;
+  assert.match(suggested, /Last time: /);
+  assert.match(suggested, /Can&#39;t enter this competition|Can't enter this competition/);
+  assert.ok(suggested.indexOf('Reyes, Tot') > suggested.indexOf("enter this competition ("), 'too young, under their own heading');
+
+  // Ana goes in both; Bea has no weight class, so only her poomsae entry goes in and her tick stays.
+  await post(club, `${page}/enter`, { fighter_ids: [String(ana.id), String(bea.id)], ...weightField(db, ana, 50), poomsae_individual: String(ana.id), poomsae_freestyle_individual: String(bea.id) }, page);
+  const regs = () => db.prepare('SELECT * FROM registrations WHERE competition_id = ?').all(compId);
+  assert.deepEqual(regs().map((r) => r.fighter_id), [ana.id]);
+  assert.deepEqual(db.prepare('SELECT event FROM poomsae_entries WHERE competition_id = ? ORDER BY event').all(compId).map((e) => e.event), ['freestyle_individual', 'individual']);
+  const kept = (await club.get(page)).text;
+  assert.match(kept, /Bea Reyes: Select a weight class/);
+  const tick = new RegExp(`name="fighter_ids" value="${bea.id}"[^>]*checked`);
+  assert.match(kept, tick);
+  assert.doesNotMatch((await club.get(page)).text, tick, 'kept once');
+
+  // Bea changes class without withdrawing; the club's limit still counts, and other clubs can't.
+  const [lighter, heavier] = [weightField(db, bea, 45), weightField(db, bea, 50)].map((f) => Object.values(f)[0]);
+  await post(club, `${page}/enter`, { fighter_ids: String(bea.id), ...weightField(db, bea, 45) }, page);
+  const bRow = () => regs().find((r) => r.fighter_id === bea.id);
+  const change = (agent, id, weight) => post(agent, `${page}/weight-class/${id}`, { weight_class_id: weight }, page);
+  await change(club, bRow().id, heavier);
+  assert.equal(String(bRow().weight_class_id), lighter, "Ana already has the club's one place there");
+  const other = Object.values(weightField(db, bea, 60))[0];
+  assert.equal((await change(rival, bRow().id, other)).status, 404);
+  await change(club, bRow().id, other);
+  assert.equal(String(bRow().weight_class_id), other);
+  assert.equal(bRow().status, 'pending');
+  db.prepare("UPDATE registrations SET status = 'approved' WHERE id = ?").run(bRow().id);
+  await change(club, bRow().id, lighter);
+  assert.equal(String(bRow().weight_class_id), other, 'approved entries stay');
+  assert.ok(tot);
+});
+
+test('without the card requirement, coaches can enter athletes who have no card', async () => {
+  const { db, app } = await setup();
+  db.prepare("INSERT INTO site_settings (key, value) VALUES ('require_document', '0') ON CONFLICT(key) DO UPDATE SET value = '0'").run();
+  const compId = openCompetition(db, { events: 'both' });
+  const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
+  const ana = await addFighter(club, { date_of_birth: JUNIOR_DOB }, { withDocument: false });
+  const page = `/club/competitions/${compId}`;
+  assert.match((await club.get(page)).text, new RegExp(`name="fighter_ids" value="${ana}"`));
+  await post(club, `${page}/enter`, { fighter_ids: String(ana), ...weightField(db, { id: ana }, 50), poomsae_individual: String(ana) }, page);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM registrations').get().n, 1);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_entries').get().n, 1);
+});
+
+test('the organiser chooses which belts enter each event, checked for every member of a pair', async () => {
+  const { db, app } = await setup();
+  const compId = openCompetition(db, { events: 'both' });
+  const page = `/club/competitions/${compId}`;
+  const setupPath = `/admin/competitions/${compId}/setup`;
+  const admin = await login(app, 'admin@test.test');
+  const ages = { age_name: 'Junior', age_min: '15', age_max: '17', age_male: '-45,+45', age_female: '-45,+45', poomsae_name: 'Junior', poomsae_min: '15', poomsae_max: '17' };
+  const belts = () => db.prepare('SELECT no_kyorugi, no_poomsae FROM belt_groups WHERE competition_id = ? AND min_rank IN (4, 5, 7) ORDER BY min_rank').all(compId).map((b) => [b.no_kyorugi, b.no_poomsae]);
+  // New competitions start with kyorugi from Blue and poomsae from Yellow.
+  assert.deepEqual(db.prepare('SELECT no_kyorugi, no_poomsae FROM belt_groups WHERE competition_id = ? ORDER BY min_rank').raw().all(compId), [[1, 1], [1, 0], [1, 0], [0, 0], [0, 0], [0, 0], [0, 0]]);
+
+  // Every event needs a belt; then Blue leaves kyorugi and Red leaves poomsae.
+  const none = await post(admin, setupPath, { ...ages, belt_events: '1', belt_kyorugi: ['7'] }, setupPath);
+  assert.equal(none.status, 400);
+  assert.match(none.text, /Tick at least one belt for poomsae\./);
+  assert.equal((await post(admin, setupPath, { ...ages, belt_events: '1', belt_kyorugi: ['5', '7'], belt_poomsae: ['4', '7'] }, setupPath)).status, 302);
+  assert.deepEqual(belts(), [[1, 0], [0, 1], [0, 0]]);
+  assert.match((await request(app).get(`/competitions/${compId}`)).text, /Blue Belt<\/strong><\/td>\s*<td>No<\/td><td>Yes<\/td>/);
+
+  const club = await signUpClub(app, 'Tigers', 'tigers@test.test');
+  const [blue, red, black] = [await addFighter(club, { first_name: 'Bo', date_of_birth: JUNIOR_DOB, belt_rank: '4' }), await addFighter(club, { first_name: 'Ray', date_of_birth: JUNIOR_DOB, belt_rank: '5' }), await addFighter(club, { first_name: 'Kim', date_of_birth: JUNIOR_DOB, belt_rank: '7' })];
+  const form = (await club.get(page)).text;
+  assert.match(form, /Blue belts can(&#39;|')t enter kyorugi in this competition\./);
+  assert.doesNotMatch(form, new RegExp(`name="fighter_ids" value="${blue}"`));
+  assert.doesNotMatch(form, new RegExp(`name="poomsae_individual" value="${red}"`));
+
+  // Posted anyway, they're refused; a pair's Red member counts though its Black one places it.
+  const weight = db.prepare("SELECT id FROM weight_classes WHERE competition_id = ? AND gender = 'F' LIMIT 1").get(compId).id;
+  await post(club, `${page}/enter`, { fighter_ids: [String(blue), String(red)], [`weight_class_${blue}`]: String(weight), [`weight_class_${red}`]: String(weight), poomsae_individual: [String(blue), String(red)] }, page);
+  assert.deepEqual(db.prepare('SELECT fighter_id FROM registrations').all().map((r) => r.fighter_id), [red]);
+  assert.deepEqual(db.prepare('SELECT fighter_id FROM poomsae_members').all().map((r) => r.fighter_id), [blue]);
+  const pairs = () => db.prepare("SELECT COUNT(*) AS n FROM poomsae_entries WHERE event = 'pair'").get().n;
+  await post(club, `${page}/poomsae/enter`, { event: 'pair', member: [String(red), String(black)] }, page);
+  assert.equal(pairs(), 0);
+  await post(club, `${page}/poomsae/enter`, { event: 'pair', member: [String(blue), String(black)] }, page);
+  assert.equal(pairs(), 1);
+
+  // Locked once clubs enter, and a new draft started from this one copies it.
+  await post(admin, setupPath, { ...ages, belt_events: '1', belt_kyorugi: ['4', '5', '7'], belt_poomsae: ['4', '5', '7'] }, setupPath);
+  assert.deepEqual(belts(), [[1, 0], [0, 1], [0, 0]]);
+  const copy = openCompetition(db, { name: 'Next', events: 'both' });
+  copyCompetitionSetup(db, compId, copy);
+  assert.deepEqual(db.prepare('SELECT no_kyorugi, no_poomsae FROM belt_groups WHERE competition_id = ? AND min_rank IN (4, 5, 7) ORDER BY min_rank').all(copy).map((b) => [b.no_kyorugi, b.no_poomsae]), belts());
 });

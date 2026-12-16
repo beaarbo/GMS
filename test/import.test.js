@@ -35,7 +35,7 @@ test('preview finds the header, skips invalid rows and duplicates', () => {
     ['Cruz', 'Ben', 'male', '24/03/2011', 'blue belt'],
     ['cruz', 'ben', 'M', '2011-03-24', 'Blue'],
     ['Lim', 'Kai', 'M', '2010-01-01', 'Red'],
-    ['', 'Zed', 'X', 'never', 'Green'],
+    ['', 'Zed', 'X', 'never', 'Purple'],
   ];
   const { entries, ready } = previewImport(rows, {
     todayIso: TODAY,
@@ -46,7 +46,7 @@ test('preview finds the header, skips invalid rows and duplicates', () => {
   assert.equal(entries[2].duplicate, true);
   assert.equal(entries[3].duplicate, true);
   assert.equal(entries[4].errors.length, 4);
-  assert.deepEqual(ready[1], { first_name: 'Ben', last_name: 'Cruz', gender: 'M', date_of_birth: '2011-01-01', belt_rank: 1 });
+  assert.deepEqual(ready[1], { first_name: 'Ben', last_name: 'Cruz', gender: 'M', date_of_birth: '2011-01-01', belt_rank: 4 });
 });
 
 test('preview explains a missing column or an unusable file', async () => {
@@ -100,7 +100,7 @@ test('a coach imports athletes from a spreadsheet after a preview', async () => 
     ['First name', 'Last name', 'Gender', 'Year of birth', 'Belt'],
     ['Ana', 'Reyes', 'F', { value: new Date(Date.UTC(2012, 2, 24)), type: Date, format: 'dd/mm/yyyy' }, 'Black'],
     ['Ben', 'Cruz', 'M', 2011, 'Blue'],
-    ['Zed', '', 'X', '', 'Green'],
+    ['Zed', '', 'X', '', 'Purple'],
   ]).toBuffer();
   const preview = await upload(agent, sheet, 'roster.xlsx');
   assert.equal(preview.status, 200);
@@ -114,8 +114,8 @@ test('a coach imports athletes from a spreadsheet after a preview', async () => 
   assert.equal(done.status, 302);
   const saved = db.prepare('SELECT club_id, first_name, date_of_birth, belt_rank FROM fighters ORDER BY first_name').all();
   assert.deepEqual(saved, [
-    { club_id: clubId, first_name: 'Ana', date_of_birth: '2012-01-01', belt_rank: 3 },
-    { club_id: clubId, first_name: 'Ben', date_of_birth: '2011-01-01', belt_rank: 1 },
+    { club_id: clubId, first_name: 'Ana', date_of_birth: '2012-01-01', belt_rank: 7 },
+    { club_id: clubId, first_name: 'Ben', date_of_birth: '2011-01-01', belt_rank: 4 },
   ]);
   const log = db.prepare("SELECT summary FROM activity_log WHERE action = 'athlete.imported'").get();
   assert.match(log.summary, /Imported 2 athletes into Tigers/);

@@ -14,7 +14,7 @@
     <% } %>
   <% } else { %>
     <p><span class="badge rejected"><%= t('Not uploaded') %></span></p>
-    <p class="sub"><%= t("This athlete can't enter a competition until their {document} is uploaded.", { document: t(label) }) %></p>
+    <% if (site.requireDocument) { %><p class="sub"><%= t("This athlete can't enter a competition until their {document} is uploaded.", { document: t(label) }) %></p><% } %>
   <% } %>
 
   <% if (locked) { %>
@@ -24,7 +24,7 @@
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="field">
         <label for="document"><%= document ? t('Replace with a new file') : t('Choose a photo or scan of the {document}', { document: t(label) }) %></label>
-        <input id="document" name="document" type="file" accept="<%= { any: 'image/jpeg,image/png,image/webp,application/pdf', images: 'image/jpeg,image/png,image/webp', pdf: 'application/pdf' }[site.documentTypes] %>" required>
+        <input id="document" name="document" type="file" accept="<%= { any: 'image/jpeg,image/png,image/webp,application/pdf', images: 'image/jpeg,image/png,image/webp', pdf: 'application/pdf' }[site.documentTypes] %>" data-shrink-photo="2097152" data-shrink-side="2400" required>
         <p class="hint"><%= t('{types}, up to 5 MB. Only your club and the organisers can see it.', { types: t({ any: 'JPG, PNG, WebP or PDF', images: 'JPG, PNG or WebP', pdf: 'PDF' }[site.documentTypes]) }) %></p>
       </div>
       <div class="actions">

@@ -60,8 +60,8 @@ test('WT age groups: each family of events has its own, and freestyle is ranked 
   assert.deepEqual(ageGroupsFor(old, 'freestyle_pair'), old, 'competitions without families use their groups for everything');
   const groups = DEFAULT_POOMSAE_AGE_GROUPS.map((g, i) => ({ ...g, id: i + 1 }));
   const competition = { event_date: '2027-03-01', age_basis: 'year' };
-  const athlete = { id: 1, date_of_birth: '1992-05-01', gender: 'F', belt_rank: 3 };
-  const belts = [{ id: 1, name: 'Black', min_rank: 1, max_rank: 3 }];
+  const athlete = { id: 1, date_of_birth: '1992-05-01', gender: 'F', belt_rank: 7 };
+  const belts = [{ id: 1, name: 'Black', min_rank: 1, max_rank: 7 }];
   assert.equal(placeEntry({ event: 'individual', members: [athlete], competition, ageGroups: groups, beltGroups: belts }).ageGroup.name, 'U40');
   assert.equal(placeEntry({ event: 'freestyle_individual', members: [athlete], competition, ageGroups: groups, beltGroups: belts }).ageGroup.name, 'Over 17');
   assert.equal(placeEntry({ event: 'pair', members: [athlete], competition, ageGroups: groups, beltGroups: belts, checkSize: false }).ageGroup.name, 'U50');

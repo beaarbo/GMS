@@ -62,9 +62,9 @@ test('invalid weight limits are reported', () => {
   assert.ok(parseWeightLimits('-45,+45,-50').errors.length > 0, 'open class not last');
 });
 
-test('the default template is valid with exactly Blue, Red and Black belt groups', () => {
+test('the default template is valid with one group for each of the seven belts', () => {
   assert.deepEqual(validateSetup({ ageGroups: DEFAULT_AGE_GROUPS, beltGroups: DEFAULT_BELT_GROUPS }), []);
-  assert.deepEqual(BELTS.map((b) => findBeltGroup(DEFAULT_BELT_GROUPS, b.rank).name), ['Blue Belt', 'Red Belt', 'Black Belt']);
+  assert.deepEqual(BELTS.map((b) => findBeltGroup(DEFAULT_BELT_GROUPS, b.rank).name), ['White Belt', 'Yellow Belt', 'Green Belt', 'Blue Belt', 'Red Belt', 'Poom Belt', 'Black Belt']);
 });
 
 test('overlapping age and belt groups are rejected', () => {

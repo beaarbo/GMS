@@ -1,9 +1,10 @@
 const express = require('express');
-const { BELTS, GENDERS, isValidDate, competitionAge, divisionOptions, formatEventDates } = require('../divisions');
+const { BELTS, beltName, GENDERS, isValidDate, competitionAge, divisionOptions, formatEventDates } = require('../divisions');
 const {
   today,
   isRegistrationOpen,
   enterFighter,
+  changeWeightClass,
   hasActiveRegistration,
   loadDivisionSetup,
   loadBoutList,
@@ -45,7 +46,7 @@ const { sheet, sendXlsx } = require('../exports');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const bcrypt = require('bcryptjs');
 const { clean, toArray, requireRole, notFound, wrap, readWhatsapp, readFighter } = require('./helpers');
-const { COLUMNS, MAX_IMPORT_ROWS, ImportError, readRows, previewImport, templateXlsx, templateCsv } = require('../athleteImport');
+const { COLUMNS, MAX_IMPORT_ROWS, ImportError, readRows, previewImport, duplicateKey, templateXlsx, templateCsv } = require('../athleteImport');
 
 const router = express.Router();
 router.use(requireRole('coach'));
@@ -85,27 +86,52 @@ router.get('/', (req, res) => {
   });
 });
 
-// From an entry page (?back=), the new athlete's card upload returns there.
-router.get('/fighters/new', (req, res) => {
-  res.render('club/fighter_form', { title: 'Add athlete', fighter: {}, errors: [], action: '/club/fighters', back: entryPageBack(req.query.back) });
-});
+// Add an athlete: their details, card and photo on one form; the card and photo can come
+// later. From an entry page (?back=) it returns there. Nothing is saved until all of it is right.
+function newFighterPage(req, res, { status = 200, fighter = {}, errors = [], duplicate = false, back }) {
+  return res.status(status).render('club/fighter_form', { title: 'Add athlete', fighter, errors, duplicate, action: '/club/fighters', withFiles: true, back: entryPageBack(back) });
+}
+
+router.get('/fighters/new', (req, res) => newFighterPage(req, res, { back: req.query.back }));
 
 router.post('/fighters', (req, res) => {
+  const { db } = req.app.locals;
   const { values, errors } = readFighter(req.body);
-  if (errors.length > 0) {
-    return res.status(400).render('club/fighter_form', { title: 'Add athlete', fighter: values, errors, action: '/club/fighters', back: entryPageBack(req.body.back) });
+  const file = (field) => ((req.files || {})[field] || [])[0];
+  const [card, photo] = [file('document'), file('photo')];
+  if (req.uploadError) errors.push(req.uploadError);
+  const cardProblem = card && documentProblem(req, card.buffer);
+  if (cardProblem) errors.push(cardProblem);
+  if (photo && !detectPhotoType(photo.buffer)) errors.push('That file type is not accepted. Upload a JPG or PNG photo.');
+  else if (photo && photo.size > MAX_ICON_BYTES) errors.push('That photo is over the 1 MB limit.');
+  // The same rule as the spreadsheet import, but two athletes can share a name and year.
+  const duplicate = errors.length === 0 && !req.body.duplicate_ok && clubAthletes(req).some((a) => duplicateKey(a) === duplicateKey(values));
+  if (errors.length > 0 || duplicate) {
+    if (card || photo) errors.push('Choose the card and photo again before saving: they were not kept.');
+    return newFighterPage(req, res, { status: 400, fighter: values, errors, duplicate, back: req.body.back });
   }
-  const { lastInsertRowid: fighterId } = req.app.locals.db
-    .prepare(
-      `INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank)
-       VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank)`
-    )
-    .run({ ...values, club_id: req.user.club_id });
-  req.logActivity('athlete.added', `Added ${values.first_name} ${values.last_name} to ${req.user.club_name}`);
+
+  const name = `${values.first_name} ${values.last_name}`;
   const label = documentLabel(documentTypeFor(values.belt_rank));
-  req.flash('success', req.t('{name} added. Now upload their {document}, which they need to enter competitions.', { name: `${values.first_name} ${values.last_name}`, document: req.t(label) }));
+  db.transaction(() => {
+    const { lastInsertRowid: id } = db
+      .prepare(
+        `INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank)
+         VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank)`
+      )
+      .run({ ...values, club_id: req.user.club_id });
+    if (card) saveFighterDocument(db, { id, belt_rank: values.belt_rank }, { data: card.buffer, contentType: acceptedDocument(card.buffer, req.site.documentTypes).contentType, userId: req.user.id });
+    if (photo) saveFighterPhoto(db, id, { data: photo.buffer, contentType: detectPhotoType(photo.buffer).contentType, userId: req.user.id });
+  })();
+  req.logActivity('athlete.added', `Added ${name} to ${req.user.club_name}`);
+  if (card) req.logActivity('document.uploaded', `Uploaded the ${label} for ${name} (${req.user.club_name})`);
+  if (photo) req.logActivity('athlete.photo', `Uploaded a photo of ${name} (${req.user.club_name})`);
+  req.flash('success', card || !req.site.requireDocument
+    ? req.t('{name} added.', { name })
+    : req.t('{name} added. Upload their {document} before you enter them in a competition.', { name, document: req.t(label) }));
   const back = entryPageBack(req.body.back);
-  return res.redirect(`/club/fighters/${fighterId}/document${back ? `?back=${encodeURIComponent(back)}` : ''}`);
+  if (req.body.another) return res.redirect(`/club/fighters/new${back ? `?back=${encodeURIComponent(back)}` : ''}`);
+  return res.redirect(back || '/club');
 });
 
 function iconPage(req, res, status = 200, error = null) {
@@ -288,7 +314,7 @@ router.post('/fighters/import/confirm', (req, res) => {
   }
   const rows = [
     COLUMNS.map((c) => c.title),
-    ...submitted.map((a) => [a && a.first_name, a && a.last_name, a && a.gender, a && a.date_of_birth, a && String(a.belt_rank)].map((v) => (typeof v === 'string' ? v : ''))),
+    ...submitted.map((a) => [a && a.first_name, a && a.last_name, a && a.gender, a && a.date_of_birth, a && beltName(a.belt_rank)].map((v) => (typeof v === 'string' ? v : ''))),
   ];
   let ready;
   try {
@@ -326,6 +352,12 @@ function documentLocked(db, fighterId) {
 // coach can enter the athlete straight away, else the athlete list. Only club entry
 // pages are accepted, so the value can't send anyone elsewhere.
 const entryPageBack = (value) => (/^\/club\/competitions\/\d+(\/poomsae)?$/.test(String(value || '')) ? value : null);
+
+// What's wrong with a card file, or null.
+function documentProblem(req, buffer) {
+  if (!acceptedDocument(buffer, req.site.documentTypes)) return `That file type is not accepted. Upload ${acceptedDocumentText(req.site.documentTypes)}.`;
+  return cardPictureProblem(buffer);
+}
 
 function documentPage(req, res, fighter, status = 200, error = null) {
   const document = getFighterDocument(req.app.locals.db, fighter.id);
@@ -487,12 +519,10 @@ router.post('/fighters/:id(\\d+)/document', (req, res) => {
   }
   if (req.uploadError) return documentPage(req, res, fighter, 400, req.uploadError);
   if (!req.file) return documentPage(req, res, fighter, 400, 'Choose a file to upload.');
-  const type = acceptedDocument(req.file.buffer, req.site.documentTypes);
-  if (!type) return documentPage(req, res, fighter, 400, `That file type is not accepted. Upload ${acceptedDocumentText(req.site.documentTypes)}.`);
-  const small = cardPictureProblem(req.file.buffer);
-  if (small) return documentPage(req, res, fighter, 400, small);
+  const problem = documentProblem(req, req.file.buffer);
+  if (problem) return documentPage(req, res, fighter, 400, problem);
 
-  saveFighterDocument(db, fighter, { data: req.file.buffer, contentType: type.contentType, userId: req.user.id });
+  saveFighterDocument(db, fighter, { data: req.file.buffer, contentType: acceptedDocument(req.file.buffer, req.site.documentTypes).contentType, userId: req.user.id });
   const label = documentLabel(documentTypeFor(fighter.belt_rank));
   req.logActivity('document.uploaded', `Uploaded the ${label} for ${fighter.first_name} ${fighter.last_name} (${req.user.club_name})`);
   const saved = req.t('{document} saved for {name}.', { document: req.t(label), name: `${fighter.first_name} ${fighter.last_name}` });
@@ -582,85 +612,187 @@ function competitionForClub(req) {
   return competition && competition.status !== 'draft' ? competition : null;
 }
 
-router.get('/competitions/:id(\\d+)', (req, res) => {
+const entryPath = (competition) => `/club/competitions/${competition.id}`;
+
+// What the coach ticked and chose, kept through the redirect when something couldn't be
+// entered, so the page comes back as they left it. Read once. `ticks` are only the failed ones.
+function keepChoices(req, competition, choices) {
+  const weights = Object.fromEntries(Object.entries(req.body).filter(([key, value]) => /^weight_class_\d+$/.test(key) && value).map(([key, value]) => [key.slice(13), String(value)]));
+  req.session.entryChoices = { competition: competition.id, weights, ticks: {}, members: {}, ...choices };
+}
+
+function takeChoices(req, competition) {
+  const kept = req.session.entryChoices;
+  if (kept) delete req.session.entryChoices;
+  return kept && kept.competition === competition.id ? kept : { weights: {}, ticks: {}, members: {} };
+}
+
+// The club's weight class for each athlete at their latest other competition.
+function lastWeights(db, clubId, competition) {
+  return new Map(
+    db.prepare(
+      `SELECT r.fighter_id, w.label FROM registrations r
+       JOIN weight_classes w ON w.id = r.weight_class_id JOIN competitions c ON c.id = r.competition_id
+       WHERE r.club_id = ? AND r.competition_id != ? AND r.status != 'rejected' ORDER BY c.event_date, c.id`
+    ).all(clubId, competition.id).map((r) => [r.fighter_id, r.label])
+  );
+}
+
+const SINGLES = ['individual', 'freestyle_individual'];
+
+// The entry page: both events on one form, then pairs and teams, then the club's entries.
+// The older /poomsae address shows the same page.
+router.get(['/competitions/:id(\\d+)', '/competitions/:id(\\d+)/poomsae'], (req, res) => {
   const { db } = req.app.locals;
   const competition = competitionForClub(req);
-  if (!competition) return notFound(res);
-  if (!hasKyorugi(competition)) return res.redirect(`/club/competitions/${competition.id}/poomsae`);
+  if (!competition || (req.path.endsWith('/poomsae') && !hasPoomsae(competition))) return notFound(res);
+  const clubId = req.user.club_id;
+  const kyorugi = hasKyorugi(competition);
+  const poomsae = hasPoomsae(competition);
 
   const registrations = db
     .prepare(`${REGISTRATION_SELECT} WHERE r.competition_id = ? AND r.club_id = ? ORDER BY f.last_name, f.first_name`)
-    .all(competition.id, req.user.club_id);
+    .all(competition.id, clubId);
   const setup = loadDivisionSetup(db, competition.id);
+  const entries = poomsae ? listPoomsaeEntries(db, competition.id, { clubId }) : [];
+  const events = poomsae ? Object.keys(POOMSAE_EVENTS) : [];
+  const kept = takeChoices(req, competition);
+  const last = lastWeights(db, clubId, competition);
   const active = new Set(registrations.filter((r) => r.status !== 'rejected').map((r) => r.fighter_id));
-  const available = db
-    .prepare('SELECT * FROM fighters WHERE club_id = ? AND archived_at IS NULL ORDER BY last_name, first_name')
-    .all(req.user.club_id)
-    .filter((f) => !active.has(f.id))
-    .map((f) => ({
-      ...f,
-      age: competitionAge(f.date_of_birth, competition.event_date, competition.age_basis),
-      options: divisionOptions({ fighter: f, competition, ...setup }),
-      lastClassId: (registrations.find((r) => r.fighter_id === f.id) || {}).weight_class_id,
-      hasDocument: Boolean(db.prepare('SELECT 1 FROM fighter_documents WHERE fighter_id = ?').get(f.id)),
-    }));
+  const inEvent = Object.fromEntries(events.map((event) => [event, new Set(entries.filter((e) => e.event === event && e.status !== 'rejected').flatMap((e) => e.athletes.map((a) => a.id)))]));
+  const athletes = db
+    .prepare(
+      `SELECT f.*, EXISTS (SELECT 1 FROM fighter_documents d WHERE d.fighter_id = f.id) AS has_document
+       FROM fighters f WHERE f.club_id = ? AND f.archived_at IS NULL ORDER BY f.last_name, f.first_name`
+    )
+    .all(clubId)
+    .map((f) => {
+      const options = kyorugi ? divisionOptions({ fighter: f, competition, ...setup }) : { ok: false };
+      // Where they stand in each event they could enter alone: entered, open, or why not.
+      const state = {};
+      if (kyorugi) state.kyorugi = active.has(f.id) ? { entered: true } : { open: options.ok, error: options.error };
+      (poomsae ? SINGLES : []).forEach((event) => {
+        const fit = placeEntry({ event, members: [f], competition, ageGroups: setup.poomsaeAgeGroups, beltGroups: setup.beltGroups });
+        state[event] = inEvent[event].has(f.id) ? { entered: true } : { open: fit.ok, error: fit.error };
+      });
+      const states = Object.values(state);
+      const needsCard = req.site.requireDocument && !f.has_document;
+      const group = states.some((s) => s.open) ? (needsCard ? 'card' : 'ready') : states.some((s) => s.entered) ? 'entered' : 'unfit';
+      const classes = options.ok ? options.classes : [];
+      const lastClass = classes.find((c) => c.label === last.get(f.id));
+      const refused = registrations.find((r) => r.fighter_id === f.id) || {};
+      return {
+        ...f,
+        age: competitionAge(f.date_of_birth, competition.event_date, competition.age_basis),
+        state,
+        group,
+        needsCard,
+        classes,
+        lastClass,
+        classId: Number(kept.weights[f.id]) || refused.weight_class_id || (lastClass && lastClass.id),
+      };
+    });
+
+  // Places need every club's scores, but only this club's entries are listed. Like
+  // the kyorugi bout list, the orders and brackets of the club's divisions show
+  // once the admin publishes them.
+  const everyone = poomsae ? listPoomsaeEntries(db, competition.id) : [];
+  const divisions = poomsae ? poomsaeDivisions(everyone, competition, loadPoomsaeBrackets(db, competition.id, everyone), loadPoomsaeSettings(db, competition.id)) : [];
+  const divisionOf = new Map(divisions.flatMap((d) => d.entries.map((e) => [e.id, d])));
+  const ranked = new Map(divisions.flatMap((d) => d.entries).map((e) => [e.id, e]));
 
   return res.render('club/enter', {
     title: competition.name,
     competition,
-    registrations,
+    kyorugi,
+    poomsae,
+    singles: poomsae ? SINGLES : [],
+    athletes,
+    kept,
+    registrations: registrations.map((r) => ({ ...r, classes: (athletes.find((a) => a.id === r.fighter_id) || { classes: [] }).classes })),
     // Pending entries held up by a card the organiser hasn't checked yet.
     cardWaiting: req.site.requireDocument ? uncheckedCards(db, registrations.filter((r) => r.status === 'pending').map((r) => r.fighter_id)) : new Set(),
-    available,
+    // Who can still be picked for each pair and team.
+    free: Object.fromEntries(events.filter((event) => !SINGLES.includes(event)).map((event) => [event, athletes.filter((a) => !a.needsCard && !inEvent[event].has(a.id)
+      && placeEntry({ event, members: [a], competition, ageGroups: setup.poomsaeAgeGroups, beltGroups: setup.beltGroups, checkSize: false }).ok)])),
+    entries: entries.map((e) => {
+      const division = divisionOf.get(e.id);
+      return { ...e, result: division ? entryResult(ranked.get(e.id), division) : '' };
+    }),
+    pages: poomsae ? poomsaeBoutList(db, competition, { clubId, published: true }) : [],
     open: isRegistrationOpen(competition),
   });
 });
 
-router.post('/competitions/:id(\\d+)/enter', (req, res) => {
+// Enters the ticked athletes in kyorugi. Returns the ids that couldn't be entered, each with a message.
+function enterKyorugi(req, competition, ids) {
   const { db } = req.app.locals;
-  const competition = competitionForClub(req);
-  if (!competition) return notFound(res);
-  const back = `/club/competitions/${competition.id}`;
-
-  if (!isRegistrationOpen(competition)) {
-    req.flash('error', 'Registration for this competition is closed.');
-    return res.redirect(back);
-  }
-
-  const fighterIds = toArray(req.body.fighter_ids);
-  if (fighterIds.length === 0) {
-    req.flash('error', 'Select at least one athlete.');
-    return res.redirect(back);
-  }
-
-  let entered = 0;
+  const failed = [];
   const approved = [];
-  fighterIds.forEach((id) => {
+  let entered = 0;
+  ids.forEach((id) => {
     const fighter = ownFighter(req, id);
     if (!fighter) return;
+    const name = `${fighter.first_name} ${fighter.last_name}`;
     const result = enterFighter(db, competition, fighter, req.body[`weight_class_${fighter.id}`]);
-    if (result.ok) {
-      entered += 1;
-      req.logActivity(
-        'registration.entered',
-        `Entered ${fighter.first_name} ${fighter.last_name} (${req.user.club_name}) in ${result.placement.weightClass.label}: ${competition.name}`,
-        competition.id
-      );
-      if (approvesOnEntry(req, competition, [fighter.id])) {
-        const reg = db.prepare("SELECT id FROM registrations WHERE competition_id = ? AND fighter_id = ? AND status = 'pending'").get(competition.id, fighter.id);
-        db.prepare("UPDATE registrations SET status = 'approved', review_note = '', reviewed_at = datetime('now'), card_problem = 0 WHERE id = ?").run(reg.id);
-        req.logActivity('registration.auto_approved', `Approved ${fighter.first_name} ${fighter.last_name} (${req.user.club_name}) on entry, as their card is checked: ${competition.name}`, competition.id);
-        approved.push(reg.id);
-      }
-    } else {
-      req.flash('error', `${fighter.first_name} ${fighter.last_name}: ${req.t(result.error)}`);
+    if (!result.ok) {
+      failed.push(fighter.id);
+      req.flash('error', `${name}: ${req.t(result.error)}`);
+      return;
+    }
+    entered += 1;
+    req.logActivity('registration.entered', `Entered ${name} (${req.user.club_name}) in ${result.placement.weightClass.label}: ${competition.name}`, competition.id);
+    if (approvesOnEntry(req, competition, [fighter.id])) {
+      const reg = db.prepare("SELECT id FROM registrations WHERE competition_id = ? AND fighter_id = ? AND status = 'pending'").get(competition.id, fighter.id);
+      db.prepare("UPDATE registrations SET status = 'approved', review_note = '', reviewed_at = datetime('now'), card_problem = 0 WHERE id = ?").run(reg.id);
+      req.logActivity('registration.auto_approved', `Approved ${name} (${req.user.club_name}) on entry, as their card is checked: ${competition.name}`, competition.id);
+      approved.push(reg.id);
     }
   });
   notifyRegistrationDecisions(req.app.locals.notify, competition, approved, 'approved');
   const waiting = entered - approved.length;
   if (approved.length > 0) req.flash('success', approved.length === 1 ? req.t('1 athlete approved straight away: card already checked.') : req.t('{n} athletes approved straight away: card already checked.', { n: approved.length }));
   if (waiting > 0) req.flash('success', waiting === 1 ? req.t('1 athlete submitted for approval.') : req.t('{n} athletes submitted for approval.', { n: waiting }));
-  return res.redirect(back);
+  return failed;
+}
+
+// The entry form: athletes ticked for kyorugi and for poomsae on their own, sent together.
+router.post('/competitions/:id(\\d+)/enter', (req, res) => {
+  const competition = competitionForClub(req);
+  if (!competition) return notFound(res);
+  if (!isRegistrationOpen(competition)) {
+    req.flash('error', 'Registration for this competition is closed.');
+    return res.redirect(entryPath(competition));
+  }
+  const picked = { kyorugi: hasKyorugi(competition) ? toArray(req.body.fighter_ids) : [] };
+  SINGLES.forEach((event) => { picked[event] = hasPoomsae(competition) ? toArray(req.body[`poomsae_${event}`]) : []; });
+  if (Object.values(picked).every((ids) => ids.length === 0)) {
+    req.flash('error', 'Select at least one athlete.');
+    keepChoices(req, competition, {});
+    return res.redirect(entryPath(competition));
+  }
+  const ticks = { kyorugi: enterKyorugi(req, competition, picked.kyorugi) };
+  SINGLES.forEach((event) => { ticks[event] = enterPoomsaeGroups(req, competition, event, picked[event].map((id) => [id])).flat().map(Number); });
+  if (Object.values(ticks).some((ids) => ids.length > 0)) keepChoices(req, competition, { ticks });
+  return res.redirect(entryPath(competition));
+});
+
+// Another weight class for an entry still waiting for approval, instead of withdrawing it.
+router.post('/competitions/:id(\\d+)/weight-class/:regId(\\d+)', (req, res) => {
+  const { db } = req.app.locals;
+  const competition = competitionForClub(req);
+  const reg = competition && db.prepare('SELECT fighter_id FROM registrations WHERE id = ? AND competition_id = ? AND club_id = ?').get(req.params.regId, competition.id, req.user.club_id);
+  const fighter = reg && ownFighter(req, reg.fighter_id);
+  if (!fighter) return notFound(res);
+  const name = `${fighter.first_name} ${fighter.last_name}`;
+  const result = isRegistrationOpen(competition) ? changeWeightClass(db, competition, fighter, req.body.weight_class_id) : { ok: false, error: 'Registration for this competition is closed.' };
+  if (result.ok) {
+    req.logActivity('registration.weight_class', `Moved ${name} (${req.user.club_name}) to ${result.placement.weightClass.label}: ${competition.name}`, competition.id);
+    req.flash('success', req.t('{name} is now in {weight}.', { name, weight: result.placement.weightClass.label }));
+  } else {
+    req.flash('error', `${name}: ${req.t(result.error)}`);
+  }
+  return res.redirect(entryPath(competition));
 });
 
 router.post('/competitions/:id(\\d+)/withdraw/:regId(\\d+)', (req, res) => {
@@ -687,55 +819,10 @@ router.post('/competitions/:id(\\d+)/withdraw/:regId(\\d+)', (req, res) => {
   return res.redirect(`/club/competitions/${req.params.id}`);
 });
 
-const poomsaePath = (competition) => `/club/competitions/${competition.id}/poomsae`;
-
 function poomsaeCompetition(req) {
   const competition = competitionForClub(req);
   return competition && hasPoomsae(competition) ? competition : null;
 }
-
-router.get('/competitions/:id(\\d+)/poomsae', (req, res) => {
-  const { db } = req.app.locals;
-  const competition = poomsaeCompetition(req);
-  if (!competition) return notFound(res);
-  const setup = loadDivisionSetup(db, competition.id);
-  const athletes = db
-    .prepare(
-      `SELECT f.*, EXISTS (SELECT 1 FROM fighter_documents d WHERE d.fighter_id = f.id) AS has_document
-       FROM fighters f WHERE f.club_id = ? AND f.archived_at IS NULL ORDER BY f.last_name, f.first_name`
-    )
-    .all(req.user.club_id)
-    .map((f) => ({
-      ...f,
-      age: competitionAge(f.date_of_birth, competition.event_date, competition.age_basis),
-      fits: placeEntry({ event: 'individual', members: [f], competition, ageGroups: setup.poomsaeAgeGroups, beltGroups: setup.beltGroups }),
-      fitsFor: Object.fromEntries(Object.keys(POOMSAE_EVENTS).map((event) => [event, placeEntry({ event, members: [f], competition, ageGroups: setup.poomsaeAgeGroups, beltGroups: setup.beltGroups, checkSize: false })])),
-    }));
-  const entries = listPoomsaeEntries(db, competition.id, { clubId: req.user.club_id });
-  // Places need every club's scores, but only this club's entries are listed. Like
-  // the kyorugi bout list, the orders and brackets of the club's divisions show
-  // once the admin publishes them.
-  const everyone = listPoomsaeEntries(db, competition.id);
-  const divisions = poomsaeDivisions(everyone, competition, loadPoomsaeBrackets(db, competition.id, everyone), loadPoomsaeSettings(db, competition.id));
-  const divisionOf = new Map(divisions.flatMap((d) => d.entries.map((e) => [e.id, d])));
-  const ranked = new Map(divisions.flatMap((d) => d.entries).map((e) => [e.id, e]));
-  const inEvent = (event) => new Set(entries.filter((e) => e.event === event && e.status !== 'rejected').flatMap((e) => e.athletes.map((a) => a.id)));
-  return res.render('club/poomsae', {
-    title: `${competition.name}: poomsae`,
-    competition,
-    athletes,
-    free: Object.fromEntries(Object.keys(POOMSAE_EVENTS).map((event) => {
-      const taken = inEvent(event);
-      return [event, athletes.filter((a) => a.has_document && a.fitsFor[event].ok && !taken.has(a.id))];
-    })),
-    entries: entries.map((e) => {
-      const division = divisionOf.get(e.id);
-      return { ...e, result: division ? entryResult(ranked.get(e.id), division) : '' };
-    }),
-    pages: poomsaeBoutList(db, competition, { clubId: req.user.club_id, published: true }),
-    open: isRegistrationOpen(competition),
-  });
-});
 
 router.get('/competitions/:id(\\d+)/poomsae.pdf', (req, res) => {
   const { db } = req.app.locals;
@@ -748,42 +835,30 @@ router.get('/competitions/:id(\\d+)/poomsae.pdf', (req, res) => {
   return writeBoutListPdf(res, { competition, divisions: pages, dateLabel: formatEventDates(getEventDates(db, competition.id)) });
 });
 
-router.post('/competitions/:id(\\d+)/poomsae/enter', (req, res) => {
+// Enters each group of athletes (one for an individual, more for a pair or team) in a
+// poomsae event. Returns the groups that couldn't be entered, each with a message.
+function enterPoomsaeGroups(req, competition, event, groups) {
   const { db } = req.app.locals;
-  const competition = poomsaeCompetition(req);
-  if (!competition) return notFound(res);
-  if (!isRegistrationOpen(competition)) {
-    req.flash('error', 'Registration for this competition is closed.');
-    return res.redirect(poomsaePath(competition));
-  }
-  const event = POOMSAE_EVENTS[req.body.event] ? req.body.event : null;
-  if (!event) return notFound(res);
-  // Individuals are ticked in a list, each its own entry. A pair or team is one entry.
-  const groups = POOMSAE_EVENTS[event].size === 1
-    ? toArray(req.body.fighter_ids).map((id) => [id])
-    : [toArray(req.body.member).filter(Boolean)];
-  if (groups.length === 0 || groups[0].length === 0) {
-    req.flash('error', POOMSAE_EVENTS[event].size === 1 ? 'Select at least one athlete.' : `Choose the athletes for the ${POOMSAE_EVENTS[event].label.toLowerCase()}.`);
-    return res.redirect(poomsaePath(competition));
-  }
-  let entered = 0;
+  const failed = [];
   const approved = [];
+  let entered = 0;
   groups.forEach((ids) => {
     const fighters = ids.map((id) => ownFighter(req, id));
     if (fighters.some((f) => !f)) return;
     const result = enterPoomsae(db, competition, req.user.club_id, event, fighters);
     const names = fighters.map((f) => `${f.first_name} ${f.last_name}`).join(', ');
-    if (result.ok) {
-      entered += 1;
-      req.logActivity('poomsae.entered', `Entered ${names} (${req.user.club_name}) in poomsae ${event}: ${competition.name}`, competition.id);
-      // A pair or team only when every athlete in it has a checked card.
-      if (approvesOnEntry(req, competition, fighters.map((f) => f.id))) {
-        db.prepare("UPDATE poomsae_entries SET status = 'approved', review_note = '', reviewed_at = datetime('now'), card_problem = 0 WHERE id = ?").run(result.id);
-        req.logActivity('poomsae.auto_approved', `Approved the poomsae ${event} entry of ${names} (${req.user.club_name}) on entry, as their cards are checked: ${competition.name}`, competition.id);
-        approved.push(getPoomsaeEntry(db, competition.id, result.id));
-      }
-    } else {
+    if (!result.ok) {
+      failed.push(ids);
       req.flash('error', `${names || req.t(POOMSAE_EVENTS[event].label)}: ${req.t(result.error)}`);
+      return;
+    }
+    entered += 1;
+    req.logActivity('poomsae.entered', `Entered ${names} (${req.user.club_name}) in poomsae ${event}: ${competition.name}`, competition.id);
+    // A pair or team only when every athlete in it has a checked card.
+    if (approvesOnEntry(req, competition, fighters.map((f) => f.id))) {
+      db.prepare("UPDATE poomsae_entries SET status = 'approved', review_note = '', reviewed_at = datetime('now'), card_problem = 0 WHERE id = ?").run(result.id);
+      req.logActivity('poomsae.auto_approved', `Approved the poomsae ${event} entry of ${names} (${req.user.club_name}) on entry, as their cards are checked: ${competition.name}`, competition.id);
+      approved.push(getPoomsaeEntry(db, competition.id, result.id));
     }
   });
   notifyPoomsaeDecisions(req.app.locals.notify, competition, approved, 'approved');
@@ -792,7 +867,29 @@ router.post('/competitions/:id(\\d+)/poomsae/enter', (req, res) => {
   const n = (count, one, many) => (count === 1 ? req.t(one, { event: label }) : req.t(many, { event: label, n: count }));
   if (approved.length > 0) req.flash('success', n(approved.length, '1 {event} entry approved straight away: cards already checked.', '{n} {event} entries approved straight away: cards already checked.'));
   if (waiting > 0) req.flash('success', n(waiting, '1 {event} entry submitted for approval.', '{n} {event} entries submitted for approval.'));
-  return res.redirect(poomsaePath(competition));
+  return failed;
+}
+
+// One poomsae event: a pair or team picked from the lists, or individuals by id.
+router.post('/competitions/:id(\\d+)/poomsae/enter', (req, res) => {
+  const competition = poomsaeCompetition(req);
+  if (!competition) return notFound(res);
+  if (!isRegistrationOpen(competition)) {
+    req.flash('error', 'Registration for this competition is closed.');
+    return res.redirect(entryPath(competition));
+  }
+  const event = POOMSAE_EVENTS[req.body.event] ? req.body.event : null;
+  if (!event) return notFound(res);
+  const single = POOMSAE_EVENTS[event].size === 1;
+  const members = toArray(req.body.member).map(String);
+  const groups = single ? toArray(req.body.fighter_ids).map((id) => [id]) : [members.filter(Boolean)];
+  if (groups.length === 0 || groups[0].length === 0) {
+    req.flash('error', single ? 'Select at least one athlete.' : `Choose the athletes for the ${POOMSAE_EVENTS[event].label.toLowerCase()}.`);
+    return res.redirect(entryPath(competition));
+  }
+  const failed = enterPoomsaeGroups(req, competition, event, groups);
+  if (failed.length > 0 && !single) keepChoices(req, competition, { members: { [event]: members } });
+  return res.redirect(entryPath(competition));
 });
 
 router.post('/competitions/:id(\\d+)/poomsae/:entryId(\\d+)/withdraw', (req, res) => {
@@ -806,7 +903,7 @@ router.post('/competitions/:id(\\d+)/poomsae/:entryId(\\d+)/withdraw', (req, res
   } else {
     req.flash('error', 'That entry cannot be withdrawn. Approved entries must be released by the organiser.');
   }
-  return res.redirect(poomsaePath(competition));
+  return res.redirect(entryPath(competition));
 });
 
 function publishedCompetition(req) {

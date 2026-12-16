@@ -32,7 +32,7 @@ async function setup() {
   const compId = createCompetition(db, { name: 'Cup', event_date: `${YEAR}-12-01`, registration_deadline: `${YEAR}-11-01`, venue: 'Hall', status: 'open' });
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(compId);
   const add = (club, first, last) => {
-    const id = Number(db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, ?, 'F', ?, 3)").run(club, first, last, `${YEAR - 16}-03-01`).lastInsertRowid);
+    const id = Number(db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, ?, 'F', ?, 7)").run(club, first, last, `${YEAR - 16}-03-01`).lastInsertRowid);
     const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(id);
     const { classes } = divisionOptions({ fighter, competition, ...loadDivisionSetup(db, compId) });
     assert.ok(enterFighter(db, competition, fighter, findWeightClass(classes, 48).id).ok);
@@ -147,7 +147,7 @@ test('athlete photos: the club uploads one, officials see it, other clubs and vi
   const photoLink = page.text.match(/src="(\/admin\/competitions\/\d+\/athletes\/\d+\/photo\?v=[^"]+)"/)[1];
   assert.equal((await official.get(photoLink.replace(/&amp;/g, '&'))).status, 200);
   // Only for athletes in this competition.
-  const outsider = Number(db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Zed', 'Out', 'M', '2010-01-01', 1)").run(clubId).lastInsertRowid);
+  const outsider = Number(db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Zed', 'Out', 'M', '2010-01-01', 4)").run(clubId).lastInsertRowid);
   db.prepare("INSERT INTO fighter_photos (fighter_id, content_type, data) VALUES (?, 'image/png', ?)").run(outsider, png);
   assert.equal((await official.get(`/admin/competitions/${compId}/athletes/${outsider}/photo`)).status, 404);
 

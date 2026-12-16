@@ -138,7 +138,7 @@ function parseGender(value) {
 
 function parseBelt(value) {
   const text = String(value ?? '').trim().toLowerCase().replace(/\s*belt$/, '');
-  const belt = BELTS.find((b) => b.name.toLowerCase() === text || String(b.rank) === text);
+  const belt = BELTS.find((b) => b.name.toLowerCase() === text);
   return belt ? belt.rank : null;
 }
 
@@ -263,6 +263,7 @@ module.exports = {
   parseDate,
   readRows,
   previewImport,
+  duplicateKey,
   templateXlsx,
   templateCsv,
 };

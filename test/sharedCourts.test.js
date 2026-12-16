@@ -22,7 +22,7 @@ test('kyorugi and poomsae share Court 1: the event that goes second starts after
   db.prepare("UPDATE competitions SET bout_courts = 1, bout_start = '09:00', bout_minutes = 10, poomsae_courts = 1, poomsae_start = '10:00', poomsae_minutes = 5 WHERE id = ?").run(id);
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const add = (first) => db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
   );
   const ana = add('Ana');
   const bea = add('Bea');
@@ -92,7 +92,7 @@ test('the Bout list sets each poomsae division\'s day', async () => {
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   ['Ana', 'Bea'].forEach((first) => {
     const f = db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-      db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+      db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
     );
     assert.ok(enterPoomsae(db, competition, clubId, 'individual', [f]).ok);
   });
@@ -126,7 +126,7 @@ test('Draw and schedule puts a whole event on one day, and a division\'s own day
   db.prepare('INSERT INTO competition_dates (competition_id, event_date) VALUES (?, ?)').run(id, `${YEAR}-12-02`);
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const add = (first) => db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
   );
   const [ana, bea] = [add('Ana'), add('Bea')];
   const weight = findWeightClass(divisionOptions({ fighter: ana, competition, ...loadDivisionSetup(db, id) }).classes, 48).id;
@@ -210,7 +210,7 @@ test('bout calling covers poomsae: ranges include its bracket bouts, and a whole
   db.prepare("UPDATE competitions SET bout_courts = 1, bout_start = '09:00', bout_minutes = 10, poomsae_courts = 1, poomsae_start = '09:00', poomsae_minutes = 5 WHERE id = ?").run(id);
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const add = (first) => db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
   );
   const ana = add('Ana');
   const bea = add('Bea');
@@ -267,7 +267,7 @@ test('the admin puts kyorugi and poomsae divisions on chosen courts', async () =
   db.prepare("UPDATE competitions SET bout_courts = 2, bout_start = '09:00', bout_minutes = 10, poomsae_courts = 1, poomsae_start = '09:00', poomsae_minutes = 5 WHERE id = ?").run(id);
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const add = (first) => db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
   );
   const ana = add('Ana');
   const bea = add('Bea');

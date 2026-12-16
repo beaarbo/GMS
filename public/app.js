@@ -317,14 +317,14 @@ document.addEventListener('change', (event) => {
   });
 }());
 
-// Athlete photos (inputs with data-shrink-photo="<max bytes>"): a phone photo over
+// Athlete photos and cards (inputs with data-shrink-photo="<max bytes>", and for cards a
+// bigger data-shrink-side in pixels, so the writing stays readable): a phone photo over
 // the limit is redrawn as a smaller JPEG before it's sent, so it isn't refused.
 // The form's buttons wait while that happens. Without this, the server's limit applies.
 (function () {
-  const LONG_SIDE = 1200;
-  async function shrink(file, maxBytes) {
+  async function shrink(file, maxBytes, longSide) {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    for (let side = LONG_SIDE; side >= 300; side = Math.round(side * 0.75)) {
+    for (let side = longSide; side >= 300; side = Math.round(side * 0.75)) {
       const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(bitmap.width * scale);
@@ -345,11 +345,11 @@ document.addEventListener('change', (event) => {
     if (!input.matches('[data-shrink-photo]') || !window.createImageBitmap || !window.DataTransfer) return;
     const maxBytes = Number(input.dataset.shrinkPhoto);
     const file = input.files[0];
-    if (!file || file.size <= maxBytes || !/^image\/(jpeg|png)$/.test(file.type)) return;
+    if (!file || file.size <= maxBytes || !/^image\/(jpeg|png|webp)$/.test(file.type)) return;
     const buttons = [...input.form.querySelectorAll('button[type="submit"], button:not([type])')];
     buttons.forEach((b) => { b.disabled = true; });
     try {
-      const small = await shrink(file, maxBytes);
+      const small = await shrink(file, maxBytes, Number(input.dataset.shrinkSide) || 1200);
       if (small) {
         const transfer = new DataTransfer();
         transfer.items.add(small);
@@ -362,6 +362,35 @@ document.addEventListener('change', (event) => {
       buttons.forEach((b) => { b.disabled = false; });
     }
   });
+}());
+
+// Entering athletes: choosing a weight class ticks the athlete, a ticked one needs a
+// weight class before sending, how many are selected shows beside the button, and a long
+// list can be searched. The form works without any of it.
+(function () {
+  const form = document.querySelector('[data-entry-form]');
+  if (!form) return;
+  const count = form.querySelector('[data-entry-count]');
+  const update = () => {
+    const n = form.querySelectorAll('input[type="checkbox"]:checked').length;
+    count.textContent = n === 0 ? '' : n === 1 ? form.dataset.textOne : form.dataset.textMany.replace('{n}', n);
+    form.querySelectorAll('.weight-select').forEach((select) => { select.required = select.closest('td').querySelector('input').checked; });
+  };
+  form.addEventListener('change', (event) => {
+    if (event.target.matches('.weight-select')) event.target.closest('td').querySelector('input').checked = event.target.value !== '';
+    update();
+  });
+  window.addEventListener('pageshow', update);
+  const search = document.querySelector('[data-entry-search]');
+  if (!search) return;
+  search.hidden = false;
+  const filter = () => {
+    const words = search.value.toLowerCase().split(/[\s,]+/).filter(Boolean);
+    form.querySelectorAll('tbody tr').forEach((row) => { row.hidden = !words.every((word) => row.dataset.name.includes(word)); });
+  };
+  search.addEventListener('input', filter);
+  // A ticked athlete the search hides could be missing a weight class: show everyone, so it can be seen.
+  form.addEventListener('invalid', () => { search.value = ''; filter(); }, true);
 }());
 
 // Poomsae draw wheel. The server makes the random pick and records it; the wheel

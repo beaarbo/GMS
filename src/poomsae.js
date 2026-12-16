@@ -276,6 +276,9 @@ function placeEntry({ event, members, competition, ageGroups, beltGroups, checkS
   const rank = Math.max(...members.map((m) => m.belt_rank));
   const beltGroup = findBeltGroup(beltGroups, rank);
   if (!beltGroup) return { ok: false, error: `No belt group for ${beltName(rank)} belt.` };
+  // Every member's own belt, not only the highest one that places the entry.
+  const barred = members.find((m) => (findBeltGroup(beltGroups, m.belt_rank) || {}).no_poomsae);
+  if (barred) return { ok: false, error: `${beltName(barred.belt_rank)} belts can't enter poomsae in this competition.` };
   const genders = new Set(members.map((m) => m.gender));
   const gender = genders.size === 1 ? members[0].gender : 'X';
   return { ok: true, ages, ageGroup, beltGroup, gender };

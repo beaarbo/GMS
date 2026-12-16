@@ -31,7 +31,7 @@ test('staff call bout numbers, and the call screen shows the called bouts live',
   let weight;
   names.forEach((first) => {
     const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-      db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+      db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
     );
     weight = weight || findWeightClass(divisionOptions({ fighter, competition, ...loadDivisionSetup(db, id) }).classes, 48).id;
     assert.ok(enterFighter(db, competition, fighter, weight).ok);

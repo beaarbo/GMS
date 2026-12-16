@@ -74,6 +74,14 @@ function notFound(res) {
   return res.status(404).render('error', { title: 'Page not found', message: 'That page does not exist.' });
 }
 
+// The setup form's belt table: each belt's ticks for the events the competition holds
+// (belt_kyorugi and belt_poomsae hold the ticked belts' ranks). An event it doesn't hold keeps what it had.
+function readBeltEvents(body, groups, { kyorugi, poomsae }) {
+  if (!body.belt_events) return groups;
+  const barred = (field, g) => (toArray(body[field]).map(Number).includes(g.min_rank) ? 0 : 1);
+  return groups.map((g) => ({ ...g, no_kyorugi: kyorugi ? barred('belt_kyorugi', g) : g.no_kyorugi, no_poomsae: poomsae ? barred('belt_poomsae', g) : g.no_poomsae }));
+}
+
 function wrap(handler) {
   return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 }
@@ -146,4 +154,4 @@ function readFighter(body) {
   return { values, errors };
 }
 
-module.exports = { readFighter, readWhatsapp, clean, toArray, requireRole, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readPoomsaeAges };
+module.exports = { readFighter, readWhatsapp, clean, toArray, requireRole, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readBeltEvents, readPoomsaeAges };

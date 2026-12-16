@@ -257,6 +257,12 @@ function createApp({
     tooMany: `A post can have at most ${MAX_NEWS_FILES} documents.`,
     read: multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_ATTACHMENT_BYTES, files: MAX_NEWS_FILES, fields: 10 } }).array('files', MAX_NEWS_FILES),
   });
+  // A new athlete with their card and photo, both optional. The route checks the photo's 1 MB.
+  uploads.push({
+    path: /^\/club\/fighters$/,
+    tooBig: 'A file is over the 5 MB limit. Documents can be up to 5 MB and photos up to 1 MB.',
+    read: multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_DOCUMENT_BYTES, files: 2, fields: 12 } }).fields([{ name: 'document', maxCount: 1 }, { name: 'photo', maxCount: 1 }]),
+  });
   // A club's batch of athlete documents and photos: fields document_<id> and photo_<id>.
   // Each file may be a 5 MB document; the route checks photos' own 1 MB limit.
   uploads.push({

@@ -402,6 +402,16 @@ td.nowrap { white-space: nowrap; }
   table.stack-phone tr { display: block; padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
   table.stack-phone td { display: block; padding: var(--space-1) 0; border-bottom: 0; }
 }
+/* Which belts can enter each event, on Age and weight classes. */
+.belt-table { width: auto; min-width: min(100%, 420px); }
+/* Entering athletes: the ticks of each event, and the send button kept in view under a long list. */
+.entry-table { margin-bottom: var(--space-4); }
+.entry-table tr[hidden] { display: none; }
+.entry-search { max-width: 320px; margin-bottom: var(--space-3); }
+.entry-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.entry-pick label.check { margin: 0; min-height: var(--control-height-sm); }
+.entry-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; background: var(--surface); border-top: 1px solid var(--line); font-weight: 600; }
+.entry-change summary { cursor: pointer; padding-block: var(--space-1); color: var(--chung); font-size: var(--text-sm); font-weight: 600; }
 
 /* Badges */
 

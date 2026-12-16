@@ -39,7 +39,7 @@ async function setup() {
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const add = (first) => {
     const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-      db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+      db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
     );
     saveFighterDocument(db, fighter, { data: CARD_PNG, contentType: 'image/png' });
     return fighter;
@@ -178,7 +178,7 @@ test('changing an athlete\'s name, birth date or belt clears their checked card'
   db.prepare("UPDATE fighter_documents SET checked_at = datetime('now') WHERE fighter_id = ?").run(ana.id);
   const coach = await login(app, 'coach@test.test');
   const form = `/club/fighters/${ana.id}/edit`;
-  const fields = { first_name: 'Ana', last_name: 'Lee', gender: 'F', date_of_birth: ana.date_of_birth, belt_rank: '3' };
+  const fields = { first_name: 'Ana', last_name: 'Lee', gender: 'F', date_of_birth: ana.date_of_birth, belt_rank: '7' };
   await post(coach, form, `/club/fighters/${ana.id}`, fields);
   assert.ok(checked(), 'nothing the card shows changed');
   await post(coach, form, `/club/fighters/${ana.id}`, { ...fields, last_name: 'Tan' });

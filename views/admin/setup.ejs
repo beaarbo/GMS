@@ -37,10 +37,25 @@
   </fieldset>
   <% } %>
 
-  <section class="card">
-    <h2><%= t('Belt groups') %></h2>
-    <p class="sub"><%= t('Every competition uses three fixed groups: {value}.', { value: (beltRows.map((g) => g.name).join(', ')) }) %></p>
-  </section>
+  <% const beltEvents = [['kyorugi', 'Kyorugi', hasKyorugi(competition)], ['poomsae', 'Poomsae', hasPoomsae(competition)]].filter(([, , held]) => held); %>
+  <fieldset class="card" id="belts" <%= locked ? 'disabled' : '' %>>
+    <h2><%= t('Which belts can enter') %></h2>
+    <p class="sub"><%= t('Untick an event a belt can\'t enter.') %><% if (hasPoomsae(competition)) { %> <%= t('In a poomsae pair or team, every athlete\'s own belt must be ticked.') %><% } %></p>
+    <input type="hidden" name="belt_events" value="1">
+    <table class="belt-table">
+      <thead><tr><th><%= t('Belt') %></th><% beltEvents.forEach(([, label]) => { %><th><%= t(label) %></th><% }) %></tr></thead>
+      <tbody>
+        <% beltRows.forEach((g) => { %>
+          <tr>
+            <td><strong><%= tLabel(g.name) %></strong><% if (g.min_rank < g.max_rank) { %> <span class="hint">(<%= BELTS.filter((b) => b.rank >= g.min_rank && b.rank <= g.max_rank).map((b) => t(b.name)).join(', ') %>)</span><% } %></td>
+            <% beltEvents.forEach(([key, label]) => { %>
+              <td><input type="checkbox" name="belt_<%= key %>" value="<%= g.min_rank %>" aria-label="<%= tLabel(g.name) %>: <%= t(label) %>" <%= g[`no_${key}`] ? '' : 'checked' %>></td>
+            <% }) %>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </fieldset>
 
   <% if (!locked) { %>
     <div class="actions">

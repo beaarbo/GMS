@@ -22,7 +22,7 @@ test('My club on the bout list lists only the coach\'s own competitors, kyorugi 
   const id = createCompetition(db, { name: 'Club Cup', event_date: `${YEAR}-12-01`, registration_deadline: `${YEAR}-11-01`, venue: 'Hall', status: 'open', events: 'both', poomsae_format: 'score' });
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const add = (clubId, first) => db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
   );
   const ana = add(tigers, 'Ana');
   const dee = add(dragons, 'Dee');

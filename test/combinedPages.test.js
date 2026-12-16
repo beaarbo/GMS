@@ -24,7 +24,7 @@ test('one Review registrations page and one Bout list page cover kyorugi and poo
   const id = createCompetition(db, { name: 'Both Cup', event_date: `${YEAR}-12-01`, registration_deadline: `${YEAR}-11-01`, venue: 'Hall', status: 'open', events: 'both', poomsae_format: 'score' });
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const add = (first) => db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'X', 'F', ?, 3)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'X', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
   );
   const ana = add('Ana');
   const mia = add('Mia');
@@ -112,7 +112,7 @@ test('the Results page records kyorugi bouts and poomsae scores together', async
   const id = createCompetition(db, { name: 'Both Cup', event_date: `${YEAR}-12-01`, registration_deadline: `${YEAR}-11-01`, venue: 'Hall', status: 'open', events: 'both', poomsae_format: 'score' });
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const ana = db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Ana', 'X', 'F', ?, 3)").run(clubId, `${YEAR - 16}-03-01`).lastInsertRowid
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Ana', 'X', 'F', ?, 7)").run(clubId, `${YEAR - 16}-03-01`).lastInsertRowid
   );
   assert.ok(enterPoomsae(db, competition, clubId, 'individual', [ana]).ok);
   db.prepare("UPDATE poomsae_entries SET status = 'approved'").run();
@@ -167,7 +167,7 @@ test('Divisions and Bout list show one event at a time, stay on it after saving,
   const id = createCompetition(db, { name: 'Both Cup', event_date: `${YEAR}-12-01`, registration_deadline: `${YEAR}-11-01`, venue: 'Hall', status: 'open', events: 'both', poomsae_format: 'score' });
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const ana = db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Ana', 'X', 'F', ?, 3)").run(clubId, `${YEAR - 16}-03-01`).lastInsertRowid
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, 'Ana', 'X', 'F', ?, 7)").run(clubId, `${YEAR - 16}-03-01`).lastInsertRowid
   );
   assert.ok(enterPoomsae(db, competition, clubId, 'individual', [ana]).ok);
   db.prepare("UPDATE poomsae_entries SET status = 'approved'").run();

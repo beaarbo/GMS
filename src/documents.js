@@ -7,10 +7,11 @@ const DOCUMENT_LABELS = {
   black_belt_certificate: 'black belt certificate',
 };
 
-const BLACK_BELT_RANK = 3;
+// Poom and Black hold a certificate; the belts below them a grading card.
+const POOM_RANK = 6;
 
 function documentTypeFor(beltRank) {
-  return Number(beltRank) === BLACK_BELT_RANK ? 'black_belt_certificate' : 'grading_card';
+  return Number(beltRank) >= POOM_RANK ? 'black_belt_certificate' : 'grading_card';
 }
 
 function documentLabel(type) {
