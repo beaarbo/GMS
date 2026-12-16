@@ -1,0 +1,10 @@
+<%# The warning before a login ends (public/app.js sessionWarning shows it; nothing without JavaScript). %>
+<% if (locals.user && locals.loginLeft) { %>
+<dialog class="modal session-dialog" data-login-left="<%= loginLeft %>" data-csrf="<%= csrf %>" aria-labelledby="session-dialog-title">
+  <h2 id="session-dialog-title"><%= t('Still there?') %></h2>
+  <p data-session-idle><%= t("You'll be logged out in 2 minutes because the site hasn't been used. Anything you haven't saved will be lost.") %></p>
+  <p data-session-day hidden><%= t("You've been logged in for a day, so you'll be logged out in 2 minutes. Save your work now, then log in again.") %></p>
+  <button class="btn" type="button" data-session-idle data-session-stay><%= t('Stay logged in') %></button>
+  <button class="btn" type="button" data-session-day data-session-close hidden><%= t('OK') %></button>
+</dialog>
+<% } %>

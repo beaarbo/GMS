@@ -45,6 +45,11 @@ CREATE TABLE IF NOT EXISTS users (
   -- When a club account's one-time password was last sent, and when it was reminded to log in (v39).
   invited_at TEXT,
   invite_reminded_at TEXT,
+  -- When they last logged in (v46); when an emailed one-time password stops working (ms,
+  -- NULL: never); and 1 while a coach who signed up hasn't confirmed their email.
+  last_login_at TEXT,
+  temp_password_expires_at INTEGER,
+  email_unconfirmed INTEGER NOT NULL DEFAULT 0,
   -- Officials: a shared station account's login name ("Weigh-in station"), unique ignoring
   -- case; what it may do (JSON list of OFFICIAL_PERMISSIONS keys); which competitions (JSON
   -- list of ids, NULL for all); where it lands (a station, see officialStations); and the
@@ -147,6 +152,31 @@ CREATE INDEX IF NOT EXISTS idx_activity_competition ON activity_log(competition_
 CREATE TABLE IF NOT EXISTS password_resets (
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+-- Wrong passwords in a row (src/logins.js), by account ('user:12') or, for names nobody
+-- has, a hash of what was typed. Gone after a day, or once they log in.
+CREATE TABLE IF NOT EXISTS login_attempts (
+  key TEXT PRIMARY KEY,
+  fails INTEGER NOT NULL,
+  wait_until INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+-- Browsers each account has logged in from, by a hash of their device cookie.
+CREATE TABLE IF NOT EXISTS known_devices (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL,
+  used_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, token_hash)
+);
+
+-- The link emailed to a coach to confirm their address: only its hash, the newest one.
+CREATE TABLE IF NOT EXISTS email_confirmations (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
   expires_at INTEGER NOT NULL,
   created_at INTEGER NOT NULL
@@ -1179,6 +1209,18 @@ function migrateYearOfBirth(db) {
   })();
 }
 
+// v46: safer logins. One-time passwords already sent get a week from now, and everyone with
+// an account counts as having confirmed their email.
+function migrateLogins(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'users', 'last_login_at', 'TEXT');
+    addColumnIfMissing(db, 'users', 'temp_password_expires_at', 'INTEGER');
+    addColumnIfMissing(db, 'users', 'email_unconfirmed', 'INTEGER NOT NULL DEFAULT 0');
+    db.prepare('UPDATE users SET temp_password_expires_at = ? WHERE must_change_password = 1').run(Date.now() + 7 * 24 * 3600 * 1000);
+    db.pragma('user_version = 46');
+  })();
+}
+
 function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 1) migrateBelts(db);
   if (db.pragma('user_version', { simple: true }) < 2) migrateSchedule(db);
@@ -1225,6 +1267,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 43) migrateAnnounced(db);
   if (db.pragma('user_version', { simple: true }) < 44) migrateArchivedAthletes(db);
   if (db.pragma('user_version', { simple: true }) < 45) migrateYearOfBirth(db);
+  if (db.pragma('user_version', { simple: true }) < 46) migrateLogins(db);
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

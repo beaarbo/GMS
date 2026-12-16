@@ -2,6 +2,7 @@
 <div class="card narrow">
   <%- include('partials/auth_tabs', { active: 'login' }) %>
   <h1><%= t('Log in') %></h1>
+  <% if (locals.notice && !error) { %><div class="notice info" role="status"><%= t(notice) %></div><% } %>
   <% if (error) { %><div class="notice error" role="alert"><%= t(error) %></div><% } %>
   <form method="post" action="/login">
     <input type="hidden" name="_csrf" value="<%= csrf %>">

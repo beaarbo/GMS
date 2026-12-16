@@ -12,6 +12,7 @@ const ACTIVITY_CATEGORIES = {
   athlete: 'Athletes',
   document: 'Documents',
   account: 'Accounts',
+  login: 'Logins',
   news: 'News',
   backup: 'Backups',
 };
@@ -27,8 +28,10 @@ function logActivity(db, { user = null, action, summary, competitionId = null })
     .run(user ? user.id : null, actorName(user), action, summary, competitionId);
 }
 
-function buildFilter({ category, competitionId }) {
+// hideLogins: the dashboard's short list, where logins would push out everything else.
+function buildFilter({ category, competitionId, hideLogins }) {
   const where = [];
+  if (hideLogins) where.push("action NOT LIKE 'login.%'");
   const params = {};
   if (category && ACTIVITY_CATEGORIES[category]) {
     where.push('action LIKE @category');

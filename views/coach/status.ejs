@@ -22,7 +22,9 @@
     <% } else if (application && application.status === 'removed') { %>
       <div class="notice info" role="status"><%= t('You were removed from {club}. You can apply to a club again below.', { club: application.club_name }) %></div>
     <% } %>
-    <% if (clubs.length === 0) { %>
+    <% if (confirmFirst) { %>
+      <%- include('../partials/confirm_first') %>
+    <% } else if (clubs.length === 0) { %>
       <p class="empty"><%= t('No clubs have been created yet. Please check back once the organiser has added yours.') %></p>
     <% } else { %>
       <p class="sub"><%= t('Choose your club. The club or an admin reviews each application before you can enter athletes.') %></p>

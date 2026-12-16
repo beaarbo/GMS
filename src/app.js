@@ -38,10 +38,15 @@ const adminSettingsRoutes = require('./routes/adminSettings');
 const notificationRoutes = require('./routes/notifications');
 const { loadSettings } = require('./settings');
 const { EMAIL_KINDS } = require('./notifications');
+const { isBackground, sessionLeft } = require('./logins');
 const { AUDIENCES, formatBody, summary } = require('./news');
 
 const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 12;
 const TOUCH_MS = 5 * 60 * 1000;
+// How often a session notes that it's in use (a database write each time).
+const SEEN_MS = 60 * 1000;
+// Pages that need an account: an ended login goes to the login page from these.
+const NEEDS_LOGIN = /^\/(admin|club|coach|home|official|account|notifications)(\/|$)/;
 const CSRF_COOKIE = 'gms.csrf';
 
 class SqliteSessionStore extends session.Store {
@@ -333,7 +338,8 @@ function createApp({
       // Like the session cookie: in production only over HTTPS, where a Secure cookie sticks.
       if (!production || req.secure) res.cookie(CSRF_COOKIE, seed, { httpOnly: true, sameSite: 'lax', secure: production, maxAge: 365 * 24 * 3600 * 1000 });
     }
-    req.csrfToken = crypto.createHmac('sha256', sessionSecret).update(`${seed}|${req.session.userId || ''}`).digest('hex');
+    req.csrfFor = (userId) => crypto.createHmac('sha256', sessionSecret).update(`${seed}|${userId || ''}`).digest('hex');
+    req.csrfToken = req.csrfFor(req.session.userId);
     if (req.method === 'POST' && !tokensMatch(req.body && req.body._csrf, req.csrfToken)) {
       return res.status(403).render('error', {
         ...baseLocals(req),
@@ -415,7 +421,7 @@ function createApp({
       let user = db
         .prepare(
           `SELECT u.id, u.email, u.role, u.full_name, u.club_id, c.name AS club_name, u.theme, u.language,
-             u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password, u.club_admin,
+             u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password, u.club_admin, u.email_unconfirmed,
              u.account_name, u.official_permissions, u.official_competitions, u.official_station,
              (SELECT COUNT(*) FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL) AS unread,
              CASE WHEN u.club_admin = 1 THEN (SELECT COUNT(*) FROM club_applications a WHERE a.club_id = u.club_id AND a.status = 'pending') ELSE 0 END AS waiting_coaches
@@ -429,6 +435,25 @@ function createApp({
         // Straight to the login page, where the notice shows (any other page would use it up).
         if (req.path !== '/login') return res.redirect('/login');
         user = null;
+      }
+      if (user) {
+        const now = Date.now();
+        const { session: login } = req;
+        // Logins made before this was kept track of start counting now.
+        if (!login.loginAt) Object.assign(login, { loginAt: now, seenAt: now });
+        const { left, fixed } = sessionLeft(login, user.role, now);
+        if (left === 0) {
+          ['userId', 'loginAt', 'seenAt', 'device', 'totpSetup'].forEach((key) => delete login[key]);
+          login.ended = fixed ? 'day' : 'idle';
+          user = null;
+          if (NEEDS_LOGIN.test(req.path)) {
+            if (req.method === 'GET' && !isBackground(req)) login.returnTo = req.originalUrl;
+            return res.redirect('/login');
+          }
+          // A public page goes on as a visitor, whose forms need a visitor's token.
+          req.csrfToken = req.csrfFor(null);
+          res.locals.csrf = req.csrfToken;
+        } else if (!isBackground(req) && now - login.seenAt >= SEEN_MS) login.seenAt = now;
       }
       if (user) {
         // What this account may do on competition day, and where (officials only: admins
@@ -455,6 +480,7 @@ function createApp({
     req.t = translator(lang);
     Object.assign(res.locals, {
       lang,
+      locale,
       t: req.t,
       languages: LANGUAGES,
       currentUrl: req.originalUrl,
@@ -497,6 +523,19 @@ function createApp({
       return version ? `/competitions/${competitionId}/logo?v=${encodeURIComponent(version)}` : null;
     };
     next();
+  });
+
+  // How long this login has left, for the warning before it ends (public/app.js asks in the
+  // background, so asking doesn't extend it), and Stay logged in, which does.
+  const loginLeft = (req) => (req.user ? sessionLeft(req.session, req.user.role) : { left: 0, fixed: false });
+  app.use((req, res, next) => {
+    res.locals.loginLeft = loginLeft(req).left;
+    next();
+  });
+  app.get('/session', (req, res) => res.json(loginLeft(req)));
+  app.post('/session', (req, res) => {
+    if (req.user) req.session.seenAt = Date.now();
+    res.json(loginLeft(req));
   });
 
   // Club icons are only shown to logged-in users, unless the Settings page makes

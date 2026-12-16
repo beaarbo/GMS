@@ -89,7 +89,7 @@ test('new competitions start from the saved defaults', async () => {
 test('two-step login: set up with a code, then every login needs one, and a recovery code works once', async () => {
   const { db, app } = await setup();
   const admin = await login(app, 'admin@test.test');
-  await post(admin, '/account/two-step/start', {}, '/account');
+  await post(admin, '/account/two-step/start', { current_password: PASSWORD }, '/account');
   const page = await admin.get('/account');
   const key = page.text.match(/class="setup-key">([A-Z2-7 ]+)</)[1].replace(/ /g, '');
   assert.equal((await post(admin, '/account/two-step/confirm', { code: '000000' }, '/account')).status, 400);

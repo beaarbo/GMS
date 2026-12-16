@@ -1,5 +1,60 @@
 // Progressive enhancement only: every feature also works through plain forms.
 
+// On requests the page makes by itself, so they don't count as someone using the site
+// (src/logins.js logs idle accounts out).
+const BACKGROUND = { 'X-GMS-Background': '1' };
+
+// Warns two minutes before a login ends, with Stay logged in. The server is asked first,
+// since another tab may have been used meanwhile.
+(function sessionWarning() {
+  const dialog = document.querySelector('[data-login-left]');
+  if (!dialog || !window.fetch || !dialog.showModal) return;
+  const WARN_MS = 2 * 60 * 1000;
+  let timer = null;
+  const again = (ms) => {
+    clearTimeout(timer);
+    timer = setTimeout(check, Math.max(1000, ms));
+  };
+  const plan = ({ left, fixed }) => {
+    // Ended: loading the page again shows the login page, or the page as a visitor sees it.
+    if (left <= 0) {
+      window.location.replace(window.location.pathname + window.location.search);
+      return;
+    }
+    if (left > WARN_MS + 1000) {
+      if (dialog.open) dialog.close();
+      delete dialog.dataset.warned;
+      again(left - WARN_MS);
+      return;
+    }
+    dialog.querySelectorAll('[data-session-idle]').forEach((part) => { part.hidden = fixed; });
+    dialog.querySelectorAll('[data-session-day]').forEach((part) => { part.hidden = !fixed; });
+    // Closed by hand: warned already, so just wait for the end.
+    if (!dialog.open && !dialog.dataset.warned) dialog.showModal();
+    dialog.dataset.warned = '1';
+    again(left + 1000);
+  };
+  const ask = (options) => fetch('/session', { credentials: 'same-origin', cache: 'no-store', ...options })
+    .then((response) => {
+      if (!response.ok) throw new Error('no answer');
+      return response.json();
+    })
+    .then(plan)
+    .catch(() => again(30000));
+  const check = () => ask({ headers: BACKGROUND });
+  const stay = () => {
+    delete dialog.dataset.warned;
+    return ask({ method: 'POST', body: new URLSearchParams({ _csrf: dialog.dataset.csrf }) });
+  };
+  dialog.querySelector('[data-session-stay]').addEventListener('click', stay);
+  dialog.querySelector('[data-session-close]').addEventListener('click', () => dialog.close());
+  // Escape on the idle warning means they're there.
+  dialog.addEventListener('cancel', () => { if (!dialog.querySelector('[data-session-stay]').hidden) stay(); });
+  // A laptop that was asleep doesn't run timers: look again when the page is back in view.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  again(Number(dialog.dataset.loginLeft) - WARN_MS);
+}());
+
 // Phones: fold the menu behind a Menu button. CSS only folds it once this runs,
 // so without JavaScript the full menu shows as before.
 (function phoneMenu() {
@@ -100,7 +155,7 @@ function setTheme(next) {
     refreshing = true;
     const started = Date.now();
     try {
-      const response = await fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store', headers: BACKGROUND });
       // Logged out or the court is gone: a full load shows the right page.
       if (!response.ok || response.redirected) {
         window.location.reload();
@@ -909,7 +964,7 @@ document.addEventListener('change', (event) => {
   // Prints the PDF a form returns. Returns true once printing started; quiet skips the
   // reload when the answer isn't a PDF (auto-print: another desk may have printed it).
   async function printForm(form, { quiet = false } = {}) {
-    const response = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), credentials: 'same-origin' });
+    const response = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), credentials: 'same-origin', headers: quiet ? BACKGROUND : {} });
     const blob = await response.blob();
     if (!response.ok || blob.type !== 'application/pdf') {
       if (!quiet) window.location.reload();

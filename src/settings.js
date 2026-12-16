@@ -52,6 +52,7 @@ What we collect
 - Coaches: name, email address, phone number, club, and login details. Passwords are stored only as secure hashes.
 - Clubs: club name, country, affiliate email address and WhatsApp number.
 - Athletes, entered by their coach: name, gender, date of birth, belt, the events and weight class entered, a photo, and a grading card or certificate.
+- Logins: when an account logs in, failed tries, and the kind of browser and device used, to keep accounts safe.
 - On competition day: whether an athlete made weight (weights themselves are never stored), the kit inspection, and bout and poomsae results.
 
 Why we use it

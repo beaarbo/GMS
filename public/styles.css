@@ -160,6 +160,11 @@ html { scroll-padding-top: calc(var(--topbar-height, 72px) + var(--space-3)); }
 .setup-key { display: inline-block; font-size: 1.05em; letter-spacing: 0.05em; padding: 2px var(--space-2); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); word-break: break-all; }
 .recovery-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--space-2); list-style: none; padding: 0; }
 .recovery-codes code { font-size: 1.05em; }
+.device-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; }
+.device-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+.device-list li:last-child { border-bottom: 0; }
+.device-list form { margin: 0; flex: none; }
+.session-dialog { width: min(440px, calc(100vw - 32px)); }
 
 .nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .nav a, .link-button {

@@ -2,10 +2,17 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const { officialExpired, createCoachAccount, createPasswordReset, findPasswordReset, completePasswordReset, PASSWORD_COST, loginQrUser, stationPath } = require('../services');
-const { sendPasswordReset } = require('../notifications');
+const { sendPasswordReset, sendEmailConfirmation, notifyNewDevice } = require('../notifications');
 const { logActivity } = require('../activity');
 const { clean, wrap, homeFor, afterLogin, passwordError } = require('./helpers');
 const { verifyCode, hashRecoveryCode } = require('../totp');
+const {
+  attemptKey, takeAttempt, forgiveAttempt, clearAttempts, isBackground,
+  DEVICE_COOKIE, DEVICE_DAYS, readDevice, deviceText, knowsDevice, rememberDevice,
+  createEmailConfirmation, findEmailConfirmation, confirmEmail,
+} = require('../logins');
+const { readCookie } = require('../i18n');
+const crypto = require('crypto');
 
 // How long the code page waits after the password was right.
 const TWO_STEP_WINDOW_MS = 5 * 60 * 1000;
@@ -17,7 +24,9 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', PASSWORD_COST);
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 30,
+  // Roomy, since a whole hall can share one connection: each account has its own, stricter
+  // waits after wrong passwords (takeAttempt in src/logins.js).
+  limit: 100,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   // Only failures count, so coaches sharing venue Wi-Fi don't lock each other out.
@@ -33,19 +42,62 @@ const authLimiter = rateLimit({
 
 const EXPIRED = 'This account has expired: the competitions it was made for have ended. Ask the organiser to renew it.';
 
-function startSession(req, userId, callback) {
+// Logs the person in: a fresh session with when it began (src/logins.js ends it when idle
+// or a day old), the login on record, and an email to an admin whose device is new.
+function startSession(req, res, user, callback, { record = true } = {}) {
   const { returnTo } = req.session;
   req.session.regenerate((error) => {
     if (error) return callback(error);
-    req.session.userId = userId;
+    const { db, notify, production } = req.app.locals;
+    const device = readDevice(req.get('user-agent'));
+    const now = Date.now();
+    Object.assign(req.session, { userId: user.id, loginAt: now, seenAt: now, device });
     if (returnTo) req.session.returnTo = returnTo;
+
+    db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(user.id);
+    clearAttempts(db, attemptKey(user));
+    const token = deviceToken(req) || crypto.randomBytes(32).toString('hex');
+    res.cookie(DEVICE_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: Boolean(production), maxAge: DEVICE_DAYS * 24 * 3600 * 1000 });
+    const isNew = rememberDevice(db, user.id, token);
+    if (record) logActivity(db, { user, action: 'login.ok', summary: `Logged in (${deviceText(device)})` });
+    if (isNew && user.role === 'admin' && user.email) notifyNewDevice(notify, user.email, device);
     return req.session.save(callback);
   });
 }
 
+function deviceToken(req) {
+  const token = readCookie(req.headers.cookie, DEVICE_COOKIE);
+  return /^[a-f0-9]{64}$/.test(token || '') ? token : null;
+}
+
+// Counts this try against the account, and returns what to tell them if it must wait. A
+// device that has logged in to the account before skips the wait, so someone else's wrong
+// guesses can't keep the owner out; the connection's own limit still holds.
+function mustWait(req, user, typed) {
+  const { db } = req.app.locals;
+  const wait = takeAttempt(db, attemptKey(user, typed));
+  if (wait === 0 || (user && knowsDevice(db, user.id, deviceToken(req)))) return null;
+  const minutes = Math.ceil(wait / 60000);
+  return minutes === 1
+    ? req.t('Too many wrong tries for this account. Wait 1 minute, then try again.')
+    : req.t('Too many wrong tries for this account. Wait {n} minutes, then try again.', { n: minutes });
+}
+
+// Only for real accounts, and never what was typed: it might be a password.
+function logFailedLogin(req, user, what) {
+  if (user) logActivity(req.app.locals.db, { action: 'login.failed', summary: `${what} for ${user.full_name || user.email || user.account_name} (${deviceText(readDevice(req.get('user-agent')))})` });
+}
+
+const ENDED = {
+  idle: 'You were logged out because the site hadn\'t been used for a while. Log in to carry on.',
+  day: 'You were logged out because you\'d been logged in for a day. Log in to carry on.',
+};
+
 router.get('/login', (req, res) => {
   if (req.user) return res.redirect(homeFor(req.user));
-  return res.render('login', { title: 'Log in', email: '', error: null });
+  const notice = ENDED[req.session.ended] || null;
+  if (notice && !isBackground(req)) delete req.session.ended;
+  return res.render('login', { title: 'Log in', email: '', error: null, notice });
 });
 
 router.post(
@@ -58,15 +110,22 @@ router.post(
     const user = req.app.locals.db
       .prepare("SELECT * FROM users WHERE email = ? OR (role = 'official' AND account_name = ? COLLATE NOCASE)")
       .get(email, clean(req.body.email, 60));
+    const wait = mustWait(req, user, email);
+    if (wait) return res.status(429).render('login', { title: 'Log in', email: clean(req.body.email, 200), error: wait });
     const valid = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
 
     if (!user || !valid) {
+      logFailedLogin(req, user, 'Wrong password');
       return res.status(401).render('login', { title: 'Log in', email: clean(req.body.email, 200), error: 'Incorrect email, account name or password.' });
     }
     if (officialExpired(req.app.locals.db, user)) {
       return res.status(403).render('login', { title: 'Log in', email: clean(req.body.email, 200), error: EXPIRED });
     }
+    if (user.must_change_password && user.temp_password_expires_at && user.temp_password_expires_at < Date.now()) {
+      return res.status(403).render('login', { title: 'Log in', email: clean(req.body.email, 200), error: 'That one-time password has expired. Use "Forgot your password?" below to choose your own.' });
+    }
     if (user.totp_secret) {
+      forgiveAttempt(req.app.locals.db, attemptKey(user));
       // Not logged in yet: the code page finishes it.
       const { returnTo } = req.session;
       return req.session.regenerate((error) => {
@@ -76,7 +135,7 @@ router.post(
         return req.session.save((saveError) => (saveError ? next(saveError) : res.redirect('/login/code')));
       });
     }
-    return startSession(req, user.id, (error) => (error ? next(error) : res.redirect(afterLogin(req, user))));
+    return startSession(req, res, user, (error) => (error ? next(error) : res.redirect(afterLogin(req, user))));
   })
 );
 
@@ -93,11 +152,11 @@ router.get('/login/qr/:token', (req, res, next) => {
       error: 'This login QR doesn\'t work any more: it was cancelled or replaced. Ask the organiser for the new one, or log in with the account name and password.',
     });
   }
-  return startSession(req, user.id, (error) => {
+  return startSession(req, res, user, (error) => {
     if (error) return next(error);
     logActivity(db, { user, action: 'account.qr_login', summary: `${user.account_name || user.full_name} logged in with its login QR` });
     return req.session.save((saveError) => (saveError ? next(saveError) : res.redirect(stationPath(db, user))));
-  });
+  }, { record: false });
 });
 
 function pendingTwoStep(req) {
@@ -120,6 +179,8 @@ router.post('/login/code', authLimiter, (req, res, next) => {
   }
   const { db } = req.app.locals;
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(pending.userId);
+  const wait = mustWait(req, user, '');
+  if (wait) return res.status(429).render('login_code', { title: 'Two-step login', error: wait });
   const code = clean(req.body.code, 20);
   let ok = Boolean(user && user.totp_secret && verifyCode(user.totp_secret, code));
   if (user && !ok && /[a-f0-9]{5}-?[a-f0-9]{5}/i.test(code)) {
@@ -132,8 +193,11 @@ router.post('/login/code', authLimiter, (req, res, next) => {
       ok = true;
     }
   }
-  if (!ok) return res.status(401).render('login_code', { title: 'Two-step login', error: 'That code is not right. Use the newest code from your authenticator app.' });
-  return startSession(req, user.id, (error) => (error ? next(error) : res.redirect(afterLogin(req, user))));
+  if (!ok) {
+    logFailedLogin(req, user, 'Wrong two-step code');
+    return res.status(401).render('login_code', { title: 'Two-step login', error: 'That code is not right. Use the newest code from your authenticator app.' });
+  }
+  return startSession(req, res, user, (error) => (error ? next(error) : res.redirect(afterLogin(req, user))));
 });
 
 // Sign-up can be closed on the Settings page; admins then add coaches themselves.
@@ -155,7 +219,7 @@ router.post(
   signupOpen,
   authLimiter,
   wrap(async (req, res, next) => {
-    const { db } = req.app.locals;
+    const { db, notify } = req.app.locals;
     const values = {
       full_name: clean(req.body.full_name),
       phone: clean(req.body.phone, 40),
@@ -167,26 +231,57 @@ router.post(
     if (!values.full_name) errors.push('Enter your full name.');
     if (!values.phone) errors.push('Enter a contact number.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.push('Enter a valid email address.');
-    if (passwordError(password)) errors.push(passwordError(password));
+    const weak = passwordError(password, [values.full_name, values.email]);
+    if (weak) errors.push(weak);
     if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(values.email)) errors.push('An account with this email already exists.');
 
     if (errors.length > 0) {
       return res.status(400).render('register', { title: 'Create a coach account', values, errors });
     }
 
-    const userId = await createCoachAccount(db, { ...values, password });
+    // Without email set up there's no way to confirm one, so nobody is asked to.
+    const emailUnconfirmed = Boolean(notify.mailer.configured);
+    const userId = await createCoachAccount(db, { ...values, password, emailUnconfirmed });
+    if (emailUnconfirmed) sendEmailConfirmation(notify, values.email, createEmailConfirmation(db, userId));
     logActivity(db, {
       user: { id: userId, email: values.email, full_name: values.full_name },
       action: 'account.created',
       summary: `Created a coach account`,
     });
-    return startSession(req, userId, (error) => {
+    return startSession(req, res, { id: userId, ...values, role: 'coach' }, (error) => {
       if (error) return next(error);
-      req.flash('success', req.t('Welcome, {name}. Apply to your club to get started.', { name: values.full_name }));
+      req.flash('success', emailUnconfirmed
+        ? req.t('Welcome, {name}. Confirm your email, then apply to your club.', { name: values.full_name })
+        : req.t('Welcome, {name}. Apply to your club to get started.', { name: values.full_name }));
       return res.redirect('/coach');
-    });
+    }, { record: false });
   })
 );
+
+// The link in the confirmation email. Opening it only shows a button, because mail
+// scanners open links too and must not confirm an address for someone.
+router.get('/confirm-email/:token([0-9a-f]{64})', (req, res) => {
+  const person = findEmailConfirmation(req.app.locals.db, req.params.token);
+  if (!person) return renderConfirmProblem(res);
+  return res.render('confirm_email', { title: 'Confirm your email', token: req.params.token, email: person.email });
+});
+
+router.post('/confirm-email/:token([0-9a-f]{64})', (req, res) => {
+  const { db } = req.app.locals;
+  const person = findEmailConfirmation(db, req.params.token);
+  if (!person) return renderConfirmProblem(res);
+  confirmEmail(db, person.id);
+  logActivity(db, { user: person, action: 'account.email_confirmed', summary: 'Confirmed their email' });
+  req.flash('success', req.user ? 'Email confirmed.' : 'Email confirmed. Log in to carry on.');
+  return res.redirect(req.user ? homeFor(req.user) : '/login');
+});
+
+function renderConfirmProblem(res) {
+  return res.status(400).render('error', {
+    title: 'Link not valid',
+    message: 'This link has expired or was already used. Log in and send a new one from My account.',
+  });
+}
 
 // Every request counts here, because these always "succeed" and each could send an email.
 const forgotLimiter = rateLimit({
@@ -240,7 +335,8 @@ router.post(
     const { db } = req.app.locals;
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     if (!findPasswordReset(db, req.params.token)) return renderResetProblem(res);
-    const error = passwordError(password);
+    const person = db.prepare('SELECT email, full_name FROM users WHERE id = ?').get(findPasswordReset(db, req.params.token).user_id);
+    const error = passwordError(password, [person.full_name, person.email]);
     if (error) return res.status(400).render('reset', { title: 'Choose a new password', token: req.params.token, error });
     const account = db
       .prepare('SELECT u.id, u.email, u.full_name FROM users u JOIN password_resets p ON p.user_id = u.id WHERE p.id = ?')

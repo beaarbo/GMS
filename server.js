@@ -9,6 +9,8 @@ const { sendDeadlineReminders, sendClubAccountReminders } = require('./src/notif
 const { sendOffsite, offsiteConfig, encryptionKey } = require('./src/offsite');
 const { defaultBackupDir, runDailyBackup, restoreBackup, takeScheduledRestore, DEFAULT_KEEP } = require('./src/backups');
 const { loadSettings, applyTimeZone, backupKeep } = require('./src/settings');
+const { passwordError } = require('./src/passwords');
+const { cleanUpLogins } = require('./src/logins');
 
 const PLACEHOLDER = /^replace-with/;
 const REMINDER_CHECK_MS = 3600000;
@@ -92,8 +94,9 @@ async function main() {
   if (!adminExists) {
     const email = required('ADMIN_EMAIL').toLowerCase();
     const password = required('ADMIN_PASSWORD');
-    if (password.length < 10) {
-      console.error('ADMIN_PASSWORD must be at least 10 characters.');
+    const problem = passwordError(password, [email]);
+    if (problem) {
+      console.error(`ADMIN_PASSWORD: ${problem}`);
       process.exit(1);
     }
     await ensureAdmin(db, email, password);
@@ -145,8 +148,8 @@ async function main() {
     const days = loadSettings(db).documentRetentionDays;
     const removed = days ? cleanUpDocuments(db, days) : 0;
     if (removed > 0) console.log(`Deleted ${removed} athlete document(s) older than ${days} days.`);
-    // Housekeeping: expired logins, and SQLite's own query planning statistics.
-    db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+    // Housekeeping: expired logins, old devices and wrong-password counts, and SQLite's own query planning statistics.
+    cleanUpLogins(db);
     db.pragma('optimize');
   };
   checkReminders();

@@ -252,7 +252,7 @@ router.get('/', (req, res) => {
     },
     upcoming: competitions.filter((c) => c.status !== 'draft' && c.last_day && c.last_day >= today()).sort((a, b) => a.event_date.localeCompare(b.event_date)).slice(0, 4)
       .map((c) => ({ ...c, stage: competitionStage(db, c) })),
-    activity: listActivity(db, {}, { limit: 8, offset: 0 }),
+    activity: listActivity(db, { hideLogins: true }, { limit: 8, offset: 0 }),
     news: listNews(db, { signedIn: true, limit: 3 }),
     formatActivityTime,
   });
@@ -1691,7 +1691,8 @@ router.post('/accounts/coaches', wrap(async (req, res) => {
   if (!values.phone) errors.push('Enter the coach\'s contact number.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.push('Enter a valid email address.');
   else if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(values.email)) errors.push('An account with this email already exists.');
-  if (passwordError(password)) errors.push(passwordError(password));
+  const weak = passwordError(password, [values.full_name, values.email]);
+  if (weak) errors.push(weak);
   if (req.body.club_id && !club) errors.push('Choose a club from the list.');
   if (errors.length > 0) {
     errors.forEach((error) => req.flash('error', error));
@@ -1740,11 +1741,14 @@ router.post('/accounts/admins/:userId(\\d+)/remove', requireOwner, (req, res) =>
   return res.redirect('/admin/accounts?type=admin');
 });
 
-// For someone who lost their phone and their recovery codes. The owner's own
-// two-step login is never turned off by anyone else.
+// For someone who lost their phone and their recovery codes. Only the owner does it for
+// another admin, and the owner's own is never turned off by anyone else.
 router.post('/accounts/:userId(\\d+)/two-step/off', (req, res) => {
   const { db } = req.app.locals;
-  const account = db.prepare('SELECT id, email, full_name FROM users WHERE id = ? AND totp_secret IS NOT NULL AND owner = 0').get(Number(req.params.userId));
+  const account = db.prepare('SELECT id, email, full_name, role FROM users WHERE id = ? AND totp_secret IS NOT NULL AND owner = 0').get(Number(req.params.userId));
+  if (account && account.role === 'admin' && !req.user.owner) {
+    return res.status(403).render('error', { title: 'Not allowed', message: 'Only the main admin can do this.' });
+  }
   if (account) {
     db.prepare("UPDATE users SET totp_secret = NULL, totp_recovery = '[]' WHERE id = ?").run(account.id);
     req.logActivity('account.two_step_reset', `Turned off two-step login for ${account.full_name || account.email}`);
@@ -1870,7 +1874,7 @@ router.get('/accounts', (req, res) => {
   }
   const accounts = db
     .prepare(
-      `SELECT u.id, u.email, u.account_name, u.official_permissions, u.official_competitions, u.official_station, u.full_name, u.phone, u.role, u.club_id, u.created_at, c.name AS club, u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password,
+      `SELECT u.id, u.email, u.account_name, u.official_permissions, u.official_competitions, u.official_station, u.full_name, u.phone, u.role, u.club_id, u.created_at, c.name AS club, u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password, u.last_login_at, u.email_unconfirmed,
          (SELECT pc.name FROM club_applications a JOIN clubs pc ON pc.id = a.club_id
           WHERE a.user_id = u.id AND a.status = 'pending') AS pending_club
        FROM users u LEFT JOIN clubs c ON c.id = u.club_id

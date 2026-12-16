@@ -2,7 +2,7 @@
 const express = require('express');
 const { applyToClub } = require('../services');
 const { notifyAdminsOfApplication } = require('../notifications');
-const { requireRole } = require('./helpers');
+const { requireRole, mustConfirmEmail } = require('./helpers');
 
 const router = express.Router();
 router.use(requireRole('coach'));
@@ -12,6 +12,7 @@ router.get('/', (req, res) => {
   const { db } = req.app.locals;
   return res.render('coach/status', {
     title: 'Join a club',
+    confirmFirst: mustConfirmEmail(req),
     clubs: db.prepare('SELECT id, name, country FROM clubs ORDER BY name').all(),
     application: db
       .prepare(
@@ -25,6 +26,10 @@ router.get('/', (req, res) => {
 router.post('/apply', (req, res) => {
   // Coaches already in a club change it from their account page.
   if (req.user.club_id) return res.redirect('/account');
+  if (mustConfirmEmail(req)) {
+    req.flash('error', 'Confirm your email first.');
+    return res.redirect('/coach');
+  }
   const clubId = Number(req.body.club_id);
   const result = applyToClub(req.app.locals.db, req.user.id, clubId);
   if (result.ok) {

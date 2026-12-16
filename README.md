@@ -71,7 +71,7 @@ Documents lock once a registration is approved. Changing a belt between Blue or 
 
 ## Activity log
 
-**Activity log** in the admin menu shows who did what and when, and can be filtered by type and competition or exported as CSV. It covers registrations and their rejection reasons, competitions, division setup, draws, schedules, publishing, results, clubs, coach approvals, athletes, document uploads, new accounts and password resets, plus competitions closing at their deadline. Logins and views aren't recorded. Entries can't be edited or deleted from the site. Anyone with direct access to the database could still change them.
+**Activity log** in the admin menu shows who did what and when, and can be filtered by type and competition or exported as CSV. It covers registrations and their rejection reasons, competitions, division setup, draws, schedules, publishing, results, clubs, coach approvals, athletes, document uploads, new accounts and password resets, plus competitions closing at their deadline. Logins and failed tries on real accounts are recorded too, with the kind of browser and device (type **Logins**); views aren't. Entries can't be edited or deleted from the site. Anyone with direct access to the database could still change them.
 
 ## Email and password reset
 
@@ -85,6 +85,8 @@ An API key wins if both are set. Without either, no email is sent, so password r
 The site emails people about:
 
 - **Password reset:** a link that works once and expires in 1 hour.
+- **Confirm your email:** a coach who signs up gets a link that works for 3 days, and can't apply to a club until they've used it. The same goes for a coach who changes their email. Without email set up, nobody is asked.
+- **New device:** an admin hears when their account is logged in to from a browser it hasn't used before.
 - **Coach applications:** admins hear about new ones, and coaches hear the decision or if they're removed.
 - **Registration decisions:** each club gets one summary per review action, with rejection reasons.
 - **Deadline reminders:** every approved coach gets one when a deadline is within 3 days. Moving the deadline allows another. With documents required, each coach's reminder also names their own club's athletes who have no card yet (they can't be entered until it's uploaded) and any whose entry there was rejected over their card.
@@ -183,7 +185,15 @@ Email keys, passwords and the session secret stay environment variables.
 
 Everyone can change their name, email, password and theme, and choose which emails they get (decisions, reminders, published lists, division changes, news; admins: coach applications). Security emails always come.
 
-**Two-step login** asks for a six-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and others) after the password. Setting it up shows a key to type into the app, then ten one-time recovery codes, shown once. Someone who lost their phone and codes can ask an admin, who can turn it off for them on **Accounts**.
+**Keeping accounts safe:**
+
+- **Passwords** are 10 to 72 characters and not easy to guess: common passwords, and ones made mostly of the person's name, email or the site's name, are refused. A few unrelated words work well. Passwords already in use keep working.
+- **Logged out when idle:** admins after 1 hour, coaches after 4, officials after 12, with a warning 2 minutes before. Pages that update themselves don't count as use. Everyone logs in again after 24 hours.
+- **Wrong passwords:** after five in a row an account waits 1 minute, then longer each time, up to 15. A device that has logged in to the account before isn't held up.
+- **One-time passwords** sent to new admins and clubs stop working after 7 days; **Forgot your password?** still works after that.
+- **Where you're logged in,** on My account, lists the account's devices and logs out one or all the others.
+
+**Two-step login** asks for a six-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and others) after the password. Setting it up asks for the password, then shows a key to type into the app, then ten one-time recovery codes, shown once. Someone who lost their phone and codes can ask an admin, who can turn it off for them on **Accounts** (for another admin, only the main admin can).
 
 ## Downloads and athlete cards
 
@@ -199,7 +209,7 @@ Coaches can add a photo of each athlete from the club dashboard (**Add photo**, 
 
 The first admin (the one made from `ADMIN_EMAIL` when the site first starts) is the **main admin**. Only they can add or remove other admins, on **Accounts → Add an admin**: enter a name and email, and the site emails that person a one-time password. When they first log in, they must choose their own password before they can use anything else.
 
-Sub-admins can do everything else an admin can, except: add or remove admins, remove the main admin, turn off the main admin's two-step login, download backups, or change the security settings (requiring two-step login for admins, and the off-site backup address). The main admin can remove a sub-admin at any time; they're logged out at once. Sending the invite needs email set up on the live site.
+Sub-admins can do everything else an admin can, except: add or remove admins, remove the main admin, turn off any admin's two-step login, download backups, or change the security settings (requiring two-step login for admins, and the off-site backup address). The main admin can remove a sub-admin at any time; they're logged out at once. Sending the invite needs email set up on the live site.
 
 ## Competition photos
 
@@ -288,7 +298,7 @@ The app needs a host that runs a long-lived Node process **and** provides a pers
 | `NODE_ENV` | `production` |
 | `SESSION_SECRET` | A random string of at least 32 characters (see `.env.example`) |
 | `ADMIN_EMAIL` | Your admin login email |
-| `ADMIN_PASSWORD` | A strong password of at least 10 characters |
+| `ADMIN_PASSWORD` | A strong password of at least 10 characters; a common or easily guessed one is refused |
 | `PUBLIC_URL` | The site's address, for example `https://example.com`. Links in emails use it. |
 | `BREVO_API_KEY` or `RESEND_API_KEY`, and `MAIL_FROM` | An email service's API key and the sender address (see "Email and password reset"). Or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` where SMTP isn't blocked. |
 | `DATABASE_PATH` | A file on the volume, for example `/data/gms.sqlite` |

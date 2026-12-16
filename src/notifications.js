@@ -2,10 +2,11 @@
 // their own message, so recipients never see each other's addresses.
 
 const { formatEventDates } = require('./divisions');
-const { getEventDates, addNotifications, adminIds, clubAdmins, calledByClub } = require('./services');
+const { getEventDates, addNotifications, adminIds, clubAdmins, calledByClub, ONE_TIME_PASSWORD_DAYS } = require('./services');
 const { pushToUsers } = require('./push');
 const { loadSettings } = require('./settings');
 const { translator, localeOf } = require('./i18n');
+const { deviceText, CONFIRM_DAYS } = require('./logins');
 
 const DAY_MS = 24 * 3600000;
 
@@ -72,6 +73,21 @@ function sendPasswordReset(ctx, email, token) {
   })).then(([sent]) => sent);
 }
 
+function sendEmailConfirmation(ctx, email, token) {
+  return sendEach(ctx, [personByEmail(ctx.db, email)], (t) => ({
+    subject: t('Confirm your email'),
+    text: `${t('Open this link to confirm your email. It works for {n} days:', { n: CONFIRM_DAYS })}\n\n${ctx.publicUrl}/confirm-email/${token}\n\n${t("If you didn't create an account, you can ignore this email.")}`,
+  })).then(([sent]) => sent);
+}
+
+// An admin logged in from a browser their account hasn't used before.
+function notifyNewDevice(ctx, email, device) {
+  return sendEach(ctx, [personByEmail(ctx.db, email)], (t, locale) => ({
+    subject: t('New login to your admin account'),
+    text: `${t('Your admin account was logged in to from a new device: {device}, {time}.', { device: deviceText(device, t), time: new Date().toLocaleString(locale) })}\n\n${t("If this was you, there's nothing to do. If not, reset your password straight away at {link}, which logs out every device.", { link: `${ctx.publicUrl}/forgot-password` })}`,
+  })).then(([sent]) => sent);
+}
+
 // A coach applied to a club. A club with its own account reviews them itself, so that
 // account is told (always: approving coaches is its job); otherwise the admins are, as before.
 function notifyAdminsOfApplication(ctx, userId, clubId) {
@@ -110,7 +126,7 @@ function sendAdminInvite(ctx, { email, name, password, invitedBy }) {
   return ctx.mailer.send({
     to: email,
     subject: `You've been made an admin of ${site}`,
-    text: `Hello ${name},\n\n${invitedBy} has made you an admin of ${site}.\n\nLog in at ${ctx.publicUrl}/login with:\n\nEmail: ${email}\nOne-time password: ${password}\n\nWhen you log in, you'll be asked to choose your own password straight away. Until you do, the one-time password is the only way in, so don't share this email.\n\nIf you weren't expecting this, ignore it and tell ${invitedBy}.`,
+    text: `Hello ${name},\n\n${invitedBy} has made you an admin of ${site}.\n\nLog in at ${ctx.publicUrl}/login with:\n\nEmail: ${email}\nOne-time password: ${password}\n\nWhen you log in, you'll be asked to choose your own password straight away. Until you do, the one-time password is the only way in, so don't share this email. It stops working after ${ONE_TIME_PASSWORD_DAYS} days.\n\nIf you weren't expecting this, ignore it and tell ${invitedBy}.`,
   });
 }
 
@@ -126,6 +142,7 @@ function sendClubAccountInvite(ctx, { email, name, club, password }) {
       t("{club} now has its own account on {site}. It can enter the club's athletes and approve the coaches who apply to join the club.", { club, site }),
       `${t('Log in at {link} with:', { link: `${ctx.publicUrl}/login` })}\n\n${t('Email')}: ${email}\n${t('One-time password')}: ${password}`,
       t("When you log in, you'll be asked to choose your own password straight away. Until you do, the one-time password is the only way in, so don't share this email."),
+      t('The one-time password stops working after {n} days.', { n: ONE_TIME_PASSWORD_DAYS }),
     ].join('\n\n'),
   })).then(([sent]) => sent);
 }
@@ -409,6 +426,8 @@ module.exports = {
   sendPasswordReset,
   notifyAdminsOfApplication,
   notifyAccountChange,
+  sendEmailConfirmation,
+  notifyNewDevice,
   notifyApplicationApproved,
   notifyApplicationRejected,
   notifyCoachRemoved,

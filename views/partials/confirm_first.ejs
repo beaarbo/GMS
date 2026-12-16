@@ -1,0 +1,7 @@
+<%# Before a coach who signed up can apply to a club: confirm their email, or send the link again. %>
+<div class="notice info" role="status"><%= t('Confirm your email before you apply to a club. Open the link we sent to {email}.', { email: user.email }) %></div>
+<form method="post" action="/account/confirm-email">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <p class="hint"><%= t('Nothing there? Check your spam folder, or send it again. Wrong address? Change it on My account.') %></p>
+  <button class="btn" type="submit"><%= t('Send the link again') %></button>
+</form>

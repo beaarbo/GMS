@@ -96,7 +96,7 @@
   <section class="settings-row" id="password">
     <div class="settings-label">
       <h2><%= t('Password') %></h2>
-      <p class="hint"><%= t('At least 10 characters. Changing it logs you out on any other devices.') %></p>
+      <p class="hint"><%= t('At least 10 characters, and not easy to guess: a few unrelated words work well. Changing it logs you out on any other devices.') %></p>
     </div>
     <div class="settings-body">
       <% if (errors.password) { %><div class="notice error" role="alert"><%= t(errors.password) %></div><% } %>
@@ -157,7 +157,43 @@
         <p><span class="badge draft"><%= t('Off') %></span></p>
         <form method="post" action="/account/two-step/start">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="field">
+            <label for="start_password"><%= t('Current password') %></label>
+            <input id="start_password" name="current_password" type="password" autocomplete="current-password" required>
+          </div>
           <button class="btn" type="submit"><%= t('Set up two-step login') %></button>
+        </form>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="settings-row" id="devices">
+    <div class="settings-label">
+      <h2><%= t("Where you're logged in") %></h2>
+      <p class="hint"><%= t("Log out any you don't recognise, then change your password.") %></p>
+    </div>
+    <div class="settings-body">
+      <ul class="device-list">
+        <% sessions.forEach((s) => { %>
+          <li>
+            <div>
+              <strong><%= s.name %></strong><% if (s.current) { %> <span class="badge approved"><%= t('This device') %></span><% } %>
+              <% if (s.loginAt) { %><div class="hint"><%= t('Logged in {since}, last used {used}', { since: when(s.loginAt), used: when(s.seenAt) }) %></div><% } %>
+            </div>
+            <% if (!s.current) { %>
+              <form method="post" action="/account/devices/logout">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="hidden" name="key" value="<%= s.key %>">
+                <button class="btn secondary small" type="submit"><%= t('Log out') %></button>
+              </form>
+            <% } %>
+          </li>
+        <% }) %>
+      </ul>
+      <% if (sessions.length > 1) { %>
+        <form method="post" action="/account/devices/logout" data-confirm="<%= t('Log out all your other devices?') %>">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn secondary" type="submit"><%= t('Log out all other devices') %></button>
         </form>
       <% } %>
     </div>
@@ -204,6 +240,8 @@
             <input type="hidden" name="_csrf" value="<%= csrf %>">
             <button class="btn secondary" type="submit"><%= t('Withdraw request') %></button>
           </form>
+        <% } else if (confirmFirst) { %>
+          <%- include('partials/confirm_first') %>
         <% } else { %>
           <% const others = clubs.filter((c) => c.id !== account.club_id); %>
           <% if (others.length === 0) { %>

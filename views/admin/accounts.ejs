@@ -129,16 +129,16 @@
                   <% } else if (a.type === 'official') { %><span class="badge open"><%= t('Official') %></span><% if (a.expired) { %><span class="badge rejected" title="<%= t('Its competitions have ended. Add one still to come under Edit to renew it.') %>"><%= t('Expired') %></span><% } %>
                   <% } else if (a.type === 'coach') { %><span class="badge approved"><%= t('Coach') %></span>
                   <% } else if (a.type === 'pending') { %><span class="badge pending"><%= t('Awaiting approval') %></span>
-                  <% } else { %><span class="badge draft"><%= t('No club') %></span><% } %>
+                  <% } else { %><span class="badge draft"><%= t('No club') %></span><% } %><% if (a.email_unconfirmed) { %> <span class="badge pending"><%= t('Email not confirmed') %></span><% } %>
                 </div>
               </td>
               <td><%= tLabel(a.club || (a.pending_club ? `Applied to ${a.pending_club}` : '–')) %></td>
               <td class="nowrap"><%= tLabel(a.two_step ? t('On') : t('Off')) %></td>
-              <td class="nowrap"><%= tLabel(formatActivityTime(a.created_at)) %></td>
+              <td class="nowrap"><%= tLabel(formatActivityTime(a.created_at)) %><div class="hint"><%= a.last_login_at ? t('Last login {time}', { time: formatActivityTime(a.last_login_at) }) : t('No login recorded yet') %></div></td>
               <td>
                 <div class="row-actions">
                   <% if (a.type === 'official') { %><a class="btn secondary small" href="/admin/accounts/officials/<%= a.id %>"><%= t('Edit') %></a><% } %>
-                  <% if (a.two_step && a.id !== user.id && !a.owner) { %>
+                  <% if (a.two_step && a.id !== user.id && !a.owner && (a.type !== 'admin' || user.owner)) { %>
                     <form method="post" action="/admin/accounts/<%= a.id %>/two-step/off" data-confirm="<%= t('Turn off two-step login for {who}? Do this only once you\'re sure it\'s them, for example if they lost their phone.', { who: who }) %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
                       <input type="hidden" name="type" value="<%= type %>">

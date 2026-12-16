@@ -4,9 +4,10 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const { applyToClub, deleteCoachAccount, PASSWORD_COST } = require('../services');
-const { notifyAdminsOfApplication, notifyAccountChange, notifyAccountDeleted, personByEmail, EMAIL_KINDS } = require('../notifications');
+const { notifyAdminsOfApplication, notifyAccountChange, sendEmailConfirmation, notifyAccountDeleted, personByEmail, EMAIL_KINDS } = require('../notifications');
 const { newSecret, verifyCode, otpauthUrl, groupSecret, newRecoveryCodes, hashRecoveryCode } = require('../totp');
-const { clean, passwordError, wrap, homeFor } = require('./helpers');
+const { clean, passwordError, wrap, homeFor, mustConfirmEmail } = require('./helpers');
+const { listSessions, endSessions, deviceText, createEmailConfirmation } = require('../logins');
 
 const router = express.Router();
 
@@ -60,6 +61,10 @@ function render(req, res, status = 200, errors = {}, values = {}, extra = {}) {
       ? { key: groupSecret(setupSecret), link: otpauthUrl(setupSecret, user.email, req.site.siteName) }
       : null,
     recoveryCodes: null,
+    // A shared station's logins are the admins' to end (a new password does).
+    sessions: user.email ? listSessions(db, user.id, user.role, req.sessionID).map((s) => ({ ...s, name: deviceText(s.device, req.t) })) : [],
+    when: (ms) => new Date(ms).toLocaleString(res.locals.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    confirmFirst: mustConfirmEmail(req),
     ...extra,
   });
 }
@@ -74,7 +79,7 @@ router.get('/', (req, res) => render(req, res));
 
 // A shared station account (an official with no email) is set up by the admins: its
 // details, password and two-step login can't be changed from the station.
-router.post(/^\/(details|email|password|two-step)/, (req, res, next) => {
+router.post(/^\/(details|email|password|two-step|devices|confirm-email)/, (req, res, next) => {
   if (req.user.email) return next();
   return res.status(403).render('error', { title: 'Not allowed', message: 'This station account is managed by the organisers. Ask an admin to change it.' });
 });
@@ -110,7 +115,11 @@ router.post(
     }
 
     const oldEmail = req.user.email;
-    db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, req.user.id);
+    // A coach's new address needs confirming too, or signing up with one's own and then
+    // changing it would get round that.
+    const unconfirmed = req.user.role === 'coach' && !req.user.club_admin && Boolean(notify.mailer.configured);
+    db.prepare('UPDATE users SET email = ?, email_unconfirmed = ? WHERE id = ?').run(email, unconfirmed ? 1 : 0, req.user.id);
+    if (unconfirmed) sendEmailConfirmation(notify, email, createEmailConfirmation(db, req.user.id, { force: true }));
     req.logActivity('account.email_changed', `Changed their email from ${oldEmail} to ${email}`);
     // Tells the old address, so someone who took over the account can't hide it.
     notifyAccountChange(notify, oldEmail, (t) => t('The email address for your account was changed to {email}.', { email }));
@@ -126,7 +135,7 @@ router.post(
     const { db, notify } = req.app.locals;
     const password = typeof req.body.new_password === 'string' ? req.body.new_password : '';
     const problem =
-      passwordError(password) || (password !== req.body.confirm_password ? 'The new passwords do not match.' : null)
+      passwordError(password, [req.user.full_name, req.user.email]) || (password !== req.body.confirm_password ? 'The new passwords do not match.' : null)
       || (password === req.body.current_password ? 'Choose a new password, different from your current one.' : null);
     if (problem) return render(req, res, 400, { password: problem });
     if (!(await checkCurrentPassword(req, req.body.current_password))) {
@@ -135,7 +144,7 @@ router.post(
 
     const hash = await bcrypt.hash(password, PASSWORD_COST);
     db.transaction(() => {
-      db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?').run(hash, req.user.id);
+      db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0, temp_password_expires_at = NULL WHERE id = ?').run(hash, req.user.id);
       // Logs out every other device, in case the old password was known to someone.
       db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ? AND sid != ?").run(req.user.id, req.sessionID);
       db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(req.user.id);
@@ -167,13 +176,40 @@ router.post('/emails', (req, res) => {
   return res.redirect('/account#emails');
 });
 
+// Sends the confirmation link again.
+router.post('/confirm-email', (req, res) => {
+  const { db, notify } = req.app.locals;
+  if (mustConfirmEmail(req)) {
+    const token = createEmailConfirmation(db, req.user.id);
+    if (token) sendEmailConfirmation(notify, req.user.email, token);
+    req.flash(token ? 'success' : 'info', token
+      ? req.t('Sent to {email}. Open the link in it to confirm your email.', { email: req.user.email })
+      : 'An email was sent less than a minute ago. Check your inbox and spam folder first.');
+  }
+  return res.redirect(req.user.club_id ? '/account#email' : '/coach');
+});
+
+// Logs out one other device (its key), or all of them.
+router.post('/devices/logout', (req, res) => {
+  const key = clean(req.body.key, 64);
+  const ended = endSessions(req.app.locals.db, req.user.id, req.sessionID, key || null);
+  if (ended > 0) req.logActivity('account.devices_logged_out', key ? 'Logged out another device' : 'Logged out all their other devices');
+  req.flash('success', key ? 'That device has been logged out.' : 'All your other devices have been logged out.');
+  return res.redirect('/account#devices');
+});
+
 // Two-step login: a new key is kept in the session until a code from it is
 // entered, so a mistyped key never locks anyone out.
-router.post('/two-step/start', (req, res) => {
+// Asks for the password, or someone at an unlocked computer could turn it on with their own
+// phone and lock the person out.
+router.post('/two-step/start', passwordCheckLimiter, wrap(async (req, res) => {
   if (req.user.two_step) return res.redirect('/account#two-step');
+  if (!(await checkCurrentPassword(req, req.body.current_password))) {
+    return render(req, res, 401, { twoStep: 'Your current password is incorrect.' });
+  }
   req.session.totpSetup = newSecret();
   return res.redirect('/account#two-step');
-});
+}));
 
 router.post('/two-step/confirm', (req, res) => {
   const { db, notify } = req.app.locals;
@@ -213,6 +249,7 @@ function requireCoach(req, res, next) {
 
 router.post('/club', requireCoach, (req, res) => {
   const { db, notify } = req.app.locals;
+  if (mustConfirmEmail(req)) return render(req, res, 400, { club: 'Confirm your email first.' });
   const clubId = Number(req.body.club_id);
   const result = applyToClub(db, req.user.id, clubId);
   if (!result.ok) return render(req, res, 400, { club: result.error });

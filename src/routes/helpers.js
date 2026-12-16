@@ -1,4 +1,6 @@
 const { DEFAULT_BELT_GROUPS, WT_KYORUGI_GROUPS, BELTS, GENDERS, readBirthYear } = require('../divisions');
+const { passwordError } = require('../passwords');
+const { isBackground } = require('../logins');
 
 function clean(value, maxLength = 200) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
@@ -15,8 +17,9 @@ function requireRole(role) {
   return (req, res, next) => {
     if (!req.user) {
       // After logging in they come back here, for example from a scanned athlete card.
-      if (req.method === 'GET') req.session.returnTo = req.originalUrl;
-      req.flash('error', 'Please log in to continue.');
+      if (req.method === 'GET' && !isBackground(req)) req.session.returnTo = req.originalUrl;
+      // When their login just ended, the login page says why instead.
+      if (!req.session.ended) req.flash('error', 'Please log in to continue.');
       return res.redirect('/login');
     }
     if (!allowed.includes(req.user.role)) {
@@ -34,16 +37,6 @@ function requireRole(role) {
 function requireOwner(req, res, next) {
   if (req.user && req.user.role === 'admin' && req.user.owner) return next();
   return res.status(403).render('error', { title: 'Not allowed', message: 'Only the main admin can do this.' });
-}
-
-const MIN_PASSWORD_LENGTH = 10;
-const MAX_PASSWORD_LENGTH = 72;
-
-// Returns an error message, or null if the password is acceptable.
-function passwordError(password) {
-  if (password.length < MIN_PASSWORD_LENGTH) return `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`;
-  if (password.length > MAX_PASSWORD_LENGTH) return `Use a password of at most ${MAX_PASSWORD_LENGTH} characters.`;
-  return null;
 }
 
 function homeFor(user) {
@@ -72,6 +65,10 @@ function afterLogin(req, user) {
   if (user.role === 'official') return require('../services').stationPath(req.app.locals.db, user);
   return homeFor(user);
 }
+
+// A coach who signed up themselves confirms their email before applying to a club, so the
+// club knows who it's letting in. Not asked while the site can't send email.
+const mustConfirmEmail = (req) => Boolean(req.user.email_unconfirmed && req.app.locals.notify.mailer.configured);
 
 function notFound(res) {
   return res.status(404).render('error', { title: 'Page not found', message: 'That page does not exist.' });
@@ -149,4 +146,4 @@ function readFighter(body) {
   return { values, errors };
 }
 
-module.exports = { readFighter, readWhatsapp, clean, toArray, requireRole, requireOwner, homeFor, afterLogin, passwordError, notFound, wrap, readSetup, readPoomsaeAges };
+module.exports = { readFighter, readWhatsapp, clean, toArray, requireRole, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readPoomsaeAges };

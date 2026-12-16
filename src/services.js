@@ -2,6 +2,8 @@
 
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
+const { passwordError } = require('./passwords');
+const { clearAttempts } = require('./logins');
 
 // bcrypt cost for every password hash. The login page's stand-in hash for unknown
 // emails uses it too, so a wrong email takes as long to check as a wrong password.
@@ -3152,7 +3154,9 @@ async function completePasswordReset(db, token, password) {
   if (!reset) return false;
   const hash = await bcrypt.hash(password, PASSWORD_COST);
   db.transaction(() => {
-    db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?').run(hash, reset.user_id);
+    // The link came by email, so the address is theirs; and any wait after wrong passwords ends.
+    db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0, temp_password_expires_at = NULL, email_unconfirmed = 0 WHERE id = ?').run(hash, reset.user_id);
+    clearAttempts(db, `user:${reset.user_id}`);
     db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(reset.user_id);
     db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(reset.user_id);
   })();
@@ -3173,14 +3177,18 @@ function oneTimePassword() {
   return Array.from(crypto.randomBytes(12), (byte) => alphabet[byte % alphabet.length]).join('');
 }
 
+// An emailed one-time password stops working after a week, in case the email lies around.
+const ONE_TIME_PASSWORD_DAYS = 7;
+const oneTimeExpiry = () => Date.now() + ONE_TIME_PASSWORD_DAYS * 24 * 3600 * 1000;
+
 // A sub-admin: the same powers as an admin, minus the owner's few. They log in
 // with the emailed one-time password and must choose their own straight away.
 // Returns { id, password }.
 async function createSubAdmin(db, { full_name, email }) {
   const password = oneTimePassword();
   const hash = await bcrypt.hash(password, PASSWORD_COST);
-  const id = Number(db.prepare("INSERT INTO users (email, password_hash, role, full_name, must_change_password) VALUES (?, ?, 'admin', ?, 1)")
-    .run(email, hash, full_name).lastInsertRowid);
+  const id = Number(db.prepare("INSERT INTO users (email, password_hash, role, full_name, must_change_password, temp_password_expires_at) VALUES (?, ?, 'admin', ?, 1, ?)")
+    .run(email, hash, full_name, oneTimeExpiry()).lastInsertRowid);
   return { id, password };
 }
 
@@ -3221,8 +3229,8 @@ async function createClubAdmin(db, clubId, email = null) {
     .reduce((most, u) => Math.max(most, Number((u.full_name.match(/ Admin (\d+)$/) || [])[1] || 0)), 0) + 1;
   const name = `${club.name} Admin ${number}`;
   const id = Number(db.prepare(
-    "INSERT INTO users (email, password_hash, role, full_name, club_id, club_admin, must_change_password, invited_at) VALUES (?, ?, 'coach', ?, ?, 1, 1, datetime('now'))"
-  ).run(login, hash, name, clubId).lastInsertRowid);
+    "INSERT INTO users (email, password_hash, role, full_name, club_id, club_admin, must_change_password, temp_password_expires_at, invited_at) VALUES (?, ?, 'coach', ?, ?, 1, 1, ?, datetime('now'))"
+  ).run(login, hash, name, clubId, oneTimeExpiry()).lastInsertRowid);
   return { id, name, password };
 }
 
@@ -3234,7 +3242,8 @@ async function resetClubAdminPassword(db, userId) {
   const password = oneTimePassword();
   const hash = await bcrypt.hash(password, PASSWORD_COST);
   db.transaction(() => {
-    db.prepare("UPDATE users SET password_hash = ?, must_change_password = 1, invited_at = datetime('now'), invite_reminded_at = NULL WHERE id = ?").run(hash, account.id);
+    db.prepare("UPDATE users SET password_hash = ?, must_change_password = 1, temp_password_expires_at = ?, invited_at = datetime('now'), invite_reminded_at = NULL WHERE id = ?").run(hash, oneTimeExpiry(), account.id);
+    clearAttempts(db, `user:${account.id}`);
     db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(account.id);
   })();
   return { name: account.full_name, email: account.email, password };
@@ -3245,12 +3254,13 @@ function clubAdmins(db, clubId) {
   return db.prepare("SELECT id, full_name, email, language FROM users WHERE club_admin = 1 AND role = 'coach' AND club_id = ? ORDER BY id").all(clubId);
 }
 
-async function createCoachAccount(db, { full_name, phone, email, password }) {
+// emailUnconfirmed: they signed up themselves, so the address still needs confirming.
+async function createCoachAccount(db, { full_name, phone, email, password, emailUnconfirmed = false }) {
   const hash = await bcrypt.hash(password, PASSWORD_COST);
   return Number(
     db
-      .prepare("INSERT INTO users (email, password_hash, role, full_name, phone) VALUES (?, ?, 'coach', ?, ?)")
-      .run(email, hash, full_name, phone).lastInsertRowid
+      .prepare("INSERT INTO users (email, password_hash, role, full_name, phone, email_unconfirmed) VALUES (?, ?, 'coach', ?, ?, ?)")
+      .run(email, hash, full_name, phone, emailUnconfirmed ? 1 : 0).lastInsertRowid
   );
 }
 
@@ -3333,8 +3343,8 @@ function readOfficialForm(db, body, { userId = null, creating = false } = {}) {
   }
   const password = typeof body.password === 'string' ? body.password : '';
   if (creating || password) {
-    if (password.length < 10) errors.push('The password needs at least 10 characters.');
-    else if (password.length > 72) errors.push('The password can have at most 72 characters.');
+    const problem = passwordError(password, [accountName]);
+    if (problem) errors.push(problem);
   }
   return {
     errors,
@@ -3369,6 +3379,7 @@ async function updateOfficialAccount(db, userId, values) {
   ).run(values.account_name, values.full_name, JSON.stringify(values.permissions), values.competitions ? JSON.stringify(values.competitions) : null, values.station, userId);
   if (values.password) {
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await bcrypt.hash(values.password, PASSWORD_COST), userId);
+    clearAttempts(db, `user:${userId}`);
     db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(userId);
   }
   return true;
@@ -3566,6 +3577,7 @@ module.exports = {
   courtList,
   competitionStage,
   PASSWORD_COST,
+  ONE_TIME_PASSWORD_DAYS,
   competitionStats,
   addNotifications,
   adminIds,
