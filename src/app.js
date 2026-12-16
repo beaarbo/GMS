@@ -7,6 +7,7 @@ const helmet = require('helmet');
 const multer = require('multer');
 const session = require('express-session');
 const { BELTS, GENDERS, beltName, formatEventDates, WT_KYORUGI_GROUPS, wtGroupFor, bornRange } = require('./divisions');
+const { OPEN_TO, SCHOOL_LEVELS, schoolLevelsText, openToText } = require('./entryRule');
 const { EVENT_TYPES, POOMSAE_EVENTS, POOMSAE_GENDERS, POOMSAE_FORMATS, MAX_CUT, JUDGE_COUNTS, AGE_FAMILIES, hasKyorugi, hasPoomsae, poomsaeDivisionTitle, formatScore, placeText } = require('./poomsae');
 const { mapEmbedUrl, mapOpenUrl } = require('./maps');
 const { WIN_TYPES } = require('./bracket');
@@ -17,7 +18,7 @@ const { createLiveUpdates } = require('./live');
 const { MAX_BACKUP_UPLOAD_BYTES } = require('./backups');
 const { MAX_DOCUMENT_BYTES, MAX_ICON_BYTES, MAX_ATTACHMENT_BYTES, MAX_NEWS_FILES, MAX_NEW_COMPETITION_FILES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES, BATCH_UPLOAD_FILES, BATCH_UPLOAD_BYTES, documentLabel, documentTypeFor, clubInitials } = require('./documents');
 const { MAX_IMPORT_BYTES } = require('./athleteImport');
-const { officialAccess, officialExpired, competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
+const { officialAccess, officialExpired, organisedIds, competitionStage, isRegistrationOpen, today, timeLeft, closeExpiredCompetitions, getEventDates, getClubIcon, clubIconVersions, competitionLogoVersions } = require('./services');
 const { LANGUAGES, LANGUAGE_COOKIE, isLanguage, localeOf, translator, labelTranslator, pickLanguage, readCookie } = require('./i18n');
 const publicRoutes = require('./routes/public');
 const authRoutes = require('./routes/auth');
@@ -39,6 +40,7 @@ const notificationRoutes = require('./routes/notifications');
 const { loadSettings } = require('./settings');
 const { EMAIL_KINDS } = require('./notifications');
 const { isBackground, sessionLeft } = require('./logins');
+const { organiserGate } = require('./routes/helpers');
 const { AUDIENCES, formatBody, summary } = require('./news');
 
 const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 12;
@@ -395,6 +397,10 @@ function createApp({
       beltName,
       formatDate,
       isRegistrationOpen,
+      OPEN_TO,
+      SCHOOL_LEVELS,
+      schoolLevelsText,
+      openToText,
       today,
       timeLeft,
       currentPath: req.path,
@@ -465,10 +471,15 @@ function createApp({
         // What this account may do on competition day, and where (officials only: admins
         // have every permission and competition, coaches none of it matters to).
         const access = officialAccess(user);
+        // An organiser works, and manages, only the competitions they were given.
+        if (user.role === 'organiser') access.competitions = organisedIds(db, user.id);
         user.permissions = access.permissions;
         user.competitionIds = access.competitions;
-        user.can = (permission) => user.role === 'admin' || (user.role === 'official' && access.permissions.has(permission));
-        user.works = (competitionId) => user.role !== 'official' || !access.competitions || access.competitions.has(Number(competitionId));
+        user.can = (permission) => ['admin', 'organiser'].includes(user.role) || (user.role === 'official' && access.permissions.has(permission));
+        user.works = (competitionId) => !access.competitions || access.competitions.has(Number(competitionId));
+        // Runs the competition (an admin, or its organiser); staffAt adds its officials.
+        user.manages = (competitionId) => ['admin', 'organiser'].includes(user.role) && user.works(competitionId);
+        user.staffAt = (competitionId) => user.role !== 'coach' && user.works(competitionId);
       }
       req.user = user || null;
       res.locals.user = req.user;
@@ -594,7 +605,7 @@ function createApp({
     limit: 60,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    skip: (req) => Boolean(req.user && ['admin', 'official'].includes(req.user.role)),
+    skip: (req) => Boolean(req.user && req.user.role !== 'coach'),
     handler: (req, res) => res.status(429).render('error', {
       title: 'Too many downloads',
       message: 'Too many downloads from this connection. Please wait a minute and try again.',
@@ -621,6 +632,7 @@ function createApp({
   app.use('/coach', coachRoutes);
   app.use('/account', accountRoutes);
   app.use('/notifications', notificationRoutes);
+  app.use('/admin', organiserGate);
   app.use('/admin/clubs', adminClubRoutes);
   app.use('/admin/news', adminNewsRoutes);
   app.use('/admin/backups', adminBackupRoutes);

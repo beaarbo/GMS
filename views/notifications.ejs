@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1><%= t('Notifications') %></h1>
-    <p class="sub"><%= user.role === 'admin' ? t('Updates about your competitions and coaches from the last 90 days.') : t('Updates about your club and competitions from the last 90 days.') %> <%= t("They appear here even if you've turned the matching emails off on My account.") %></p>
+    <p class="sub"><%= user.role !== 'coach' ? t('Updates about your competitions and coaches from the last 90 days.') : t('Updates about your club and competitions from the last 90 days.') %> <%= t("They appear here even if you've turned the matching emails off on My account.") %></p>
   </div>
 </div>
 

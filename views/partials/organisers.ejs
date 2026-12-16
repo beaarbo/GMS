@@ -1,0 +1,37 @@
+<%# Setup › Details, admins only: the people from outside who run this competition. Pass organisers (listOrganisers). %>
+<section class="card medium" id="organisers">
+  <h2><%= t('Organisers') %></h2>
+  <p class="sub"><%= t('An organiser runs this competition and sees no other: registration, entries, bout lists, results and their own station logins. They can\'t delete it. Access ends 30 days after the last day unless you extend it.') %></p>
+  <% organisers.forEach((o) => { %>
+    <div class="organiser-row">
+      <p><strong><%= o.full_name %></strong> <% if (o.ended) { %><span class="badge rejected"><%= t('Access ended') %></span><% } else if (o.must_change_password) { %><span class="badge pending"><%= t('Hasn\'t logged in yet') %></span><% } %><br><span class="hint"><%= o.email %> · <%= t('Access until {date}', { date: formatDate(o.until) }) %></span></p>
+      <div class="actions">
+        <form class="inline-form" method="post" action="/admin/competitions/<%= competition.id %>/organisers/<%= o.id %>/extend">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label class="visually-hidden" for="until-<%= o.id %>"><%= t('Access until') %></label>
+          <input id="until-<%= o.id %>" name="until" type="date" value="<%= o.until %>" min="<%= o.until %>" required>
+          <button class="btn secondary small" type="submit"><%= t('Extend') %></button>
+        </form>
+        <form method="post" action="/admin/competitions/<%= competition.id %>/organisers/<%= o.id %>/remove" data-confirm="<%= t('Remove {name} from this competition? They lose access to it straight away.', { name: o.full_name }) %>">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn danger small" type="submit"><%= t('Remove') %></button>
+        </form>
+      </div>
+    </div>
+  <% }) %>
+  <form method="post" action="/admin/competitions/<%= competition.id %>/organisers">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-row">
+      <div class="field">
+        <label for="organiser-name"><%= t('Name') %></label>
+        <input id="organiser-name" name="full_name" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="organiser-email"><%= t('Email') %></label>
+        <input id="organiser-email" name="email" type="email" required>
+      </div>
+    </div>
+    <p class="hint"><%= t('A new organiser gets a one-time password by email. One who already has an account just gets this competition added.') %></p>
+    <button class="btn" type="submit"><%= t('Add organiser') %></button>
+  </form>
+</section>

@@ -158,6 +158,31 @@
         <%- include('../partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: [competition.age_basis || 'year'], basis: competition.age_basis || 'year' }) %>
       <% } %>
     </div>
+    <%# public/app.js shows only the part that goes with the choice; without it, all of it shows. %>
+    <div data-open-to>
+      <div class="field">
+        <label for="open_to"><%= t('Who can enter') %></label>
+        <select id="open_to" name="open_to">
+          <% Object.entries(OPEN_TO).forEach(([value, label]) => { %><option value="<%= value %>" <%= (competition.open_to || 'international') === value ? 'selected' : '' %>><%= t(label) %></option><% }) %>
+        </select>
+        <p class="hint"><%= t('Everyone can still see the competition, its bout lists and results. Changing this keeps entries already made.') %></p>
+      </div>
+      <p class="hint" data-open-for="local"><%= t("Local goes by each club's country, set by an admin on Clubs and coaches. A club with no country can't enter until it's set.") %></p>
+      <div data-open-for="schools">
+        <%- include('../partials/school_levels', { levels: competition.school_levels, legend: t('Schools only: which levels can enter') }) %>
+        <p class="hint"><%= t('An admin marks which clubs are schools, and their levels, on Clubs and coaches.') %></p>
+      </div>
+      <% if (locals.invites) { %>
+        <fieldset class="date-list" data-open-for="invite">
+          <legend><%= t('By invite only: which clubs can enter') %></legend>
+          <% if (invites.length === 0) { %><p class="empty"><%= t('No clubs yet.') %></p><% } else { %>
+          <div class="pick-list">
+            <% invites.forEach((club) => { %><label class="check"><input type="checkbox" name="invited" value="<%= club.id %>" <%= club.invited ? 'checked' : '' %>> <%= club.name %><% if (club.country) { %> <span class="hint"><%= club.country %></span><% } %></label><% }) %>
+          </div>
+          <% } %>
+        </fieldset>
+      <% } %>
+    </div>
     <div class="field">
       <label for="max_per_club_division"><%= t('Most athletes from one club per division') %> <span class="hint"><%= t('(optional)') %></span></label>
       <input id="max_per_club_division" name="max_per_club_division" type="number" min="1" max="50" step="1" inputmode="numeric" value="<%= competition.max_per_club_division ?? '' %>" placeholder="<%= t('No limit') %>">
@@ -181,4 +206,5 @@
     </div>
   </form>
 </div>
+<% if (competition.id && locals.organisers) { %><%- include('../partials/organisers', { competition, organisers }) %><% } %>
 <%- include('../partials/bottom') %>

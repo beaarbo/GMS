@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS clubs (
   -- whatsapp ("+6591234567") is for admins only. Blank on clubs made before v38.
   affiliate_email TEXT NOT NULL DEFAULT '',
   whatsapp TEXT NOT NULL DEFAULT '',
+  -- For a school, its levels ("secondary,tertiary", see src/entryRule.js). Blank: not a school.
+  school_levels TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -22,7 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
   -- Everyone but a station official account (which logs in by account_name) has one.
   email TEXT COLLATE NOCASE UNIQUE,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('admin', 'coach', 'official')),
+  role TEXT NOT NULL CHECK (role IN ('admin', 'coach', 'official', 'organiser')),
   full_name TEXT NOT NULL DEFAULT '',
   phone TEXT NOT NULL DEFAULT '',
   club_id INTEGER REFERENCES clubs(id) ON DELETE SET NULL,
@@ -102,6 +104,9 @@ CREATE TABLE IF NOT EXISTS competitions (
   bout_rest_minutes INTEGER NOT NULL DEFAULT 0,
   -- Most entries one club may have in a single division. NULL: no limit.
   max_per_club_division INTEGER,
+  -- Which clubs may enter (src/entryRule.js): schools use school_levels, invite uses competition_invites.
+  open_to TEXT NOT NULL DEFAULT 'international',
+  school_levels TEXT NOT NULL DEFAULT '',
   -- Which events clubs can enter. Fixed once entries exist.
   events TEXT NOT NULL DEFAULT 'kyorugi' CHECK (events IN ('kyorugi', 'poomsae', 'both')),
   -- How poomsae divisions are decided, and how many go from a score round into the bracket.
@@ -183,6 +188,23 @@ CREATE TABLE IF NOT EXISTS email_confirmations (
 
 -- Every day of a competition. competitions.event_date stays as the first day,
 -- which ages are calculated from.
+-- Who organises a competition (users with the role "organiser"). Their access ends
+-- ORGANISER_DAYS after its last day, or on access_until when an admin set a later date.
+CREATE TABLE IF NOT EXISTS competition_organisers (
+  competition_id INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  access_until TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (competition_id, user_id)
+);
+
+-- The clubs an invite-only competition lets in.
+CREATE TABLE IF NOT EXISTS competition_invites (
+  competition_id INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+  club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  PRIMARY KEY (competition_id, club_id)
+);
+
 CREATE TABLE IF NOT EXISTS competition_dates (
   competition_id INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
   event_date TEXT NOT NULL,
@@ -1297,6 +1319,41 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 46) migrateLogins(db);
   if (db.pragma('user_version', { simple: true }) < 47) migrateBeltEvents(db);
   if (db.pragma('user_version', { simple: true }) < 48) migrateAllBelts(db);
+  if (db.pragma('user_version', { simple: true }) < 49) migrateOrganiserRole(db);
+  if (db.pragma('user_version', { simple: true }) < 50) migrateOpenTo(db);
+}
+
+// v50: which clubs may enter each competition. Existing ones stay open to every club.
+function migrateOpenTo(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'competitions', 'open_to', "TEXT NOT NULL DEFAULT 'international'");
+    addColumnIfMissing(db, 'competitions', 'school_levels', "TEXT NOT NULL DEFAULT ''");
+    addColumnIfMissing(db, 'clubs', 'school_levels', "TEXT NOT NULL DEFAULT ''");
+    db.pragma('user_version = 50');
+  })();
+}
+
+// v49: the "organiser" role. As in v8, changing the role CHECK means rebuilding users, here
+// from the table's own definition so every column and index is kept as it is.
+function migrateOrganiserRole(db) {
+  const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get();
+  if (!sql.includes("'organiser'")) {
+    const rebuilt = sql.replace(/^CREATE TABLE\s+"?users"?/i, 'CREATE TABLE users_new').replace(/CHECK \(role IN \([^)]*\)\)/, "CHECK (role IN ('admin', 'coach', 'official', 'organiser'))");
+    if (!rebuilt.startsWith('CREATE TABLE users_new') || !rebuilt.includes("'organiser'")) throw new Error('The users table could not be prepared for organisers.');
+    const indexes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'users' AND sql IS NOT NULL").all();
+    db.pragma('foreign_keys = OFF');
+    try {
+      db.transaction(() => {
+        db.exec(`${rebuilt}; INSERT INTO users_new SELECT * FROM users; DROP TABLE users; ALTER TABLE users_new RENAME TO users;`);
+        indexes.forEach((index) => db.exec(index.sql));
+        const broken = db.pragma('foreign_key_check');
+        if (broken.length > 0) throw new Error(`Rebuilding users broke ${broken.length} foreign key(s).`);
+      })();
+    } finally {
+      db.pragma('foreign_keys = ON');
+    }
+  }
+  db.pragma('user_version = 49');
 }
 
 // Safe on old databases: only tables that don't exist yet are created.

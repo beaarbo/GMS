@@ -20,7 +20,7 @@
     <span class="screen-status" id="screen-status" hidden></span>
     <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/results?day=<%= day %>&court=<%= court %>"><%= t('All bouts') %></a>
     <a class="btn secondary small" href="/screens/<%= competition.id %>/court/<%= day %>/<%= court %>"><%= t('Court screen') %></a>
-    <a class="btn secondary small" href="<%= user.role === 'admin' ? `/admin/competitions/${competition.id}/results` : '/official' %>"><%= tLabel(user.role === 'admin' ? t('Results') : t('Competition day')) %></a>
+    <a class="btn secondary small" href="<%= user.role !== 'official' ? `/admin/competitions/${competition.id}/results` : '/official' %>"><%= tLabel(user.role !== 'official' ? t('Results') : t('Competition day')) %></a>
   </nav>
 </header>
 

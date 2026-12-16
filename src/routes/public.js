@@ -1,7 +1,7 @@
 const express = require('express');
 const {
   loadDivisionSetup, listNews, getNews, listNewsFiles, getNewsFile, today, listCompetitionPhotos, getCompetitionPhoto, clubCompetitors, getCompetitionLogo, listCompetitionFiles, getCompetitionFile,
-  getEventDates, competitionResults, competitionProgramme, liveDayOf, eventDayChoice,
+  getEventDates, competitionResults, competitionProgramme, liveDayOf, eventDayChoice, clubBarred,
 } = require('../services');
 const { formatEventDates, formatDay } = require('../divisions');
 const { hasKyorugi, hasPoomsae } = require('../poomsae');
@@ -18,6 +18,9 @@ const router = express.Router();
 const SHARED_PDF_MS = 60000;
 const HOME_NEWS = 5;
 
+// Why a logged-in coach's club can't enter, or null.
+const barredFor = (req, competition) => (req.user && req.user.club_id ? clubBarred(req.app.locals.db, competition, req.user.club_id) : null);
+
 router.get('/', (req, res) => {
   const { db } = req.app.locals;
   // Upcoming until the competition's last day has passed, as on the coach Home page.
@@ -25,7 +28,7 @@ router.get('/', (req, res) => {
   const competitions = db
     .prepare(`SELECT c.* FROM competitions c WHERE (c.status != 'draft' OR c.announced_at IS NOT NULL) AND ${lastDay} >= ? ORDER BY c.event_date, c.id`)
     .all(today())
-    .map((c) => ({ ...c, photos: listCompetitionPhotos(db, c.id), hasResults: competitionResults(db, c, { published: true }).divisions.length > 0, liveDay: liveDayOf(db, c) }));
+    .map((c) => ({ ...c, photos: listCompetitionPhotos(db, c.id), hasResults: competitionResults(db, c, { published: true }).divisions.length > 0, liveDay: liveDayOf(db, c), barred: barredFor(req, c) }));
   // Finished ones, newest first, each with a link to its results once any are published.
   const past = db
     .prepare(`SELECT c.* FROM competitions c WHERE (c.status != 'draft' OR c.announced_at IS NOT NULL) AND ${lastDay} < ? ORDER BY ${lastDay} DESC, c.id DESC`)
@@ -62,7 +65,7 @@ router.get('/news/:id(\\d+)/files/:fileId(\\d+)', (req, res) => {
 function visibleCompetition(req) {
   const competition = req.app.locals.db.prepare('SELECT * FROM competitions WHERE id = ?').get(req.params.id);
   if (!competition) return null;
-  if (competition.status === 'draft' && !competition.announced_at && !(req.user && req.user.role === 'admin')) return null;
+  if (competition.status === 'draft' && !competition.announced_at && !(req.user && req.user.manages(competition.id))) return null;
   return competition;
 }
 
@@ -87,6 +90,7 @@ router.get('/competitions/:id(\\d+)', (req, res) => {
       return { name, label: Number.isInteger(day) ? `Day ${day} (${formatDay(dates[day - 1])})` : null };
     });
   return res.render('competition', {
+    barred: barredFor(req, competition),
     title: competition.name,
     competition,
     liveDay,
@@ -136,7 +140,7 @@ router.get('/competitions/:id(\\d+)/results', (req, res) => {
   const competition = visibleCompetition(req);
   if (!competition) return notFound(res);
   const { db } = req.app.locals;
-  const staff = Boolean(req.user && ['admin', 'official'].includes(req.user.role));
+  const staff = Boolean(req.user && req.user.staffAt(competition.id));
   const filters = programmeFilters(req, competition);
   if (!staff && competitionResults(db, competition, { published: true }).divisions.length === 0) return notFound(res);
   const results = forVisitor(req, competitionResults(db, competition, { published: !staff, event: filters.event }));

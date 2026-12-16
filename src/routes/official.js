@@ -8,7 +8,7 @@ const { requireRole, homeFor } = require('./helpers');
 
 const router = express.Router();
 
-router.get('/', requireRole(['admin', 'official']), (req, res) => {
+router.get('/', requireRole(['admin', 'organiser', 'official']), (req, res) => {
   if (req.user.role !== 'official') return res.redirect(homeFor(req.user));
   const { db } = req.app.locals;
   // Closed competitions that haven't finished more than a week ago, soonest first.
@@ -37,7 +37,7 @@ router.get('/', requireRole(['admin', 'official']), (req, res) => {
 // it's built). Staff only, as it's made for officials and the tablets at the mats and screens.
 const APK = path.join(__dirname, '..', '..', 'android', 'gms.apk');
 
-router.get('/app', requireRole(['admin', 'official']), (req, res) => {
+router.get('/app', requireRole(['admin', 'organiser', 'official']), (req, res) => {
   const stat = fs.statSync(APK, { throwIfNoEntry: false });
   res.render('official/app', {
     title: 'GMS Android app',
@@ -45,7 +45,7 @@ router.get('/app', requireRole(['admin', 'official']), (req, res) => {
   });
 });
 
-router.get('/app/gms.apk', requireRole(['admin', 'official']), (req, res, next) => {
+router.get('/app/gms.apk', requireRole(['admin', 'organiser', 'official']), (req, res, next) => {
   if (!fs.existsSync(APK)) return next();
   res.type('application/vnd.android.package-archive');
   return res.download(APK, 'GMS.apk');
@@ -54,7 +54,7 @@ router.get('/app/gms.apk', requireRole(['admin', 'official']), (req, res, next) 
 // The print helper for the weigh-in desk PC (tools/print-helper): prints TA sheets as they
 // become ready, with no dialog. A PowerShell script, so nothing else to install but SumatraPDF.
 const PRINT_HELPER = path.join(__dirname, '..', '..', 'tools', 'print-helper', 'gms-print-helper.ps1');
-router.get('/app/gms-print-helper.ps1', requireRole(['admin', 'official']), (req, res) => {
+router.get('/app/gms-print-helper.ps1', requireRole(['admin', 'organiser', 'official']), (req, res) => {
   res.type('text/plain');
   return res.download(PRINT_HELPER, 'gms-print-helper.ps1');
 });

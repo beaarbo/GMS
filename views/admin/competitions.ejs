@@ -1,13 +1,14 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
+<% const isAdmin = user.role === 'admin'; %>
+<% if (isAdmin) { %><p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p><% } %>
 <div class="page-head">
   <div>
     <h1><%= t('Competitions') %></h1>
-    <p class="sub"><%= t('Create competitions, open and close registration, and run each one.') %> <a href="/"><%= t('See the public competitions page') %></a></p>
+    <p class="sub"><%= isAdmin ? t('Create competitions, open and close registration, and run each one.') : t('The competitions you organise.') %> <a href="/"><%= t('See the public competitions page') %></a></p>
   </div>
   <div class="actions">
     <%- include('../partials/admin_search', { action: '/admin/competitions', placeholder: 'Search competitions', q }) %>
-    <a class="btn" href="/admin/competitions/new"><%= t('New competition') %></a>
+    <% if (isAdmin) { %><a class="btn" href="/admin/competitions/new"><%= t('New competition') %></a><% } %>
   </div>
 </div>
 
@@ -15,7 +16,7 @@
   <p class="hint"><%= tLabel(competitions.length === 1 ? t('{length} competition matching “{q}” ·', { length: competitions.length, q: q }) : t('{length} competitions matching “{q}” ·', { length: competitions.length, q: q })) %> <a href="/admin/competitions"><%= t('Show all') %></a></p>
 <% } %>
 <% if (competitions.length === 0) { %>
-  <div class="card"><p class="empty"><%= tLabel(q ? t('No competition’s name or venue matches.') : t('No competitions yet. Create your first one to get started.')) %></p></div>
+  <div class="card"><p class="empty"><%= tLabel(q ? t('No competition’s name or venue matches.') : isAdmin ? t('No competitions yet. Create your first one to get started.') : t('You have no competitions to organise now. Access ends 30 days after a competition\'s last day: ask the site\'s admin if you need longer.')) %></p></div>
 <% } %>
 
 <% competitions.forEach((c) => { %>
@@ -68,7 +69,7 @@
             </form>
           <% } %>
           <% if ((c.approved || 0) + (c.poomsae_approved || 0) > 0) { %><a href="<%= base %>/cards.pdf"><%= t('Athlete cards (PDF)') %></a><% } %>
-          <% if (c.status === 'draft' && entries === 0) { %>
+          <% if (!isAdmin) { %><% } else if (c.status === 'draft' && entries === 0) { %>
             <hr>
             <form method="post" action="<%= base %>/delete" data-confirm="<%= t('Delete this draft competition? This cannot be undone.') %>">
               <input type="hidden" name="_csrf" value="<%= csrf %>">

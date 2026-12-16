@@ -1,0 +1,7 @@
+<%# Tick boxes for school levels, on a club and on a schools-only competition. Pass levels ("primary,secondary") and legend. %>
+<fieldset class="date-list">
+  <legend><%= legend %></legend>
+  <% Object.entries(SCHOOL_LEVELS).forEach(([value, label]) => { %>
+    <label class="check"><input type="checkbox" name="school_levels" value="<%= value %>" <%= (levels || '').split(',').includes(value) ? 'checked' : '' %>> <%= t(label) %></label>
+  <% }) %>
+</fieldset>

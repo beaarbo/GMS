@@ -1486,3 +1486,11 @@ document.addEventListener('change', (event) => {
     return refresh();
   }).catch(() => show('unsupported'));
 }());
+
+// Who can enter (Setup › Details): shows only the part that goes with the choice.
+document.querySelectorAll('[data-open-to]').forEach((box) => {
+  const choice = box.querySelector('select');
+  const show = () => box.querySelectorAll('[data-open-for]').forEach((part) => { part.hidden = part.dataset.openFor !== choice.value; });
+  choice.addEventListener('change', show);
+  show();
+});

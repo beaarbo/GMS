@@ -64,6 +64,9 @@
         <%- link('/admin', 'Dashboard') %>
       <% } else if (user.role === 'official') { %>
         <%- link('/official', 'Competition day') %>
+      <% } else if (user.role === 'organiser') { %>
+        <%- link('/admin/competitions', 'Competitions') %>
+        <%- link('/admin/accounts/officials', 'Station logins') %>
       <% } else { %>
         <%- link('/home', 'Home') %>
         <%- user.club_id ? link('/club', 'Athletes') : link('/coach', 'Join a club') %>
@@ -71,7 +74,7 @@
       <% } %>
       <%# Admins manage competitions; coaches see the public list. Officials only need Competition day. %>
       <% if (user.role !== 'official') { %>
-        <%- user.role === 'admin' ? link('/admin/competitions', 'Competitions') : link('/', 'Competitions') %>
+        <% if (user.role !== 'organiser') { %><%- user.role === 'admin' ? link('/admin/competitions', 'Competitions') : link('/', 'Competitions') %><% } %>
         <%- link('/news', 'News') %>
       <% } %>
       <% if (user.role === 'admin') { %>

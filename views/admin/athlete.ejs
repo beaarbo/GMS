@@ -1,5 +1,5 @@
 <%- include('../partials/top') %>
-<% const isAdmin = user.role === 'admin'; %>
+<% const isAdmin = user.role !== 'official'; %>
 <%- include('../partials/comp_nav', { page: null }) %>
 <div class="page-head">
   <div class="title-row">

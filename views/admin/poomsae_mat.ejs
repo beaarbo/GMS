@@ -22,7 +22,7 @@
     <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/results?event=poomsae"><%= t('All poomsae') %></a>
     <a class="btn secondary small" href="/screens/<%= competition.id %>/court/<%= day %>/<%= court %>"><%= t('Court screen') %></a>
     <a class="btn secondary small" href="/screens/<%= competition.id %>/poomsae/<%= day %>/<%= court %>/scoreboard"><%= t('Scores screen') %></a>
-    <a class="btn secondary small" href="<%= user.role === 'admin' ? `/admin/competitions/${competition.id}/results?event=poomsae` : '/official' %>"><%= tLabel(user.role === 'admin' ? t('Results') : t('Competition day')) %></a>
+    <a class="btn secondary small" href="<%= user.role !== 'official' ? `/admin/competitions/${competition.id}/results?event=poomsae` : '/official' %>"><%= tLabel(user.role !== 'official' ? t('Results') : t('Competition day')) %></a>
   </nav>
 </header>
 

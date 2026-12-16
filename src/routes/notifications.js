@@ -6,7 +6,7 @@ const { signalUsers, onUserNotice, eventStream } = require('../live');
 const { readSubscription } = require('../push');
 
 const router = express.Router();
-const staffAndCoaches = requireRole(['admin', 'coach']);
+const staffAndCoaches = requireRole(['admin', 'organiser', 'coach']);
 
 const unreadCount = (db, userId) =>
   db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').get(userId).n;

@@ -32,6 +32,23 @@ function requireRole(role) {
   };
 }
 
+// Everything under /admin an organiser may open: their list, their competitions, the cards of
+// athletes entered there (the route checks) and their station logins (the routes check). An
+// allow list, so a new admin page stays closed to them until it's added here; inside a
+// competition, routes that are only for admins say requireRole('admin').
+function organiserGate(req, res, next) {
+  if (!req.user || req.user.role !== 'organiser') return next();
+  const inside = req.path.match(/^\/competitions\/(\d+)(\/|$)/);
+  const allowed = inside
+    ? req.user.manages(inside[1])
+    : (req.path === '/competitions' && ['GET', 'HEAD'].includes(req.method)) || /^\/fighters\/\d+\/document$/.test(req.path) || /^\/accounts\/officials(\/|$)/.test(req.path);
+  if (allowed) return next();
+  return res.status(403).render('error', {
+    title: 'Not allowed',
+    message: inside ? 'You aren\'t an organiser of this competition, or your access to it has ended. Ask the site\'s admin.' : 'Your account does not have access to this page.',
+  });
+}
+
 // Only the site's owner (the main admin): adding and removing admins, backup
 // downloads and the security settings.
 function requireOwner(req, res, next) {
@@ -41,6 +58,7 @@ function requireOwner(req, res, next) {
 
 function homeFor(user) {
   if (user.role === 'admin') return '/admin';
+  if (user.role === 'organiser') return '/admin/competitions';
   if (user.role === 'official') return '/official';
   return user.club_id ? '/home' : '/coach';
 }
@@ -49,6 +67,7 @@ function homeFor(user) {
 // (a coach who had opened an athlete card's QR link, say). Admins reach everything.
 function reachable(user, path) {
   if (user.role === 'admin') return true;
+  if (user.role === 'organiser') return /^\/admin\/(competitions|fighters|accounts\/officials)/.test(path) || !/^\/(admin|official|club\/|club$|coach|home)/.test(path);
   if (path.startsWith('/club')) return user.role === 'coach';
   if (user.role === 'official') return !path.startsWith('/admin') || path.startsWith('/admin/competitions/');
   return !path.startsWith('/admin') && !path.startsWith('/official');
@@ -154,4 +173,4 @@ function readFighter(body) {
   return { values, errors };
 }
 
-module.exports = { readFighter, readWhatsapp, clean, toArray, requireRole, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readBeltEvents, readPoomsaeAges };
+module.exports = { readFighter, readWhatsapp, clean, toArray, requireRole, organiserGate, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readBeltEvents, readPoomsaeAges };

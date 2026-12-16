@@ -223,6 +223,25 @@ The first admin (the one made from `ADMIN_EMAIL` when the site first starts) is 
 
 Sub-admins can do everything else an admin can, except: add or remove admins, remove the main admin, turn off any admin's two-step login, download backups, or change the security settings (requiring two-step login for admins, and the off-site backup address). The main admin can remove a sub-admin at any time; they're logged out at once. Sending the invite needs email set up on the live site.
 
+## Who can enter a competition
+
+**Setup → Details → Who can enter** has four choices:
+
+- **International:** every club. This is the default.
+- **Local:** Singapore clubs only, going by the country set on **Clubs and coaches**. A club with no country can't enter until an admin sets it.
+- **Schools only:** tick the levels that can enter: primary, secondary, tertiary (JC, poly, ITE) or university. An admin marks which clubs are schools, and their levels, on **Clubs and coaches**. A club can have more than one level, and one match is enough.
+- **By invite only:** tick the clubs that can enter. The site doesn't message them; a coach sees on Home whether their club can enter.
+
+Everyone still sees the competition, its bout lists and results. A club that can't enter is told why on its entry page and gets no deadline reminder. The choice can change at any time and keeps entries already made, so check **Registrations** if you narrow it after clubs have entered.
+
+## Organisers
+
+When each competition is run by a different organisation, give it its own organiser: on the competition's **Setup → Details → Organisers**, any admin enters a name and email. A new organiser is emailed a one-time password and chooses their own at first login; someone who already organises another competition just gets this one added. A competition can have several organisers.
+
+An organiser does everything an admin can inside their own competitions (registration, entries and cards, bout lists, the weigh-in, results, downloads) except delete them, and makes **Station logins** for their own officials. They can't create competitions or see anything else: other competitions, the full club and athlete lists, accounts, settings, backups or the activity log. Clubs and coaches are still approved by admins and club accounts.
+
+Access ends 30 days after a competition's last day. **Extend** gives them longer, and **Remove** ends it straight away. A card an organiser checks counts as checked at later competitions too, as it does for admins.
+
 ## Competition photos
 
 Each competition can show up to 10 photos on its page, such as the venue or last year's event. Add them on the new-competition form or later on **Logo and files** (several at once; JPG, PNG or WebP, up to 5 MB each), and remove them there. Each opens full size when clicked. Photos follow the competition's visibility: a draft's are seen only by admins, and once published anyone can see them.

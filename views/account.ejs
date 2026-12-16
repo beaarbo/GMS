@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1><%= t('My account') %></h1>
-    <p class="sub"><%= t({ admin: 'Admin account', official: 'Official account', coach: 'Coach account' }[account.role]) %> · <%= account.email || t('Station account: {name}', { name: account.account_name }) %></p>
+    <p class="sub"><%= t({ admin: 'Admin account', official: 'Official account', organiser: 'Organiser account', coach: 'Coach account' }[account.role]) %> · <%= account.email || t('Station account: {name}', { name: account.account_name }) %></p>
   </div>
 </div>
 

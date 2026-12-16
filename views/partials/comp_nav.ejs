@@ -2,7 +2,7 @@
     next-step bar. Pass page: the current page's key (null for none). Admins get a tab per job, with
     the pages inside it as a second row; officials a tab per page they can use. A page that isn't
     ready yet shows greyed with the reason, rather than vanishing. %>
-<% const navAdmin = user.role === 'admin'; %>
+<% const navAdmin = user.manages(competition.id); %>
 <% const navBase = `/admin/competitions/${competition.id}`; %>
 <% const navStage = stageOf(competition); %>
 <% const afterClose = competition.status === 'closed' ? null : 'after registration closes'; %>

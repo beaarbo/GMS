@@ -2,7 +2,7 @@
 // their own message, so recipients never see each other's addresses.
 
 const { formatEventDates } = require('./divisions');
-const { getEventDates, addNotifications, adminIds, clubAdmins, calledByClub, ONE_TIME_PASSWORD_DAYS } = require('./services');
+const { getEventDates, addNotifications, clubBarred, adminIds, clubAdmins, calledByClub, ONE_TIME_PASSWORD_DAYS } = require('./services');
 const { pushToUsers } = require('./push');
 const { loadSettings } = require('./settings');
 const { translator, localeOf } = require('./i18n');
@@ -127,6 +127,19 @@ function sendAdminInvite(ctx, { email, name, password, invitedBy }) {
     to: email,
     subject: `You've been made an admin of ${site}`,
     text: `Hello ${name},\n\n${invitedBy} has made you an admin of ${site}.\n\nLog in at ${ctx.publicUrl}/login with:\n\nEmail: ${email}\nOne-time password: ${password}\n\nWhen you log in, you'll be asked to choose your own password straight away. Until you do, the one-time password is the only way in, so don't share this email. It stops working after ${ONE_TIME_PASSWORD_DAYS} days.\n\nIf you weren't expecting this, ignore it and tell ${invitedBy}.`,
+  });
+}
+
+// An organiser was given a competition: with their one-time password when the account is new.
+function sendOrganiserInvite(ctx, { email, name, competition, password, invitedBy }) {
+  const site = loadSettings(ctx.db).siteName;
+  const login = password
+    ? `Log in at ${ctx.publicUrl}/login with:\n\nEmail: ${email}\nOne-time password: ${password}\n\nWhen you log in, you'll be asked to choose your own password straight away. Until you do, the one-time password is the only way in, so don't share this email. It stops working after ${ONE_TIME_PASSWORD_DAYS} days.`
+    : `It's on your list when you log in: ${ctx.publicUrl}/admin/competitions`;
+  return ctx.mailer.send({
+    to: email,
+    subject: `You're an organiser of ${competition.name}`,
+    text: `Hello ${name},\n\n${invitedBy} has made you an organiser of ${competition.name} on ${site}. You can run everything for it: registration, entries, bout lists, the weigh-in, results and the station logins for your officials.\n\n${login}\n\nIf you weren't expecting this, ignore it and tell ${invitedBy}.`,
   });
 }
 
@@ -314,17 +327,19 @@ async function sendDeadlineReminders(ctx, now = Date.now()) {
     return closesAt > now && closesAt - now <= window;
   });
   if (due.length === 0) return 0;
-  const coachIds = db.prepare("SELECT id FROM users WHERE role = 'coach' AND club_id IS NOT NULL").all().map((u) => u.id);
+  const everyCoach = db.prepare("SELECT id, club_id FROM users WHERE role = 'coach' AND club_id IS NOT NULL").all();
 
   const coaches = db.prepare(`SELECT u.email, u.language, u.club_id FROM users u WHERE u.role = 'coach' AND u.club_id IS NOT NULL AND ${wants('reminders')}`).all();
   await Promise.all(
     due.map((competition) => {
       db.prepare("UPDATE competitions SET reminder_sent_at = datetime('now') WHERE id = ?").run(competition.id);
       const closes = (t) => t('Registration for {competition} closes on {deadline}.', { competition: competition.name, deadline: deadlineText(competition, t) });
-      addNotifications(db, coachIds, closes, `/club/competitions/${competition.id}`);
+      // Clubs that can't enter this competition aren't reminded about it.
+      const canEnter = (coach) => !clubBarred(db, competition, coach.club_id);
+      addNotifications(db, everyCoach.filter(canEnter).map((u) => u.id), closes, `/club/competitions/${competition.id}`);
       const holdUps = new Map();
       const holdUpsOf = (clubId) => (holdUps.has(clubId) ? holdUps.get(clubId) : holdUps.set(clubId, cardHoldUps(db, competition.id, clubId)).get(clubId));
-      return Promise.all(coaches.map((coach) => sendEach(ctx, [coach], (t) => {
+      return Promise.all(coaches.filter(canEnter).map((coach) => sendEach(ctx, [coach], (t) => {
         const { missing, refused } = holdUpsOf(coach.club_id);
         const list = (names) => names.map((n) => `- ${n}`).join('\n');
         const cards = [
@@ -417,6 +432,7 @@ module.exports = {
   personByEmail,
   notifyCalled,
   sendAdminInvite,
+  sendOrganiserInvite,
   sendClubAccountInvite,
   EMAIL_KINDS,
   MAX_EMAILED_BACKUP_BYTES,

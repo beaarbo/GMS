@@ -16,7 +16,8 @@ const router = express.Router();
 const REFRESH_SECONDS = 15;
 
 // Visitors (no account) see screens like coaches: published stages only, never photos.
-const isStaff = (user) => Boolean(user) && ['admin', 'official'].includes(user.role);
+// Someone working this competition. An official or organiser of another sees it as a coach does.
+const isStaff = (user, competition) => Boolean(user) && user.staffAt(competition.id);
 
 // Every visitor sees the same screen, and each change makes every open screen ask
 // for it again at once: so a visitor's screen is built once per change, per
@@ -38,8 +39,8 @@ function visitorCache(req, res, next) {
   });
   if (typeof html === 'string') res.type('html').send(html);
 }
-const kyorugiVisible = (user, c) => isStaff(user) || Boolean(c.bouts_published_at);
-const poomsaeVisible = (user, c) => hasPoomsae(c) && (isStaff(user) || Boolean(c.poomsae_published_at || c.poomsae_brackets_published_at));
+const kyorugiVisible = (user, c) => isStaff(user, c) || Boolean(c.bouts_published_at);
+const poomsaeVisible = (user, c) => hasPoomsae(c) && (isStaff(user, c) || Boolean(c.poomsae_published_at || c.poomsae_brackets_published_at));
 
 // kind: 'any' for the screens list, or the event a screen belongs to.
 function screenCompetition(kind) {
@@ -72,7 +73,7 @@ function sidePhotos(db, competitionId, kind, id) {
 }
 
 function nowPhotos(req, kind, now) {
-  if (!now || !isStaff(req.user)) return null;
+  if (!now || !isStaff(req.user, req.competition)) return null;
   const { db } = req.app.locals;
   if (now.kind === 'perform') return { performer: sidePhotos(db, req.competition.id, 'poomsae', now.id) };
   return {
@@ -91,10 +92,10 @@ function callForScreen(req, call) {
   const shown = { ...call, at: callTime(call), text: callText(call), bouts: calledBouts(db, competition, call), division: null };
   if (call.division_key) {
     const published = call.stage === 'list' ? competition.poomsae_published_at : competition.poomsae_brackets_published_at;
-    if (isStaff(req.user) || published) shown.division = calledDivision(db, competition, call);
+    if (isStaff(req.user, req.competition) || published) shown.division = calledDivision(db, competition, call);
   }
-  if (!isStaff(req.user) && !competition.bouts_published_at) shown.bouts = shown.bouts.filter((b) => b.event !== 'Kyorugi');
-  if (!isStaff(req.user) && !competition.poomsae_brackets_published_at) shown.bouts = shown.bouts.filter((b) => b.event !== 'Poomsae');
+  if (!isStaff(req.user, req.competition) && !competition.bouts_published_at) shown.bouts = shown.bouts.filter((b) => b.event !== 'Kyorugi');
+  if (!isStaff(req.user, req.competition) && !competition.poomsae_brackets_published_at) shown.bouts = shown.bouts.filter((b) => b.event !== 'Poomsae');
   return shown;
 }
 
@@ -107,7 +108,7 @@ router.get('/:id(\\d+)', screenCompetition('any'), (req, res) => {
   const days = courtList(db, competition, {
     kyorugi: kyorugiVisible(req.user, competition),
     poomsae: poomsaeVisible(req.user, competition),
-    published: !isStaff(req.user),
+    published: !isStaff(req.user, req.competition),
   });
   res.render('screens/index', { title: 'Live screens', competition, days });
 });
@@ -142,14 +143,14 @@ function dayCourts(req, day) {
   const competition = req.competition;
   const kyorugi = kyorugiVisible(req.user, competition) ? listBouts(db, competition.id).filter((b) => b.day === day && b.court) : [];
   const poomsae = poomsaeVisible(req.user, competition)
-    ? poomsaeCourtItems(db, competition, { published: !isStaff(req.user) }).filter((i) => i.day === day && i.court)
+    ? poomsaeCourtItems(db, competition, { published: !isStaff(req.user, req.competition) }).filter((i) => i.day === day && i.court)
     : [];
   // Courts as they free up: every court shows, loaded or not, and the bouts still
   // waiting for a court (in running order) are dayQueue.
   const free = competition.court_mode === 'free' && kyorugiVisible(req.user, competition);
   const numbers = new Set([...kyorugi, ...poomsae].map((i) => i.court));
   if (free && listBouts(db, competition.id).some((b) => b.day === day)) for (let c = 1; c <= competition.bout_courts; c += 1) numbers.add(c);
-  if (poomsaeVisible(req.user, competition) && freePoomsaeDays(db, competition, { published: !isStaff(req.user) }).has(day)) {
+  if (poomsaeVisible(req.user, competition) && freePoomsaeDays(db, competition, { published: !isStaff(req.user, req.competition) }).has(day)) {
     for (let c = 1; c <= poomsaeCourtCount(competition); c += 1) numbers.add(c);
   }
   return [...numbers].sort((a, b) => a - b).map((court) => {
@@ -246,7 +247,7 @@ router.get('/:id(\\d+)/court/:day(\\d+)/:court(\\d+)', screenCompetition('any'),
 // judges), penalties and total once every judge has. It follows what's being
 // judged now, and keeps the last result up until the next one's first sheet arrives.
 router.get('/:id(\\d+)/poomsae/:day(\\d+)/:court(\\d+)/scoreboard', screenCompetition('poomsae'), (req, res) => {
-  if (!isStaff(req.user)) return notFound(res);
+  if (!isStaff(req.user, req.competition)) return notFound(res);
   const { db } = req.app.locals;
   const competition = req.competition;
   const day = Number(req.params.day);

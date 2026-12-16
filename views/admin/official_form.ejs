@@ -1,5 +1,5 @@
 <%- include('../partials/top') %>
-<p class="breadcrumb"><a href="/admin/accounts?type=official"><%= t('Accounts') %></a></p>
+<p class="breadcrumb"><a href="<%= listPath %>"><%= user.role === 'admin' ? t('Accounts') : t('Station logins') %></a></p>
 <div class="page-head">
   <div>
     <h1><%= tLabel(official.account_name || official.full_name) %></h1>
@@ -14,7 +14,7 @@
     <%- include('../partials/official_fields', { official, competitions, maxCourts, permissionsList, editing: true }) %>
     <div class="actions">
       <button class="btn" type="submit"><%= t('Save') %></button>
-      <a class="btn secondary" href="/admin/accounts?type=official"><%= t('Cancel') %></a>
+      <a class="btn secondary" href="<%= listPath %>"><%= t('Cancel') %></a>
     </div>
   </form>
 </section>

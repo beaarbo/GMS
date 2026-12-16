@@ -8,6 +8,7 @@ const { WT_PSS_REFERENCE, wtPssReference, readPssSize, readHitLevel,
   formatWeightLimits,
   validateSetup,
 } = require('../divisions');
+const { OPEN_TO, readSchoolLevels, openToText } = require('../entryRule');
 const {
   loadDivisionSetup,
   countRegistrations,
@@ -71,6 +72,14 @@ const {
   cancelLoginQr,
   createCoachAccount,
   createSubAdmin,
+  listOrganisers,
+  listInvites,
+  saveInvites,
+  assignOrganiser,
+  unassignOrganiser,
+  extendOrganiser,
+  removeOrganiser,
+  organiserStations,
   copyCompetitionSetup,
   savePssSettings,
   officialExpired,
@@ -98,7 +107,7 @@ const {
 const QRCode = require('qrcode');
 const { sendDocument, detectIconType, detectAttachmentType, safeFilename, MAX_ICON_BYTES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES } = require('../documents');
 const { ACTIVITY_CATEGORIES, listActivity, countActivity, formatActivityTime } = require('../activity');
-const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyBoutListPublished, notifyDivisionMerged, notifyAccountChange, sendAdminInvite } = require('../notifications');
+const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyBoutListPublished, notifyDivisionMerged, notifyAccountChange, sendAdminInvite, sendOrganiserInvite } = require('../notifications');
 const { layoutBracket } = require('../bracket');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const { writePaperPack, runningOrders, athletesByClub } = require('../paperPack');
@@ -112,7 +121,10 @@ const { readMapLocation } = require('../maps');
 const { EVENT_TYPES, POOMSAE_FORMATS, MAX_CUT, AGE_FAMILIES, hasKyorugi, hasPoomsae, validatePoomsaeAgeGroups } = require('../poomsae');
 
 const router = express.Router();
-router.use(requireRole('admin'));
+// Organisers only get this far in their own competitions and station logins (organiserGate);
+// a route inside a competition that's only for admins says admin itself.
+router.use(requireRole(['admin', 'organiser']));
+const admin = requireRole('admin');
 
 const FILTER_KEYS = ['status', 'club', 'gender', 'age', 'belt', 'weight'];
 
@@ -138,6 +150,8 @@ function readCompetition(body, lockedFirstDay = null) {
     poomsae_format: POOMSAE_FORMATS[body.poomsae_format] ? body.poomsae_format : 'score',
     poomsae_cut: clean(body.poomsae_cut, 3) === '' ? 16 : Number(clean(body.poomsae_cut, 3)),
     // Blank means no limit.
+    open_to: OPEN_TO[body.open_to] ? body.open_to : 'international',
+    school_levels: readSchoolLevels(body.school_levels),
     max_per_club_division: clean(body.max_per_club_division, 3) === '' ? null : Number(clean(body.max_per_club_division, 3)),
   };
   const errors = [];
@@ -147,6 +161,7 @@ function readCompetition(body, lockedFirstDay = null) {
   if (!Number.isInteger(values.poomsae_cut) || values.poomsae_cut < 2 || values.poomsae_cut > MAX_CUT) {
     errors.push(`Enter how many go from the poomsae score round into the bracket, from 2 to ${MAX_CUT}.`);
   }
+  if (values.open_to === 'schools' && !values.school_levels) errors.push('Tick at least one level of school that can enter.');
   if (!values.name) errors.push('Enter a competition name.');
   if (!values.venue) errors.push('Enter a venue.');
   const map = readMapLocation(body.map_query);
@@ -291,7 +306,7 @@ router.get('/search', (req, res) => {
 // ?q= narrows the list to competitions whose name or venue contains it.
 router.get('/competitions', (req, res) => {
   const q = clean(req.query.q, 100);
-  const competitions = competitionsWithCounts(req.app.locals.db).filter((c) => !q || contains(c.name, q) || contains(c.venue, q));
+  const competitions = competitionsWithCounts(req.app.locals.db).filter((c) => req.user.manages(c.id)).filter((c) => !q || contains(c.name, q) || contains(c.venue, q));
   res.render('admin/competitions', { title: 'Competitions', competitions, q, demo: loadDemo(req.app.locals.db) });
 });
 
@@ -319,7 +334,7 @@ router.post('/demo/remove', requireOwner, (req, res) => {
 });
 
 // The form's own fields a new draft takes from the competition it starts from (?from=).
-const STARTING_FIELDS = ['venue', 'description', 'age_basis', 'max_per_club_division', 'events', 'poomsae_format', 'poomsae_cut', 'map_query', 'registration_deadline_time', 'entry_fee'];
+const STARTING_FIELDS = ['venue', 'description', 'age_basis', 'max_per_club_division', 'events', 'poomsae_format', 'poomsae_cut', 'map_query', 'registration_deadline_time', 'entry_fee', 'open_to', 'school_levels'];
 
 // What a new draft gets for the details the short New competition form doesn't ask
 // (they're set on Setup › Details): the starting competition's, else the Settings
@@ -341,7 +356,7 @@ function newCompetitionDefaults(site, from, body) {
 const startingPoint = (db, id) => (/^\d+$/.test(String(id || '')) ? db.prepare('SELECT * FROM competitions WHERE id = ?').get(Number(id)) || null : null);
 const pastCompetitions = (db) => db.prepare('SELECT id, name, event_date FROM competitions ORDER BY event_date DESC, id DESC').all();
 
-router.get('/competitions/new', (req, res) => {
+router.get('/competitions/new', admin, (req, res) => {
   const { age_basis, max_per_club_division, poomsae_format, poomsae_cut } = req.site.defaults.competition;
   // Starting from a past competition: its details, never its name or dates.
   const from = startingPoint(req.app.locals.db, req.query.from);
@@ -400,7 +415,7 @@ function readPhotos(files, errors, room) {
   });
 }
 
-router.post('/competitions', (req, res) => {
+router.post('/competitions', admin, (req, res) => {
   const { db } = req.app.locals;
   const from = startingPoint(db, req.body.copy_from);
   const { values, errors } = readCompetition(newCompetitionDefaults(req.site, from, req.body || {}));
@@ -490,7 +505,60 @@ router.get('/competitions/:id(\\d+)/edit', (req, res) => {
     registration: registrationReadiness(req.app.locals.db, req.competition),
     ...eventDayFields(req.app.locals.db, req.competition),
     ageRanges: bornGroups(req.app.locals.db, req.competition),
+    invites: listInvites(req.app.locals.db, req.competition.id),
+    organisers: req.user.role === 'admin' ? listOrganisers(req.app.locals.db, req.competition.id) : null,
   });
+});
+
+// Who organises this competition: any admin gives it to people, extends or ends their access.
+const organisersPath = (competition) => `/admin/competitions/${competition.id}/edit#organisers`;
+
+router.post('/competitions/:id(\\d+)/organisers', admin, wrap(async (req, res) => {
+  const { db, notify } = req.app.locals;
+  const values = { full_name: clean(req.body.full_name, 100), email: clean(req.body.email).toLowerCase() };
+  const back = organisersPath(req.competition);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+    req.flash('error', 'Enter a valid email address.');
+    return res.redirect(back);
+  }
+  if (!notify.mailer.configured && req.app.locals.production) {
+    req.flash('error', 'Email isn\'t set up, so the one-time password can\'t be sent. Set it up first (see the Email page).');
+    return res.redirect(back);
+  }
+  const result = await assignOrganiser(db, req.competition.id, values);
+  if (!result.ok) {
+    req.flash('error', result.error);
+    return res.redirect(back);
+  }
+  await sendOrganiserInvite(notify, { email: values.email, name: result.name, competition: req.competition, password: result.password, invitedBy: req.user.full_name || req.user.email });
+  req.logActivity('account.organiser_added', `Made ${result.name} (${values.email}) an organiser of ${req.competition.name}`, req.competition.id);
+  req.flash('success', req.t(result.password
+    ? '{name} now organises this competition. Their one-time password was emailed to {email}; they\'ll choose their own when they first log in.'
+    : '{name} now organises this competition too, and was told at {email}.', { name: result.name, email: values.email }));
+  return res.redirect(back);
+}));
+
+router.post('/competitions/:id(\\d+)/organisers/:userId(\\d+)/extend', admin, (req, res) => {
+  const { db } = req.app.locals;
+  const until = clean(req.body.until, 10);
+  const organiser = listOrganisers(db, req.competition.id).find((o) => o.id === Number(req.params.userId));
+  if (!isValidDate(until) || until < today()) req.flash('error', 'Choose a date from today on.');
+  else if (organiser && extendOrganiser(db, req.competition.id, organiser.id, until)) {
+    const now = listOrganisers(db, req.competition.id).find((o) => o.id === organiser.id);
+    req.logActivity('account.organiser_extended', `${organiser.full_name} organises ${req.competition.name} until ${now.until}`, req.competition.id);
+    req.flash('success', req.t('{name} has access until {date}.', { name: organiser.full_name, date: res.locals.formatDate(now.until) }));
+  }
+  return res.redirect(organisersPath(req.competition));
+});
+
+router.post('/competitions/:id(\\d+)/organisers/:userId(\\d+)/remove', admin, (req, res) => {
+  const { db } = req.app.locals;
+  const organiser = listOrganisers(db, req.competition.id).find((o) => o.id === Number(req.params.userId));
+  if (organiser && unassignOrganiser(db, req.competition.id, organiser.id)) {
+    req.logActivity('account.organiser_removed', `${organiser.full_name} no longer organises ${req.competition.name}`, req.competition.id);
+    req.flash('success', req.t('{name} no longer organises this competition. Their account stays, under Accounts.', { name: organiser.full_name }));
+  }
+  return res.redirect(organisersPath(req.competition));
 });
 
 // Each event's day for the Details form, beside the event dates (the same choice as
@@ -533,6 +601,8 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
     // Age placement depends on the first day and age rule, so they can't change after
     // entries exist, and neither can the events clubs entered.
     {
+      // A form without the choice leaves it alone, rather than opening the competition to everyone.
+      ...(req.body.open_to ? {} : { open_to: req.competition.open_to, school_levels: req.competition.school_levels }),
       ...req.body,
       ...(locked ? { age_basis: req.competition.age_basis, events: req.competition.events } : {}),
       ...(formatLocked ? { poomsae_format: req.competition.poomsae_format, poomsae_cut: String(req.competition.poomsae_cut) } : {}),
@@ -541,6 +611,7 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
   );
   // Each event's day (kyorugi_day / poomsae_day), checked against the dates being saved:
   // blank spreads the event across the days, Custom (or no field) leaves it as it is.
+  const invited = toArray(req.body.invited).map(Number);
   const wholeDays = {};
   ['kyorugi', 'poomsae'].forEach((event) => {
     const value = req.body[`${event}_day`];
@@ -559,9 +630,12 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
       formatLocked,
       ...eventDayFields(db, req.competition),
       ageRanges: bornGroups(db, req.competition),
+      invites: listInvites(db, req.competition.id).map((club) => ({ ...club, invited: invited.includes(club.id) })),
     });
   }
   const { event_dates: eventDates, ...fields } = values;
+  const invitedIds = () => listInvites(db, req.competition.id).filter((c) => c.invited).map((c) => c.id).join();
+  const invitedBefore = invitedIds();
   const getEventDatesBefore = getEventDates(db, req.competition.id);
   const deadlineMoved =
     values.registration_deadline !== req.competition.registration_deadline ||
@@ -573,8 +647,10 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
       `UPDATE competitions SET name = @name, registration_deadline = @registration_deadline,
          registration_deadline_time = @registration_deadline_time, venue = @venue, description = @description, age_basis = @age_basis,
          max_per_club_division = @max_per_club_division, events = @events,
-         poomsae_format = @poomsae_format, poomsae_cut = @poomsae_cut, map_query = @map_query, entry_fee = @entry_fee WHERE id = @id`
+         poomsae_format = @poomsae_format, poomsae_cut = @poomsae_cut, map_query = @map_query, entry_fee = @entry_fee,
+         open_to = @open_to, school_levels = @school_levels WHERE id = @id`
     ).run({ ...fields, id: req.competition.id });
+    if (values.open_to === 'invite' && req.body.open_to) saveInvites(db, req.competition.id, invited);
     saveEventDates(db, req.competition.id, eventDates);
     const current = eventDayFields(db, req.competition).wholeDays;
     const dayChanges = Object.entries(wholeDays).filter(([event, day]) => (current[event] || null) !== day);
@@ -590,6 +666,9 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
   if (values.poomsae_format !== req.competition.poomsae_format || values.poomsae_cut !== req.competition.poomsae_cut) {
     changes.push(`poomsae format to ${POOMSAE_FORMATS[values.poomsae_format].toLowerCase()}${values.poomsae_format === 'cut' ? ` (top ${values.poomsae_cut})` : ''}`);
   }
+  const oldRule = openToText(req.competition);
+  if (openToText(values) !== oldRule) changes.push(`who can enter from ${oldRule} to ${openToText(values)}`);
+  if (invitedIds() !== invitedBefore) changes.push(`invited clubs (now ${listInvites(db, req.competition.id).filter((c) => c.invited).length})`);
   const oldDates = getEventDatesBefore.join(', ');
   if (eventDates.join(', ') !== oldDates) changes.push(`dates from ${oldDates} to ${eventDates.join(', ')}`);
   if (deadlineMoved) {
@@ -742,7 +821,7 @@ router.post('/competitions/:id(\\d+)/files/:fileId(\\d+)/delete', (req, res) => 
 // typed to confirm, and after a backup. An empty draft goes with one click.
 const emptyDraft = (db, competition) => competition.status === 'draft' && countRegistrations(db, competition.id) === 0;
 
-router.get('/competitions/:id(\\d+)/delete', (req, res) => {
+router.get('/competitions/:id(\\d+)/delete', admin, (req, res) => {
   const { db, backups } = req.app.locals;
   if (req.competition.status === 'open') {
     req.flash('error', 'Close registration before deleting this competition.');
@@ -757,7 +836,7 @@ router.get('/competitions/:id(\\d+)/delete', (req, res) => {
   });
 });
 
-router.post('/competitions/:id(\\d+)/delete', wrap(async (req, res) => {
+router.post('/competitions/:id(\\d+)/delete', admin, wrap(async (req, res) => {
   const { db, backups } = req.app.locals;
   const competition = req.competition;
   if (competition.status === 'open') {
@@ -952,7 +1031,7 @@ router.get('/competitions/:id(\\d+)/registrations', (req, res) => {
   res.render('admin/registrations', {
     title: 'Registrations',
     // Cards that are the very same file as another athlete's, flagged beside the athlete.
-    sameCards: sameCards(db, registrations.map((r) => r.fighter_id)),
+    sameCards: sameCardsFor(req, registrations.map((r) => r.fighter_id)),
     competition,
     poomsaeEntries: hasPoomsae(competition) ? listPoomsaeEntries(db, competition.id) : null,
     cardsWaiting: cardQueue(db, competition.id).waiting.length,
@@ -1068,6 +1147,21 @@ router.post('/competitions/:id(\\d+)/registrations/review', (req, res) => {
 // beside the details to match, for every athlete with a pending entry (kyorugi or
 // poomsae) whose uploaded card isn't checked yet. ?fighter= opens one; ?after= is the
 // one just done or skipped, so the next comes after it in club and name order.
+// Whose card is the same file. An organiser isn't told who an athlete outside their competition is.
+function sameCardsFor(req, fighterIds) {
+  const { db } = req.app.locals;
+  const same = sameCards(db, fighterIds);
+  if (req.user.role === 'admin') return same;
+  const hidden = { name: req.t('another athlete'), club: req.t('not in this competition') };
+  return Object.fromEntries(Object.entries(same).map(([id, others]) => [id, others.map((o) => (enteredIn(db, o.id, [req.competition.id]) ? o : hidden))]));
+}
+
+// Whether an athlete has an entry, kyorugi or poomsae, in any of these competitions.
+const enteredIn = (db, fighterId, competitionIds) => db.prepare(
+  `SELECT competition_id AS id FROM registrations WHERE fighter_id = @id
+   UNION SELECT e.competition_id FROM poomsae_members m JOIN poomsae_entries e ON e.id = m.entry_id WHERE m.fighter_id = @id`
+).all({ id: Number(fighterId) }).some((r) => competitionIds.includes(r.id));
+
 router.get('/competitions/:id(\\d+)/cards', (req, res) => {
   const { db } = req.app.locals;
   const competition = req.competition;
@@ -1083,7 +1177,7 @@ router.get('/competitions/:id(\\d+)/cards', (req, res) => {
     const fighter = db.prepare('SELECT f.*, c.name AS club_name FROM fighters f JOIN clubs c ON c.id = f.club_id WHERE f.id = ?').get(current.id);
     const document = db.prepare('SELECT d.doc_type, d.content_type, d.uploaded_at, d.checked_at, u.full_name AS checked_by FROM fighter_documents d LEFT JOIN users u ON u.id = d.checked_by WHERE d.fighter_id = ?').get(current.id);
     const photo = db.prepare('SELECT uploaded_at FROM fighter_photos WHERE fighter_id = ?').get(current.id);
-    athlete = { fighter, document, photoAt: photo ? photo.uploaded_at : null, sameAs: sameCards(db, [current.id])[current.id] || [], ...pendingEntriesOf(db, competition.id, current.id) };
+    athlete = { fighter, document, photoAt: photo ? photo.uploaded_at : null, sameAs: sameCardsFor(req, [current.id])[current.id] || [], ...pendingEntriesOf(db, competition.id, current.id) };
   }
   res.render('admin/cards', {
     title: 'Check cards',
@@ -1694,7 +1788,10 @@ router.get('/competitions/:id(\\d+)/cards.pdf', (req, res) => {
 });
 
 router.get('/fighters/:id(\\d+)/document', (req, res) => {
-  const document = getFighterDocument(req.app.locals.db, req.params.id);
+  const { db } = req.app.locals;
+  // An organiser sees the cards of athletes entered in their competitions, nobody else's.
+  if (req.user.role !== 'admin' && !enteredIn(db, req.params.id, [...req.user.competitionIds])) return notFound(res);
+  const document = getFighterDocument(db, req.params.id);
   if (!document) return notFound(res);
   return sendDocument(res, document);
 });
@@ -1702,6 +1799,7 @@ router.get('/fighters/:id(\\d+)/document', (req, res) => {
 // Each account type, and how to find it. A coach's type follows their club status.
 const ACCOUNT_TYPES = {
   admin: { label: 'Admins', where: "u.role = 'admin'" },
+  organiser: { label: 'Organisers', where: "u.role = 'organiser'" },
   official: { label: 'Officials', where: "u.role = 'official'" },
   coach: { label: 'Coaches in a club', where: "u.role = 'coach' AND u.club_id IS NOT NULL" },
   pending: {
@@ -1715,7 +1813,7 @@ const ACCOUNT_TYPES = {
 };
 
 function accountType(row) {
-  if (row.role === 'admin') return 'admin';
+  if (['admin', 'organiser'].includes(row.role)) return row.role;
   if (row.role === 'official') return 'official';
   if (row.club_id) return 'coach';
   return row.pending_club ? 'pending' : 'unattached';
@@ -1784,6 +1882,15 @@ router.post('/accounts/admins/:userId(\\d+)/remove', requireOwner, (req, res) =>
   return res.redirect('/admin/accounts?type=admin');
 });
 
+router.post('/accounts/organisers/:userId(\\d+)/remove', (req, res) => {
+  const organiser = removeOrganiser(req.app.locals.db, Number(req.params.userId));
+  if (organiser) {
+    req.logActivity('account.organiser_deleted', `Deleted the organiser account of ${organiser.full_name} (${organiser.email})`);
+    req.flash('success', req.t('{name}\'s organiser account was deleted. Their competitions stay as they are.', { name: organiser.full_name }));
+  }
+  return res.redirect('/admin/accounts?type=organiser');
+});
+
 // For someone who lost their phone and their recovery codes. Only the owner does it for
 // another admin, and the owner's own is never turned off by anyone else.
 router.post('/accounts/:userId(\\d+)/two-step/off', (req, res) => {
@@ -1803,8 +1910,9 @@ router.post('/accounts/:userId(\\d+)/two-step/off', (req, res) => {
 
 // Official station accounts: shared logins ("Weigh-in station") with an account name and
 // password, what they may do, which competitions, and where they land.
-function officialFormLocals(db) {
-  const competitions = db.prepare('SELECT * FROM competitions ORDER BY event_date DESC, id DESC').all();
+function officialFormLocals(req) {
+  const { db } = req.app.locals;
+  const competitions = db.prepare('SELECT * FROM competitions ORDER BY event_date DESC, id DESC').all().filter((c) => req.user.manages(c.id));
   const courts = db.prepare('SELECT MAX(MAX(bout_courts, poomsae_courts)) AS n FROM competitions').get().n;
   return { competitions, maxCourts: Math.min(20, Math.max(4, courts || 0)), permissionsList: OFFICIAL_PERMISSIONS };
 }
@@ -1815,13 +1923,42 @@ function officialForForm(row) {
 }
 
 const officialPath = (id) => `/admin/accounts/officials/${id}`;
+// Where the stations are listed: with every account for admins, on their own page for organisers.
+const officialsPath = (req) => (req.user.role === 'admin' ? '/admin/accounts?type=official' : '/admin/accounts/officials');
+// The competitions an organiser may give a station; null (any) for admins.
+const stationsWithin = (req) => (req.user.role === 'admin' ? null : req.user.competitionIds);
+
+// One station account, or undefined. Organisers find only those made for competitions they run.
+function findStation(req) {
+  const { db } = req.app.locals;
+  const id = Number(req.params.userId);
+  const within = stationsWithin(req);
+  return within
+    ? organiserStations(db, within).find((row) => row.id === id)
+    : db.prepare("SELECT * FROM users WHERE id = ? AND role = 'official'").get(id);
+}
+
+router.get('/accounts/officials', (req, res) => {
+  if (req.user.role === 'admin') return res.redirect(officialsPath(req));
+  const { db } = req.app.locals;
+  const { competitions, maxCourts, permissionsList } = officialFormLocals(req);
+  return res.render('admin/stations', {
+    title: 'Station logins',
+    stations: organiserStations(db, req.user.competitionIds).map((row) => ({
+      ...row,
+      names: competitions.filter((c) => officialAccess(row).competitions.has(c.id)).map((c) => c.name),
+      expired: officialExpired(db, row),
+    })),
+    competitions, maxCourts, permissionsList, formatActivityTime,
+  });
+});
 
 router.post('/accounts/officials', wrap(async (req, res) => {
   const { db } = req.app.locals;
-  const { values, errors } = readOfficialForm(db, req.body, { creating: true });
+  const { values, errors } = readOfficialForm(db, req.body, { creating: true, within: stationsWithin(req) });
   if (errors.length > 0) {
     errors.forEach((error) => req.flash('error', error));
-    return res.redirect('/admin/accounts?type=official#add-official');
+    return res.redirect(`${officialsPath(req)}#add-official`);
   }
   const id = await createOfficialAccount(db, values);
   req.logActivity('account.official_added', `Added the official station ${values.account_name}: ${values.permissions.map((p) => OFFICIAL_PERMISSIONS[p]).join(', ')}; lands on ${stationLabel(values.station)}`);
@@ -1830,17 +1967,16 @@ router.post('/accounts/officials', wrap(async (req, res) => {
 }));
 
 router.get('/accounts/officials/:userId(\\d+)', (req, res) => {
-  const { db } = req.app.locals;
-  const row = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'official'").get(Number(req.params.userId));
+  const row = findStation(req);
   if (!row) return notFound(res);
-  return res.render('admin/official_form', { title: row.account_name || row.full_name, official: officialForForm(row), ...officialFormLocals(db), formatActivityTime });
+  return res.render('admin/official_form', { title: row.account_name || row.full_name, official: officialForForm(row), ...officialFormLocals(req), formatActivityTime, listPath: officialsPath(req) });
 });
 
 router.post('/accounts/officials/:userId(\\d+)', wrap(async (req, res) => {
   const { db } = req.app.locals;
   const id = Number(req.params.userId);
-  if (!db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'official'").get(id)) return notFound(res);
-  const { values, errors } = readOfficialForm(db, req.body, { userId: id });
+  if (!findStation(req)) return notFound(res);
+  const { values, errors } = readOfficialForm(db, req.body, { userId: id, within: stationsWithin(req) });
   if (errors.length > 0) {
     errors.forEach((error) => req.flash('error', error));
     return res.redirect(officialPath(id));
@@ -1854,7 +1990,7 @@ router.post('/accounts/officials/:userId(\\d+)', wrap(async (req, res) => {
 // A new login QR (the old one stops working), shown once with its printable card.
 router.post('/accounts/officials/:userId(\\d+)/qr', wrap(async (req, res) => {
   const { db, notify } = req.app.locals;
-  const row = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'official'").get(Number(req.params.userId));
+  const row = findStation(req);
   const token = row && makeLoginQr(db, row.id);
   if (!token) return notFound(res);
   const name = row.account_name || row.full_name;
@@ -1873,7 +2009,7 @@ router.post('/accounts/officials/:userId(\\d+)/qr', wrap(async (req, res) => {
 router.post('/accounts/officials/:userId(\\d+)/qr/cancel', (req, res) => {
   const { db } = req.app.locals;
   const id = Number(req.params.userId);
-  const row = db.prepare("SELECT account_name, full_name FROM users WHERE id = ? AND role = 'official'").get(id);
+  const row = findStation(req);
   if (row && cancelLoginQr(db, id)) {
     req.logActivity('account.qr_cancelled', `Cancelled the login QR of the official station ${row.account_name || row.full_name}`);
     req.flash('success', 'Login QR cancelled. Scanning it won\'t log in any more.');
@@ -1882,12 +2018,12 @@ router.post('/accounts/officials/:userId(\\d+)/qr/cancel', (req, res) => {
 });
 
 router.post('/accounts/officials/:userId(\\d+)/remove', (req, res) => {
-  const official = removeOfficial(req.app.locals.db, Number(req.params.userId));
+  const official = findStation(req) && removeOfficial(req.app.locals.db, Number(req.params.userId));
   if (official) {
     req.logActivity('account.official_removed', `Removed the official ${official.full_name} (${official.email})`);
     req.flash('success', req.t('{full_name}\'s official account was removed.', { full_name: (official.full_name) }));
   }
-  return res.redirect('/admin/accounts?type=official');
+  return res.redirect(officialsPath(req));
 });
 
 // Deletes a coach's account. The club keeps its athletes and entries.
@@ -1918,6 +2054,7 @@ router.get('/accounts', (req, res) => {
   const accounts = db
     .prepare(
       `SELECT u.id, u.email, u.account_name, u.official_permissions, u.official_competitions, u.official_station, u.full_name, u.phone, u.role, u.club_id, u.created_at, c.name AS club, u.totp_secret IS NOT NULL AS two_step, u.owner, u.must_change_password, u.last_login_at, u.email_unconfirmed,
+         (SELECT group_concat(oc.name, ', ') FROM competition_organisers o JOIN competitions oc ON oc.id = o.competition_id WHERE o.user_id = u.id) AS organises,
          (SELECT pc.name FROM club_applications a JOIN clubs pc ON pc.id = a.club_id
           WHERE a.user_id = u.id AND a.status = 'pending') AS pending_club
        FROM users u LEFT JOIN clubs c ON c.id = u.club_id
@@ -1942,7 +2079,7 @@ router.get('/accounts', (req, res) => {
     search,
     formatActivityTime,
     clubs: db.prepare('SELECT id, name FROM clubs ORDER BY name').all(),
-    ...(() => { const o = officialFormLocals(db); return { officialCompetitions: o.competitions, officialCourts: o.maxCourts, officialPermissions: o.permissionsList }; })(),
+    ...(() => { const o = officialFormLocals(req); return { officialCompetitions: o.competitions, officialCourts: o.maxCourts, officialPermissions: o.permissionsList }; })(),
   });
 });
 

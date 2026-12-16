@@ -8,7 +8,7 @@ const DAY_MS = 24 * HOUR_MS;
 
 // A login ends after this long without use, by role. Officials work mats and judges'
 // seats with long gaps between bouts, so theirs is the longest.
-const IDLE_MS = { admin: HOUR_MS, coach: 4 * HOUR_MS, official: 12 * HOUR_MS };
+const IDLE_MS = { admin: HOUR_MS, organiser: HOUR_MS, coach: 4 * HOUR_MS, official: 12 * HOUR_MS };
 // However much it's used, a login ends a day after it was made.
 const MAX_LOGIN_MS = DAY_MS;
 

@@ -83,7 +83,9 @@ const { REGISTRATION_SELECT, getFighterPhoto } = require('../services');
 const { sendPhoto } = require('../documents');
 
 const router = express.Router();
-const staff = requireRole(['admin', 'official']);
+// Organisers only get this far in their own competitions (organiserGate).
+const manager = requireRole(['admin', 'organiser']);
+const staff = requireRole(['admin', 'organiser', 'official']);
 
 // Officials only reach competitions that are past registration.
 router.use('/competitions/:id(\\d+)/:page(weigh-in|results|mat|poomsae|athletes|calls|ta-sheets)', staff, (req, res, next) => {
@@ -855,7 +857,7 @@ function sharedPageReturn(req, anchor = 'poomsae') {
   if (req.body.back === 'results') return `${resultsPath(req.competition, null, null, req.body.event)}#${anchor}`;
   const tab = ['kyorugi', 'poomsae'].includes(req.body.event) ? `?event=${req.body.event}` : '';
   if (['registrations', 'bouts', 'divisions'].includes(req.body.back)) return `/admin/competitions/${req.competition.id}/${req.body.back}${tab}#${anchor}`;
-  return req.user.role === 'admin'
+  return req.user.role !== 'official'
     ? `/admin/competitions/${req.competition.id}/divisions#poomsae`
     : `${resultsPath(req.competition, null, null, 'poomsae')}#poomsae`;
 }
@@ -930,7 +932,7 @@ function drawReadyPoomsae(req) {
 }
 
 // The poomsae courts and timings, then every bracket is timed again.
-router.post('/competitions/:id(\\d+)/poomsae/schedule', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/schedule', manager, (req, res) => {
   const { db } = req.app.locals;
   const { values, errors } = readPoomsaeSchedule(db, req.competition, req.body);
   const wholeDay = readEventDay(db, req.competition, req.body.poomsae_day);
@@ -955,7 +957,7 @@ router.post('/competitions/:id(\\d+)/poomsae/schedule', requireRole('admin'), (r
 });
 
 // One division's own format, cut and day. Blank keeps the competition's choice.
-router.post('/competitions/:id(\\d+)/poomsae/division', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/division', manager, (req, res) => {
   const { db } = req.app.locals;
   const competition = req.competition;
   const key = clean(req.body.division, 60);
@@ -987,7 +989,7 @@ router.post('/competitions/:id(\\d+)/poomsae/division', requireRole('admin'), (r
 
 // Each poomsae division's day, from the Bout list's Division days table:
 // day_<division key> = a day number, or blank for any day.
-router.post('/competitions/:id(\\d+)/poomsae/days', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/days', manager, (req, res) => {
   const { db } = req.app.locals;
   const days = new Map(Object.entries(req.body)
     .filter(([name]) => name.startsWith('day_'))
@@ -1002,7 +1004,7 @@ router.post('/competitions/:id(\\d+)/poomsae/days', requireRole('admin'), (req, 
 });
 
 // One age group's designated poomsae, from the Divisions page.
-router.post('/competitions/:id(\\d+)/poomsae/designated', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/designated', manager, (req, res) => {
   const { db } = req.app.locals;
   const names = parseDesignated(req.body.names);
   const group = db.prepare('SELECT id, name FROM poomsae_age_groups WHERE id = ? AND competition_id = ?').get(Number(req.body.age_group), req.competition.id);
@@ -1016,7 +1018,7 @@ router.post('/competitions/:id(\\d+)/poomsae/designated', requireRole('admin'), 
 // Draws (or clears) the two poomsae of one stage of a division: its performance
 // list ('list') or its bracket. The Bout list's wheel posts here with
 // Accept: application/json and spins to the names the server picked.
-router.post('/competitions/:id(\\d+)/poomsae/draw-poomsae', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/draw-poomsae', manager, (req, res) => {
   const { db } = req.app.locals;
   const key = clean(req.body.division, 60);
   const stage = req.body.stage === 'bracket' ? 'bracket' : 'list';
@@ -1041,11 +1043,11 @@ router.post('/competitions/:id(\\d+)/poomsae/draw-poomsae', requireRole('admin')
 router.get('/competitions/:id(\\d+)/poomsae', (req, res) => {
   if (!hasPoomsae(req.competition)) return notFound(res);
   const id = req.competition.id;
-  return res.redirect(req.user.role === 'admin' ? `/admin/competitions/${id}/divisions#poomsae` : `/admin/competitions/${id}/results?event=poomsae`);
+  return res.redirect(req.user.role !== 'official' ? `/admin/competitions/${id}/divisions#poomsae` : `/admin/competitions/${id}/results?event=poomsae`);
 });
 
 // A random performance order for one ranked division or score round, or all that are ready.
-router.post('/competitions/:id(\\d+)/poomsae/order', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/order', manager, (req, res) => {
   const { db } = req.app.locals;
   const key = clean(req.body.division, 60);
   const result = generatePoomsaeOrder(db, req.competition, key);
@@ -1057,7 +1059,7 @@ router.post('/competitions/:id(\\d+)/poomsae/order', requireRole('admin'), (req,
   return res.redirect(sharedPageReturn(req));
 });
 
-router.post('/competitions/:id(\\d+)/poomsae/clear-order', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/clear-order', manager, (req, res) => {
   const key = clean(req.body.division, 60);
   const result = clearPoomsaeOrder(req.app.locals.db, req.competition, key);
   if (!result.ok) req.flash('error', result.error);
@@ -1077,7 +1079,7 @@ const STAGES = {
   brackets: { column: 'poomsae_brackets_published_at', kind: 'bracket', what: 'brackets', label: 'brackets' },
 };
 
-router.post('/competitions/:id(\\d+)/poomsae/publish', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/publish', manager, (req, res) => {
   const { db, notify } = req.app.locals;
   const stage = STAGES[req.body.stage];
   if (!stage) return notFound(res);
@@ -1092,7 +1094,7 @@ router.post('/competitions/:id(\\d+)/poomsae/publish', requireRole('admin'), (re
   return res.redirect(sharedPageReturn(req));
 });
 
-router.post('/competitions/:id(\\d+)/poomsae/unpublish', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/unpublish', manager, (req, res) => {
   const stage = STAGES[req.body.stage];
   if (!stage) return notFound(res);
   req.app.locals.db.prepare(`UPDATE competitions SET ${stage.column} = NULL WHERE id = ?`).run(req.competition.id);
@@ -1124,7 +1126,7 @@ router.get('/competitions/:id(\\d+)/poomsae.pdf', staff, (req, res) => {
 });
 
 // Draws one division's bracket, or every division that's ready ("all").
-router.post('/competitions/:id(\\d+)/poomsae/draw', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/draw', manager, (req, res) => {
   const { db } = req.app.locals;
   const competition = req.competition;
   if (competition.status !== 'closed') {
@@ -1148,7 +1150,7 @@ router.post('/competitions/:id(\\d+)/poomsae/draw', requireRole('admin'), (req, 
   return res.redirect(sharedPageReturn(req));
 });
 
-router.post('/competitions/:id(\\d+)/poomsae/delete-bracket', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/delete-bracket', manager, (req, res) => {
   const { db } = req.app.locals;
   const key = clean(req.body.division, 60);
   const division = poomsaeOverview(db, req.competition).divisions.find((d) => d.key === key);
@@ -1184,7 +1186,7 @@ router.post('/competitions/:id(\\d+)/poomsae/bouts/:boutId(\\d+)', (req, res) =>
   return res.redirect(poomsaeMatReturn(req) || sharedPageReturn(req, `result-division-${bout.division_key}`));
 });
 
-router.post('/competitions/:id(\\d+)/poomsae/review', requireRole('admin'), (req, res) => {
+router.post('/competitions/:id(\\d+)/poomsae/review', manager, (req, res) => {
   const { db, notify } = req.app.locals;
   const competition = req.competition;
   const all = listPoomsaeEntries(db, competition.id);

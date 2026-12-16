@@ -63,7 +63,7 @@ Why we use it
 Who can see it
 - Anyone: athlete names (or shortened names, if the organiser chooses), clubs, bout lists, schedules and results, once published.
 - Coaches: their own club's athletes, and published bout lists and results.
-- Organisers and officials: what they need to run the competition.
+- Organisers and officials: what they need to run the competitions they work on. An organiser of one competition sees only the clubs and athletes entered in it.
 Dates of birth, photos, cards and weigh-in results are never shown on public pages.
 
 Consent

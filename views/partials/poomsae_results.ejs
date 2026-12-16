@@ -75,7 +75,7 @@
                           <button class="btn danger small" name="action" value="clear" type="submit"><%= t('Undo') %></button>
                         </form>
                       <% } %>
-                    <% } else if (e.score !== null) { %><%= tLabel(formatScore(e.score)) %><% if (d.bouts && user.role === 'admin') { %><div class="hint"><%= t('Delete the bracket on the Bout list to undo') %></div><% } %><% } %>
+                    <% } else if (e.score !== null) { %><%= tLabel(formatScore(e.score)) %><% if (d.bouts && user.role !== 'official') { %><div class="hint"><%= t('Delete the bracket on the Bout list to undo') %></div><% } %><% } %>
                   </td>
                 </tr>
               <% }) %>
@@ -127,7 +127,7 @@
           </table>
         </div>
       <% } else if (d.mode !== 'score') { %>
-        <p class="hint"><%= tLabel(d.mode === 'cut' ? t('The final-round bracket is drawn once the score round is complete') : t('The bracket isn\'t drawn yet')) %><%= tLabel(user.role === 'admin' ? t(', on the Bout list.') : '.') %></p>
+        <p class="hint"><%= tLabel(d.mode === 'cut' ? t('The final-round bracket is drawn once the score round is complete') : t('The bracket isn\'t drawn yet')) %><%= tLabel(user.role !== 'official' ? t(', on the Bout list.') : '.') %></p>
       <% } %>
     </section>
   <% }) %>

@@ -4,6 +4,7 @@ const { createClub, createClubAdmin, resetClubAdminPassword, saveClubIcon, appro
 const { notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved, sendClubAccountInvite } = require('../notifications');
 const { clean, requireRole, notFound, wrap, readWhatsapp, readFighter } = require('./helpers');
 const { COUNTRY_OPTIONS, readCountry } = require('../countries');
+const { readSchoolLevels, schoolLevelsText } = require('../entryRule');
 const { detectIconType } = require('../documents');
 
 const router = express.Router();
@@ -14,7 +15,7 @@ router.use(requireRole('admin'));
 function readClub(body, { requireContact = true } = {}) {
   const email = clean(body.affiliate_email, 254).toLowerCase();
   const whatsappText = clean(body.whatsapp, 40);
-  const values = { name: clean(body.name), country: readCountry(body.country), affiliate_email: email, whatsapp: readWhatsapp(whatsappText) || '' };
+  const values = { name: clean(body.name), country: readCountry(body.country), affiliate_email: email, whatsapp: readWhatsapp(whatsappText) || '', school_levels: readSchoolLevels(body.school_levels) };
   const errors = [];
   if (!values.name) errors.push('Enter a club name.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Enter a valid affiliate email.');
@@ -121,8 +122,8 @@ router.post('/:id(\\d+)', wrap(async (req, res) => {
     return res.redirect('/admin/clubs');
   }
   db.transaction(() => {
-    db.prepare('UPDATE clubs SET name = ?, country = ?, affiliate_email = ?, whatsapp = ? WHERE id = ?')
-      .run(values.name, values.country, values.affiliate_email, values.whatsapp, id);
+    db.prepare('UPDATE clubs SET name = ?, country = ?, affiliate_email = ?, whatsapp = ?, school_levels = ? WHERE id = ?')
+      .run(values.name, values.country, values.affiliate_email, values.whatsapp, values.school_levels, id);
     // The main club account logs in with the club's affiliate email, so it follows a change.
     if (main && values.affiliate_email !== club.affiliate_email) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(values.affiliate_email, main.id);
   })();
@@ -130,6 +131,7 @@ router.post('/:id(\\d+)', wrap(async (req, res) => {
     values.name !== club.name || values.country !== club.country ? `${club.name}${club.country ? ` (${club.country})` : ''} to ${values.name}${values.country ? ` (${values.country})` : ''}` : '',
     values.affiliate_email !== club.affiliate_email ? `affiliate email to ${values.affiliate_email || 'none'}` : '',
     values.whatsapp !== club.whatsapp ? 'WhatsApp number' : '',
+    values.school_levels !== club.school_levels ? `school levels to ${schoolLevelsText(values.school_levels) || 'none'}` : '',
   ].filter(Boolean);
   if (changes.length > 0) req.logActivity('club.updated', `Changed club ${club.name}: ${changes.join(', ')}`);
   req.flash('success', 'Club updated.');

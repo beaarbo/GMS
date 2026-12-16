@@ -36,6 +36,7 @@
 <%# One row of folds, one per kind of account; the open one drops below the row (styles.css). %>
 <section class="card add-accounts">
   <h2><%= t('Add an account') %></h2>
+  <p class="hint"><%= t('To add an organiser, open their competition and use Organisers under Setup › Details.') %></p>
   <% if (user.owner) { %>
   <details class="division-edit" id="add-admin">
     <summary><%= t('Add an admin') %></summary>
@@ -126,13 +127,14 @@
               <td>
                 <div class="badges">
                   <% if (a.type === 'admin') { %><span class="badge open"><%= tLabel(a.owner ? t('Main admin') : t('Admin')) %></span><% if (a.must_change_password) { %><span class="badge pending"><%= t('Hasn\'t logged in yet') %></span><% } %>
+                  <% } else if (a.type === 'organiser') { %><span class="badge open"><%= t('Organiser') %></span><% if (a.must_change_password) { %><span class="badge pending"><%= t('Hasn\'t logged in yet') %></span><% } %>
                   <% } else if (a.type === 'official') { %><span class="badge open"><%= t('Official') %></span><% if (a.expired) { %><span class="badge rejected" title="<%= t('Its competitions have ended. Add one still to come under Edit to renew it.') %>"><%= t('Expired') %></span><% } %>
                   <% } else if (a.type === 'coach') { %><span class="badge approved"><%= t('Coach') %></span>
                   <% } else if (a.type === 'pending') { %><span class="badge pending"><%= t('Awaiting approval') %></span>
                   <% } else { %><span class="badge draft"><%= t('No club') %></span><% } %><% if (a.email_unconfirmed) { %> <span class="badge pending"><%= t('Email not confirmed') %></span><% } %>
                 </div>
               </td>
-              <td><%= tLabel(a.club || (a.pending_club ? `Applied to ${a.pending_club}` : '–')) %></td>
+              <td><%= a.organises || tLabel(a.club || (a.pending_club ? `Applied to ${a.pending_club}` : '–')) %></td>
               <td class="nowrap"><%= tLabel(a.two_step ? t('On') : t('Off')) %></td>
               <td class="nowrap"><%= tLabel(formatActivityTime(a.created_at)) %><div class="hint"><%= a.last_login_at ? t('Last login {time}', { time: formatActivityTime(a.last_login_at) }) : t('No login recorded yet') %></div></td>
               <td>
@@ -149,6 +151,11 @@
                     <form method="post" action="/admin/accounts/admins/<%= a.id %>/remove" data-confirm="<%= t('Remove {who} as an admin? Their account is deleted and they\'re logged out.', { who: who }) %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
                       <button class="btn danger small" type="submit"><%= t('Remove') %></button>
+                    </form>
+                  <% } else if (a.type === 'organiser') { %>
+                    <form method="post" action="/admin/accounts/organisers/<%= a.id %>/remove" data-confirm="<%= t('Delete {who}\'s organiser account? They\'re logged out, and their competitions stay as they are.', { who: who }) %>">
+                      <input type="hidden" name="_csrf" value="<%= csrf %>">
+                      <button class="btn danger small" type="submit"><%= t('Delete') %></button>
                     </form>
                   <% } else if (a.type === 'official') { %>
                     <form method="post" action="/admin/accounts/officials/<%= a.id %>/remove" data-confirm="<%= t('Remove {full_name}\'s official account? They\'ll be logged out.', { full_name: a.full_name }) %>">

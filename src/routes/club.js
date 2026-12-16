@@ -3,6 +3,7 @@ const { BELTS, beltName, GENDERS, isValidDate, competitionAge, divisionOptions, 
 const {
   today,
   isRegistrationOpen,
+  clubBarred,
   enterFighter,
   changeWeightClass,
   hasActiveRegistration,
@@ -16,7 +17,7 @@ const {
   getPoomsaeEntry,
   clearCardCheck,
   addNotifications,
-  adminIds,
+  managerIds,
   getFighterDocument,
   getFighterPhoto,
   saveFighterPhoto,
@@ -546,7 +547,7 @@ function afterNewCard(req, fighter) {
   const { reopened, locked } = reopenCardRejections(db, fighter.id);
   reopened.forEach((c) => {
     req.logActivity('card.reopened', `${name} (${req.user.club_name}) has a new card: ${c.count} entr${c.count === 1 ? 'y' : 'ies'} back for review`, c.id);
-    addNotifications(db, adminIds(db), `${name} (${req.user.club_name}) has a new card for ${c.name}: check it.`, `/admin/competitions/${c.id}/cards?fighter=${fighter.id}`);
+    addNotifications(db, managerIds(db, c.id), `${name} (${req.user.club_name}) has a new card for ${c.name}: check it.`, `/admin/competitions/${c.id}/cards?fighter=${fighter.id}`);
   });
   if (reopened.length > 0) req.flash('success', req.t("{name}'s entries for {competitions} are back for review with the new card.", { name, competitions: reopened.map((c) => c.name).join(', ') }));
   if (locked.length > 0) req.flash('error', req.t("The bout list for {competitions} is already drawn, so {name}'s refused entry stays refused. Contact the organiser.", { name, competitions: locked.join(', ') }));
@@ -721,6 +722,7 @@ router.get(['/competitions/:id(\\d+)', '/competitions/:id(\\d+)/poomsae'], (req,
     }),
     pages: poomsae ? poomsaeBoutList(db, competition, { clubId, published: true }) : [],
     open: isRegistrationOpen(competition),
+    barred: clubBarred(db, competition, clubId),
   });
 });
 

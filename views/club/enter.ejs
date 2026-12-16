@@ -24,6 +24,8 @@
   <h2><%= t('Enter athletes') %></h2>
   <% if (!open) { %>
     <p class="empty"><%= t('Registration for this competition closed. The deadline was {date}.', { date: deadlineText(competition) }) %></p>
+  <% } else if (barred) { %>
+    <p class="empty"><%= t(barred) %></p>
   <% } else if (ready.length + needCard.length + unfit.length === 0) { %>
     <p class="empty"><%= athletes.length > 0 ? t('All your athletes are entered.') : t("You haven't added any athletes yet.") %> <a href="<%= addPath %>"><%= t('Add an athlete') %></a>.</p>
   <% } else { %>
@@ -110,7 +112,7 @@
   <% } %>
 </section>
 
-<% if (open && poomsae && athletes.length > 0) { %>
+<% if (open && !barred && poomsae && athletes.length > 0) { %>
   <details class="card fold" <%= Object.keys(kept.members).length > 0 ? 'open' : '' %>>
     <summary><h2><%= t('Poomsae pairs and teams') %></h2></summary>
     <p class="sub"><%= t('Boys and girls together compete as mixed. The division follows the oldest athlete and the highest belt.') %></p>

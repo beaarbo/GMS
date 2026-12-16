@@ -13,6 +13,7 @@
   <h3 class="card-title"><a class="title-link" href="/competitions/<%= c.id %>"><%= c.name %></a></h3>
   <p class="sub"><%= eventDatesText(c) %> · <%= c.venue %></p>
   <% if (cardOpen) { %><p class="sub"><%= t('Registration deadline: {date}', { date: deadlineText(c) }) %></p><% } %>
+  <% if (c.open_to !== 'international') { %><p class="sub"><%= openToText(c, t) %><% if (clubCoach && cardOpen) { %> · <%= c.barred ? t("your club can't enter") : t('your club can enter') %><% } %></p><% } %>
   <%# Up to four of the competition's photos; the last says how many more are on its page. %>
   <% if (c.photos && c.photos.length > 0) { const shown = c.photos.slice(0, 4); const more = c.photos.length - shown.length; %>
     <div class="card-photos">
@@ -37,7 +38,7 @@
   <% const mine = clubCoach && entered > 0 ? '?club=mine' : ''; %>
   <% const entriesLink = [t('Your entries'), `/club/competitions/${c.id}`]; %>
   <% const main = c.finished ? (c.hasResults || published ? [t('Results'), `/competitions/${c.id}/results${mine}`] : null)
-    : clubCoach && cardOpen ? [t('Enter athletes'), `/club/competitions/${c.id}`]
+    : clubCoach && cardOpen && !c.barred ? [t('Enter athletes'), `/club/competitions/${c.id}`]
     : published ? [mine ? t('Our bouts') : t('Bout list'), `/competitions/${c.id}/bouts${mine}`]
     : clubCoach && entered > 0 ? entriesLink : null; %>
   <% const more = [

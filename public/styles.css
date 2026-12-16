@@ -242,6 +242,11 @@ main { padding-top: var(--space-5); padding-bottom: var(--space-6); }
 .section { margin-bottom: var(--space-6); }
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
 .section-head h2 { margin: 0; }
+/* Setup › Details: one organiser per row, their access date and Remove beside them. */
+.organiser-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); padding: var(--space-3) 0 0; border-top: 1px solid var(--line); }
+.organiser-row p { margin: 0; }
+.organiser-row .inline-form { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.organiser-row + form { margin-top: var(--space-4); }
 .section-head > a { font-size: var(--text-sm); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .section-head > a::after { content: " →"; }
 .section-head > a:hover { text-decoration: underline; }
@@ -532,6 +537,7 @@ tbody tr.result-row-done:hover td { background: var(--ok-soft); }
 
 .document-preview { display: block; max-width: 100%; max-height: 320px; margin-bottom: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); }
 .date-list { border: 0; padding: 0; margin: 0 0 var(--space-4); min-width: 0; }
+.pick-list { max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3); }
 .date-list legend { font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); padding: 0; margin-bottom: var(--space-1); }
 label.check { display: flex; align-items: center; gap: var(--space-2); font-weight: 400; color: var(--ink); margin-bottom: var(--space-2); }
 .note-input { min-width: 170px; min-height: var(--control-height-sm); }
@@ -609,7 +615,8 @@ label.check { display: flex; align-items: center; gap: var(--space-2); font-weig
 .file-list a { font-weight: 600; }
 
 /* Weigh-in */
-.weight-input { width: 90px; min-height: var(--control-height-sm); padding: var(--space-1) var(--space-2); }
+.weight-input { width: 130px; min-height: 52px; padding: var(--space-1) var(--space-3); font-size: 1.4rem; font-weight: 600; }
+.weight-input + .btn { min-height: 52px; padding: 0 var(--space-4); font-size: var(--text-base); }
 tr.row-attention td, tbody tr.row-attention:hover td { background: var(--warn-soft); }
 tbody tr:target td { background: var(--chung-soft); }
 tbody tr:target { scroll-margin-top: var(--space-6); }
@@ -1110,9 +1117,9 @@ html.screen-page { font-size: clamp(16px, 1.15vw, 30px); }
 .how-list { margin: var(--space-2) 0 0; padding-left: 1.25em; display: grid; gap: var(--space-1); color: var(--ink-2); }
 .mat-how { max-width: 960px; margin: var(--space-5) auto; padding: 0 var(--space-4); }
 /* Weigh-in: the inspection tick, a big target that works without JavaScript (a form button). */
-.tick { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-height-sm); padding: 0 var(--space-3) 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.tick { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: 0 var(--space-4) 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--text-base); cursor: pointer; }
 .tick:hover { border-color: var(--ok); color: var(--ink); }
-.tick-box { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 2px solid var(--line-strong); border-radius: 4px; font-weight: 700; line-height: 1; }
+.tick-box { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 2px solid var(--line-strong); border-radius: 6px; font-size: 1.25rem; font-weight: 700; line-height: 1; }
 .tick.ticked { border-color: var(--ok); color: var(--ok); font-weight: 600; }
 .tick.ticked .tick-box { background: var(--ok-fill); border-color: var(--ok-fill); color: #fff; }
 /* Athletes › Upload documents and photos. */

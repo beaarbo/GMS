@@ -17,6 +17,7 @@ const {
   parseWeightLimits,
   formatDay,
 } = require('./divisions');
+const { entryBar } = require('./entryRule');
 const { buildBracket, roundsFromSlots, seededSlots, slotsAreValid, assignCourts, scheduleCourt, formatTime, layoutBracket, computeMedals, medalTable, bracketPlacings, clubAthleteSummary } = require('./bracket');
 const {
   placeEntry, POOMSAE_EVENTS, POOMSAE_GENDERS, poomsaeDivisionTitle, rankEntries, divisionMode, bracketEntrants, poomsaeMedalists, schedulePoomsae, hasKyorugi, hasPoomsae,
@@ -65,6 +66,61 @@ function addNotifications(db, userIds, text, link = null) {
 }
 
 const adminIds = (db) => db.prepare("SELECT id FROM users WHERE role = 'admin'").all().map((u) => u.id);
+
+// Organisers: people from outside who run the competitions they're given and see no others.
+// Access to each ends ORGANISER_DAYS after its last day, or later when an admin extends it.
+const ORGANISER_DAYS = 30;
+const ORGANISER_UNTIL = `MAX(COALESCE(o.access_until, ''), date(COALESCE(
+  (SELECT MAX(d.event_date) FROM competition_dates d WHERE d.competition_id = o.competition_id),
+  (SELECT c.event_date FROM competitions c WHERE c.id = o.competition_id)), '+${ORGANISER_DAYS} days'))`;
+
+// The ids of the competitions an organiser can work on today.
+const organisedIds = (db, userId) => new Set(
+  db.prepare(`SELECT o.competition_id AS id FROM competition_organisers o WHERE o.user_id = ? AND ${ORGANISER_UNTIL} >= ?`).all(userId, today()).map((r) => r.id)
+);
+
+// A competition's organisers, with the last day each has access ("until").
+const listOrganisers = (db, competitionId) => db.prepare(
+  `SELECT u.id, u.full_name, u.email, u.must_change_password, ${ORGANISER_UNTIL} AS until, ${ORGANISER_UNTIL} < ? AS ended
+   FROM competition_organisers o JOIN users u ON u.id = o.user_id WHERE o.competition_id = ? ORDER BY u.full_name, u.id`
+).all(today(), competitionId);
+
+// Who hears about one competition: every admin, and its organisers while they have access.
+const managerIds = (db, competitionId) => [...adminIds(db), ...listOrganisers(db, competitionId).filter((o) => !o.ended).map((o) => o.id)];
+
+// Gives a competition an organiser by email, making the account when there's none. Returns
+// { ok, error } or { ok, id, name, password }: the one-time password only for a new account.
+async function assignOrganiser(db, competitionId, { full_name, email }) {
+  const existing = db.prepare('SELECT id, role, full_name FROM users WHERE email = ?').get(email);
+  if (existing && existing.role !== 'organiser') return { ok: false, error: 'That email already has another kind of account. Use a different email for the organiser.' };
+  if (!existing && !full_name) return { ok: false, error: 'Enter the organiser\'s name.' };
+  const made = existing || await createSubAdmin(db, { full_name, email, role: 'organiser' });
+  const added = db.prepare('INSERT OR IGNORE INTO competition_organisers (competition_id, user_id) VALUES (?, ?)').run(competitionId, made.id).changes;
+  if (added === 0) return { ok: false, error: 'They already organise this competition.' };
+  return { ok: true, id: made.id, name: existing ? existing.full_name : full_name, password: made.password || null };
+}
+
+const unassignOrganiser = (db, competitionId, userId) => db.prepare('DELETE FROM competition_organisers WHERE competition_id = ? AND user_id = ?').run(competitionId, userId).changes > 0;
+
+// Keeps an organiser's access to a competition until a date. An earlier date than the usual
+// end changes nothing: removing them is how access ends early.
+const extendOrganiser = (db, competitionId, userId, until) => db.prepare('UPDATE competition_organisers SET access_until = ? WHERE competition_id = ? AND user_id = ?').run(until, competitionId, userId).changes > 0;
+
+// Deletes an organiser's account. Their competitions stay as they are.
+function removeOrganiser(db, userId) {
+  const organiser = db.prepare("SELECT id, full_name, email FROM users WHERE id = ? AND role = 'organiser'").get(userId);
+  if (organiser) db.prepare('DELETE FROM users WHERE id = ?').run(organiser.id);
+  return organiser || null;
+}
+
+// The station logins an organiser manages: those made only for competitions they run.
+function organiserStations(db, competitionIds) {
+  return db.prepare("SELECT * FROM users WHERE role = 'official' AND official_competitions IS NOT NULL ORDER BY account_name, id").all()
+    .filter((row) => {
+      const { competitions } = officialAccess(row);
+      return competitions && competitions.size > 0 && [...competitions].every((id) => competitionIds.has(id));
+    });
+}
 
 // Entry numbers for a competition's Stats page. Totals count every entry; the
 // breakdowns count entries still in (pending or approved), each as
@@ -184,7 +240,7 @@ function closeExpiredCompetitions(db) {
       .get(competition.id, competition.id).n;
     addNotifications(
       db,
-      adminIds(db),
+      managerIds(db, competition.id),
       `Registration closed for ${competition.name}${pending ? `: ${pending} entr${pending === 1 ? 'y' : 'ies'} to review` : ''}.`,
       `/admin/competitions/${competition.id}/registrations`
     );
@@ -310,6 +366,7 @@ function copyCompetitionSetup(db, fromId, toId) {
     savePoomsaeAgeGroups(db, toId, from.poomsaeAgeGroups.map((g) => ({ name: g.name, min_age: g.min_age, max_age: g.max_age, family: g.family, designated: JSON.parse(g.designated || '[]') })));
     const source = db.prepare(`SELECT ${COPIED_SETTINGS.join(', ')} FROM competitions WHERE id = ?`).get(fromId);
     db.prepare(`UPDATE competitions SET ${COPIED_SETTINGS.map((c) => `${c} = @${c}`).join(', ')} WHERE id = @id`).run({ ...source, id: toId });
+    db.prepare('INSERT OR IGNORE INTO competition_invites SELECT ?, club_id FROM competition_invites WHERE competition_id = ?').run(toId, fromId);
     const logo = getCompetitionLogo(db, fromId);
     if (logo && !getCompetitionLogo(db, toId)) saveCompetitionLogo(db, toId, { data: logo.data, contentType: logo.content_type });
   })();
@@ -418,16 +475,39 @@ function createCompetition(db, { event_dates: eventDates, ...fields }) {
   return db.transaction(() => {
     const id = db
       .prepare(
-        `INSERT INTO competitions (name, event_date, registration_deadline, registration_deadline_time, venue, description, age_basis, status, max_per_club_division, events, poomsae_format, poomsae_cut, map_query, entry_fee,
+        `INSERT INTO competitions (name, event_date, registration_deadline, registration_deadline_time, venue, description, age_basis, status, max_per_club_division, events, poomsae_format, poomsae_cut, map_query, entry_fee, open_to, school_levels,
            bout_courts, bout_start, bout_minutes, bout_rest_minutes, poomsae_courts, poomsae_start, poomsae_minutes, poomsae_rest_minutes, poomsae_judges)
-         VALUES (@name, @event_date, @registration_deadline, @registration_deadline_time, @venue, @description, @age_basis, @status, @max_per_club_division, @events, @poomsae_format, @poomsae_cut, @map_query, @entry_fee,
+         VALUES (@name, @event_date, @registration_deadline, @registration_deadline_time, @venue, @description, @age_basis, @status, @max_per_club_division, @events, @poomsae_format, @poomsae_cut, @map_query, @entry_fee, @open_to, @school_levels,
            @bout_courts, @bout_start, @bout_minutes, @bout_rest_minutes, @poomsae_courts, @poomsae_start, @poomsae_minutes, @poomsae_rest_minutes, @poomsae_judges)`
       )
-      .run({ description: '', status: 'draft', registration_deadline_time: '23:59', events: 'kyorugi', map_query: '', entry_fee: '', ...defaults.competition, ...fields }).lastInsertRowid;
+      .run({ description: '', status: 'draft', registration_deadline_time: '23:59', events: 'kyorugi', map_query: '', entry_fee: '', open_to: 'international', school_levels: '', ...defaults.competition, ...fields }).lastInsertRowid;
     saveEventDates(db, id, eventDates || [fields.event_date]);
     saveDivisionSetup(db, id, { ageGroups: defaults.kyorugiAgeGroups, beltGroups: DEFAULT_BELT_GROUPS });
     savePoomsaeAgeGroups(db, id, defaults.poomsaeAgeGroups);
     return Number(id);
+  })();
+}
+
+// Why a club can't enter a competition (competitions.open_to), or null when it can.
+function clubBarred(db, competition, clubId) {
+  const club = db.prepare('SELECT country, school_levels FROM clubs WHERE id = ?').get(clubId);
+  const invited = competition.open_to === 'invite' && db.prepare('SELECT 1 FROM competition_invites WHERE competition_id = ? AND club_id = ?').get(competition.id, clubId);
+  return entryBar(competition, club, Boolean(invited));
+}
+
+// Every club by name and country, with the invited ones marked: all an organiser sees of clubs not entered.
+function listInvites(db, competitionId) {
+  return db.prepare(
+    `SELECT c.id, c.name, c.country, EXISTS (SELECT 1 FROM competition_invites i WHERE i.competition_id = ? AND i.club_id = c.id) AS invited
+     FROM clubs c ORDER BY c.name`
+  ).all(competitionId);
+}
+
+function saveInvites(db, competitionId, clubIds) {
+  db.transaction(() => {
+    db.prepare('DELETE FROM competition_invites WHERE competition_id = ?').run(competitionId);
+    const invite = db.prepare('INSERT OR IGNORE INTO competition_invites (competition_id, club_id) SELECT ?, id FROM clubs WHERE id = ?');
+    clubIds.forEach((id) => invite.run(competitionId, Number(id) || 0));
   })();
 }
 
@@ -460,6 +540,8 @@ function changeWeightClass(db, competition, fighter, weightClassId) {
 }
 
 function enterFighter(db, competition, fighter, weightClassId) {
+  const barred = clubBarred(db, competition, fighter.club_id);
+  if (barred) return { ok: false, error: barred };
   const placement = assignDivision({
     fighter,
     weightClassId,
@@ -528,11 +610,11 @@ function sameCards(db, fighterIds) {
   if (ids.length === 0) return {};
   const result = {};
   db.prepare(
-    `SELECT d.fighter_id AS id, f.first_name, f.last_name, c.name AS club
+    `SELECT d.fighter_id AS id, f.id AS other_id, f.first_name, f.last_name, c.name AS club
      FROM fighter_documents d JOIN fighter_documents o ON o.sha256 = d.sha256 AND o.fighter_id != d.fighter_id
      JOIN fighters f ON f.id = o.fighter_id JOIN clubs c ON c.id = f.club_id
      WHERE d.fighter_id IN (${ids.map(() => '?').join(',')}) ORDER BY f.last_name, f.first_name`
-  ).all(...ids).forEach((r) => { (result[r.id] = result[r.id] || []).push({ name: `${r.first_name} ${r.last_name}`, club: r.club }); });
+  ).all(...ids).forEach((r) => { (result[r.id] = result[r.id] || []).push({ id: r.other_id, name: `${r.first_name} ${r.last_name}`, club: r.club }); });
   return result;
 }
 
@@ -884,6 +966,8 @@ function getPoomsaeEntry(db, competitionId, entryId) {
 // Enters one athlete (individual), two (pair) or three (team) from a club.
 // Each athlete can be in one entry per event. Returns { ok, error?, placement }.
 function enterPoomsae(db, competition, clubId, event, fighters) {
+  const barred = clubBarred(db, competition, clubId);
+  if (barred) return { ok: false, error: barred };
   const { poomsaeAgeGroups, beltGroups } = loadDivisionSetup(db, competition.id);
   const placement = placeEntry({ event, members: fighters, competition, ageGroups: poomsaeAgeGroups, beltGroups });
   if (!placement.ok) return placement;
@@ -1057,7 +1141,7 @@ function itemPerformances(item) {
 // Why a performance's sheets or calls can't change now, or null.
 function performanceProblem(db, competition, entryId, boutId) {
   if (competition.status !== 'closed') return 'Scoring opens once registration closes.';
-  if (boutId === 0) return scoreRoundProblem(db, competition, db.prepare('SELECT * FROM poomsae_entries WHERE id = ?').get(entryId));
+  if (boutId === 0) return scoreRoundProblem(db, competition, db.prepare('SELECT * FROM poomsae_entries WHERE id = ? AND competition_id = ?').get(entryId, competition.id));
   const bout = db.prepare('SELECT * FROM poomsae_bouts WHERE id = ? AND competition_id = ?').get(boutId, competition.id);
   if (!bout || bout.is_bye || ![bout.blue_entry_id, bout.red_entry_id].includes(entryId)) return 'That performance was not found.';
   if (!bout.blue_entry_id || !bout.red_entry_id) return 'Both sides must be known first.';
@@ -3257,12 +3341,12 @@ const oneTimeExpiry = () => Date.now() + ONE_TIME_PASSWORD_DAYS * 24 * 3600 * 10
 
 // A sub-admin: the same powers as an admin, minus the owner's few. They log in
 // with the emailed one-time password and must choose their own straight away.
-// Returns { id, password }.
-async function createSubAdmin(db, { full_name, email }) {
+// Returns { id, password }. An organiser's account starts the same way.
+async function createSubAdmin(db, { full_name, email, role = 'admin' }) {
   const password = oneTimePassword();
   const hash = await bcrypt.hash(password, PASSWORD_COST);
-  const id = Number(db.prepare("INSERT INTO users (email, password_hash, role, full_name, must_change_password, temp_password_expires_at) VALUES (?, ?, 'admin', ?, 1, ?)")
-    .run(email, hash, full_name, oneTimeExpiry()).lastInsertRowid);
+  const id = Number(db.prepare("INSERT INTO users (email, password_hash, role, full_name, must_change_password, temp_password_expires_at) VALUES (?, ?, ?, ?, 1, ?)")
+    .run(email, hash, role, full_name, oneTimeExpiry()).lastInsertRowid);
   return { id, password };
 }
 
@@ -3282,9 +3366,9 @@ async function ensureAdmin(db, email, password) {
 }
 
 // city is no longer asked for; the column stays for clubs that have one.
-function createClub(db, { name, city = '', country = '', affiliate_email = '', whatsapp = '' }) {
-  return Number(db.prepare('INSERT INTO clubs (name, city, country, affiliate_email, whatsapp) VALUES (?, ?, ?, ?, ?)')
-    .run(name, city, country, affiliate_email, whatsapp).lastInsertRowid);
+function createClub(db, { name, city = '', country = '', affiliate_email = '', whatsapp = '', school_levels = '' }) {
+  return Number(db.prepare('INSERT INTO clubs (name, city, country, affiliate_email, whatsapp, school_levels) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(name, city, country, affiliate_email, whatsapp, school_levels).lastInsertRowid);
 }
 
 // A club's own account: a coach of the club that also manages its coaches. It logs in with
@@ -3396,7 +3480,8 @@ function officialExpired(db, user) {
 
 // Checks an official account's form: { values, errors }. account_name is how the station
 // logs in; competitions 'all' or a list of ids; station must suit the permissions.
-function readOfficialForm(db, body, { userId = null, creating = false } = {}) {
+// within: for an organiser, the only competitions (a Set of ids) it may be given.
+function readOfficialForm(db, body, { userId = null, creating = false, within = null } = {}) {
   const errors = [];
   const accountName = String(body.account_name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
   if (!accountName) errors.push('Enter the account name the station logs in with, for example "Weigh-in station".');
@@ -3406,10 +3491,10 @@ function readOfficialForm(db, body, { userId = null, creating = false } = {}) {
   }
   const permissions = (Array.isArray(body.permissions) ? body.permissions : [body.permissions]).filter((p) => OFFICIAL_PERMISSIONS[p]);
   if (permissions.length === 0) errors.push('Tick at least one thing this account can do.');
-  const allCompetitions = body.all_competitions === '1';
-  const picked = (Array.isArray(body.competitions) ? body.competitions : [body.competitions]).map(Number).filter(Number.isInteger);
+  const allCompetitions = body.all_competitions === '1' && !within;
+  const picked = (Array.isArray(body.competitions) ? body.competitions : [body.competitions]).map(Number).filter((id) => Number.isInteger(id) && (!within || within.has(id)));
   const competitions = allCompetitions ? null : db.prepare(`SELECT id FROM competitions WHERE id IN (${picked.map(() => '?').join(',') || 'NULL'})`).all(...picked).map((c) => c.id);
-  if (!allCompetitions && competitions.length === 0) errors.push('Tick the competitions this account works, or All competitions.');
+  if (!allCompetitions && competitions.length === 0) errors.push(within ? 'Tick at least one competition this account works.' : 'Tick the competitions this account works, or All competitions.');
   const station = readStation(body.station);
   if (!station) errors.push('Choose where the account lands.');
   else if (station !== 'home' && !permissions.includes(STATION_NEEDS[station.split(':')[0]])) {
@@ -3656,6 +3741,14 @@ module.exports = {
   competitionOverview,
   addNotifications,
   adminIds,
+  managerIds,
+  organisedIds,
+  listOrganisers,
+  assignOrganiser,
+  unassignOrganiser,
+  extendOrganiser,
+  removeOrganiser,
+  organiserStations,
   listCompetitionPhotos,
   getCompetitionPhoto,
   addCompetitionPhoto,
@@ -3668,6 +3761,9 @@ module.exports = {
   cleanUpDocuments,
   today,
   isRegistrationOpen,
+  clubBarred,
+  listInvites,
+  saveInvites,
   loadDivisionSetup,
   countRegistrations,
   saveDivisionSetup,

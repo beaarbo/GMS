@@ -1,7 +1,7 @@
 // The coach's main page: their competitions (coming up, and finished in the last
 // 30 days, each with the one thing to do next), their athletes, then news.
 const express = require('express');
-const { today, isRegistrationOpen, listNews, listCompetitionPhotos, competitionResults, liveDayOf } = require('../services');
+const { today, isRegistrationOpen, clubBarred, listNews, listCompetitionPhotos, competitionResults, liveDayOf } = require('../services');
 const { homeFor } = require('./helpers');
 
 const router = express.Router();
@@ -60,6 +60,7 @@ router.get('/', (req, res) => {
       return {
         ...c,
         open: isRegistrationOpen(c),
+        barred: clubId ? clubBarred(db, c, clubId) : null,
         finished,
         hasResults: finished && competitionResults(db, c, { published: true }).divisions.length > 0,
         entries: entries.get(c.id) || { pending: 0, approved: 0, rejected: 0 },

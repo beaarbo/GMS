@@ -1,0 +1,50 @@
+<%- include('../partials/top') %>
+<%# An organiser's station logins: the officials' accounts made only for competitions they run. %>
+<div class="page-head">
+  <div>
+    <h1><%= t('Station logins') %></h1>
+    <p class="sub"><%= t('Shared logins for your officials\' desks and courts. Each works only the competitions you tick, and stops the day after the last one ends.') %></p>
+  </div>
+</div>
+
+<section class="card">
+  <% if (stations.length === 0) { %>
+    <p class="empty"><%= t('No station logins yet.') %></p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th><%= t('Account name') %></th><th><%= t('Competitions it works') %></th><th><%= t('Last login') %></th><th><span class="visually-hidden"><%= t('Actions') %></span></th></tr></thead>
+        <tbody>
+          <% stations.forEach((s) => { %>
+            <tr>
+              <td><strong><%= s.account_name || s.full_name %></strong><% if (s.expired) { %> <span class="badge rejected"><%= t('Expired') %></span><% } %></td>
+              <td><%= s.names.join(', ') %></td>
+              <td class="nowrap"><%= s.last_login_at ? tLabel(formatActivityTime(s.last_login_at)) : '–' %></td>
+              <td>
+                <div class="row-actions">
+                  <a class="btn secondary small" href="/admin/accounts/officials/<%= s.id %>"><%= t('Edit') %></a>
+                  <form method="post" action="/admin/accounts/officials/<%= s.id %>/remove" data-confirm="<%= t('Remove {full_name}\'s official account? They\'ll be logged out.', { full_name: s.account_name || s.full_name }) %>">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <button class="btn danger small" type="submit"><%= t('Remove') %></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<% if (competitions.length > 0) { %>
+  <section class="card medium" id="add-official">
+    <h2><%= t('Add a station login') %></h2>
+    <form method="post" action="/admin/accounts/officials">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <%- include('../partials/official_fields', { official: { permissions: Object.keys(permissionsList), allCompetitions: false }, competitions, maxCourts, permissionsList, editing: false }) %>
+      <button class="btn" type="submit"><%= t('Add official station') %></button>
+    </form>
+  </section>
+<% } %>
+<%- include('../partials/bottom') %>
