@@ -7,15 +7,6 @@
   </div>
   <div class="actions">
     <a class="btn" href="/admin/competitions/<%= competition.id %>/cards"><%= t('Check cards{value}', { value: (cardsWaiting ? ` (${cardsWaiting})` : '') }) %></a>
-    <details class="menu">
-      <summary class="btn secondary"><%= t('Downloads') %></summary>
-      <div class="menu-list">
-        <% if (hasKyorugi(competition)) { %><a href="/admin/competitions/<%= competition.id %>/export.csv"><%= t('Export approved (CSV)') %></a><% } %>
-        <a href="/admin/competitions/<%= competition.id %>/entries.xlsx"><%= t('All entries (Excel)') %></a>
-        <hr>
-        <%- include('../partials/cards_download') %>
-      </div>
-    </details>
   </div>
 </div>
 

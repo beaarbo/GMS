@@ -1,0 +1,109 @@
+<%- include('../partials/top') %>
+<%- include('../partials/comp_nav', { page: 'overview' }) %>
+<%# The competition as a whole. Everything in a data-live-part updates by itself as the competition changes. %>
+<% const base = `/admin/competitions/${competition.id}`; %>
+<% const entryText = (s) => (s.rejected ? t('{approved} approved · {pending} pending · {rejected} rejected', s) : t('{approved} approved · {pending} pending', s)); %>
+<% const bar = (done, total) => `<svg class="stat-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">${done > 0 ? `<rect${done === total ? ' class="full"' : ''} width="${(done / total) * 100}" height="8"></rect>` : ''}</svg>`; %>
+<div class="page-head">
+  <div class="title-row">
+    <%- include('../partials/comp_logo', { competition, size: 'md' }) %>
+    <div>
+      <h1><%= competition.name %></h1>
+      <p class="sub"><%= tLabel(eventDatesText(competition)) %> · <%= competition.venue %></p>
+    </div>
+  </div>
+</div>
+
+<section class="section" data-live-part="totals">
+  <div class="stat-grid">
+    <div class="stat-tile">
+      <span class="stat-label"><%= t('Days to go') %></span>
+      <strong class="stat-value"><%= over ? t('Finished') : daysToGo > 0 ? daysToGo : t('Today') %></strong>
+      <span class="stat-detail"><%= competition.status === 'open' ? timeLeft(competition) : t('Registration deadline: {date}', { date: tLabel(formatDate(competition.registration_deadline)) }) %></span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-label"><%= t('Athletes') %></span>
+      <strong class="stat-value"><%= stats.athletes %></strong>
+      <span class="stat-detail"><%= stats.clubs === 1 ? t('From {count} club', { count: stats.clubs }) : t('From {count} clubs', { count: stats.clubs }) %></span>
+    </div>
+    <% [[hasKyorugi(competition), 'Kyorugi entries', stats.kyorugi], [hasPoomsae(competition), 'Poomsae entries', stats.poomsae]].filter(([shown]) => shown).forEach(([, label, count]) => { %>
+      <div class="stat-tile">
+        <span class="stat-label"><%= tLabel(label) %></span>
+        <strong class="stat-value"><%= count.total %></strong>
+        <span class="stat-detail"><%= tLabel(entryText(count)) %></span>
+      </div>
+    <% }) %>
+  </div>
+</section>
+
+<div class="overview-grid">
+  <div class="overview-stack" data-live-part="progress">
+  <section class="card">
+    <h2><%= t('Progress') %></h2>
+    <% if (progress.length === 0) { %>
+      <p class="empty"><%= t('No entries yet.') %></p>
+    <% } else { %>
+      <table class="stat-table">
+        <thead><tr><th scope="col"><%= t('Job') %></th><th scope="col" class="num"><%= t('Done') %></th><th scope="col" class="stat-bar-cell"><span class="visually-hidden"><%= t('Share done') %></span></th></tr></thead>
+        <tbody>
+          <% progress.forEach((p) => { %>
+            <tr><th scope="row"><a href="<%= base %>/<%= p.page %>"><%= tLabel(p.label) %></a></th><td class="num nowrap"><%= p.done %>/<%= p.total %></td><td class="stat-bar-cell"><%- bar(p.done, p.total) %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2><%= t('What clubs and visitors can see') %></h2>
+    <table class="stat-table">
+      <thead><tr><th scope="col"><%= t('Page') %></th><th scope="col"><%= t('Now') %></th></tr></thead>
+      <tbody>
+        <% const pageOn = competition.status !== 'draft' || competition.announced_at; %>
+        <tr><th scope="row"><%= t('Competition page') %></th><td><span class="badge <%= pageOn ? 'approved' : 'draft' %>"><%= pageOn ? t('Published') : t('Hidden') %></span></td></tr>
+        <% visible.forEach((v) => { %>
+          <tr><th scope="row"><%= tLabel(v.label) %></th><td><span class="badge <%= v.on ? 'approved' : 'draft' %>"><%= tLabel(v.state) %></span></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </section>
+  </div>
+
+  <div class="overview-stack" data-live-part="courts">
+    <% days.forEach((d) => { %>
+      <section class="card">
+        <div class="section-head"><h2><%= t('Courts') %></h2><span class="hint"><%= tLabel(d.label) %></span></div>
+        <table class="stat-table">
+          <thead><tr><th scope="col"><%= t('Court') %></th><th scope="col"><%= t('Next') %></th><th scope="col" class="num"><%= t('Done') %></th><th scope="col" class="stat-bar-cell"><span class="visually-hidden"><%= t('Share done') %></span></th></tr></thead>
+          <tbody>
+            <% [...new Set(d.courts.map((c) => c.court))].sort((a, b) => a - b).forEach((court) => { %>
+              <%# Both events share a court: the one that runs first there comes first. %>
+              <% const parts = d.courts.filter((c) => c.court === court).sort((a, b) => (b.kind === competition.court_order) - (a.kind === competition.court_order)); %>
+              <% const done = parts.reduce((n, c) => n + c.done, 0); const total = parts.reduce((n, c) => n + c.total, 0); const next = parts.map((c) => c.next).find(Boolean); %>
+              <tr>
+                <th scope="row"><a href="/screens/<%= competition.id %>/court/<%= d.day %>/<%= court %>"><%= t('Court {n}', { n: court }) %></a></th>
+                <td<%- next && next.number ? ' class="nowrap"' : '' %>><%= next ? `${next.number ? tLabel(`Bout ${next.number}`) : next.name}${next.time ? ` · ${next.time}` : ''}` : total > 0 ? t('Finished') : '–' %></td>
+                <td class="num nowrap"><%= done %>/<%= total %></td>
+                <td class="stat-bar-cell"><%- bar(done, total) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </section>
+    <% }) %>
+    <% if (medals.table.length > 0) { %><%- include('../partials/medals', { medals: { table: medals.table.slice(0, 5) }, medalTitle: 'Top clubs', medalHint: 'The first five clubs, kyorugi and poomsae together.' }) %><% } %>
+  <section class="card">
+    <h2><%= t('Recent activity') %></h2>
+    <% if (activity.length === 0) { %>
+      <p class="empty"><%= t('Nothing has happened yet.') %></p>
+    <% } else { %>
+      <ul class="overview-list">
+        <% activity.forEach((a) => { %>
+          <li><span><%= tLabel(a.summary) %></span><div class="hint"><%= tLabel(a.actor) %> · <%= tLabel(formatActivityTime(a.at)) %></div></li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

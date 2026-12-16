@@ -58,7 +58,7 @@ test('the placings workbook lists every athlete of every decided division, for a
   const file = await admin.get(`/admin/competitions/${competitionId}/placings.xlsx`).buffer(true).parse((res, done) => { const c = []; res.on('data', (d) => c.push(d)); res.on('end', () => done(null, Buffer.concat(c))); });
   assert.equal(file.status, 200);
   assert.equal(file.body.subarray(0, 2).toString(), 'PK', 'an Excel file');
-  assert.match((await admin.get(`/admin/competitions/${competitionId}/results`)).text, /Every placing for federations/);
+  assert.match((await admin.get(`/admin/competitions/${competitionId}/downloads`)).text, /Every placing for federations/);
   assert.notEqual((await request(app).get(`/admin/competitions/${competitionId}/placings.xlsx`)).status, 200, 'not for visitors');
 });
 

@@ -524,8 +524,9 @@ document.addEventListener('change', (event) => {
 (() => {
   const unfold = () => {
     const target = window.location.hash && document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
-    const fold = target && target.closest('details.fold, details.division-edit');
-    if (fold) fold.open = true;
+    for (let fold = target && target.closest('details'); fold; fold = fold.parentElement.closest('details')) {
+      if (fold.matches('.fold, .division-edit')) fold.open = true;
+    }
   };
   unfold();
   window.addEventListener('hashchange', unfold);

@@ -1,48 +1,62 @@
 <%# A competition's pages as tabs, at the top of every admin and official page for it, then the
-    next-step bar. Pass page: the current tab's key (null for none). Staff see only the pages their
-    role reaches; a page that isn't ready yet shows greyed with the reason, rather than vanishing. %>
+    next-step bar. Pass page: the current page's key (null for none). Admins get a tab per job, with
+    the pages inside it as a second row; officials a tab per page they can use. A page that isn't
+    ready yet shows greyed with the reason, rather than vanishing. %>
 <% const navAdmin = user.role === 'admin'; %>
-<% const navClosed = competition.status === 'closed'; %>
 <% const navBase = `/admin/competitions/${competition.id}`; %>
-<% const afterClose = navClosed ? null : 'after registration closes'; %>
-<% const setupPages = [['edit', 'Details'], ['setup', hasKyorugi(competition) ? 'Age and weight classes' : 'Age groups'], ['files', 'Logo and files']]; %>
-<% const inSetup = setupPages.some(([path]) => path === page) || page === 'delete'; %>
-<% const navTabs = [
-  // [path, label, shown to this user, why it isn't ready yet (null when it is)]
-  ['edit', 'Setup', navAdmin, null],
-  ['registrations', 'Registrations', navAdmin, competition.status === 'draft' ? 'once registration opens' : null],
-  ['divisions', 'Divisions', navAdmin, null],
-  ['weigh-in', 'Weigh-in', hasKyorugi(competition) && user.can('weigh_in'), afterClose],
-  ['bouts', 'Bout list', navAdmin, afterClose],
-  ['results', 'Results', user.can('results') || user.can('poomsae_scoring'), afterClose],
-  ['calls', 'Bout calling', user.can('calls'), afterClose],
-  ['stats', 'Stats', navAdmin, null],
-].filter(([, , shown]) => shown); %>
-<%# The next step: when it's one of these tabs, that tab gets a Next dot and the bar only says it, so no button repeats a tab. %>
 <% const navStage = stageOf(competition); %>
+<% const afterClose = competition.status === 'closed' ? null : 'after registration closes'; %>
+<% const navPages = {
+  // key: [label, why it isn't ready yet (null when it is), shown to this user]
+  overview: ['Overview', null, navAdmin],
+  edit: ['Details', null, navAdmin],
+  setup: [hasKyorugi(competition) ? 'Age and weight classes' : 'Age groups', null, navAdmin],
+  files: ['Logo and files', null, navAdmin],
+  registrations: ['Registrations', competition.status === 'draft' ? 'once registration opens' : null, navAdmin],
+  divisions: ['Divisions', null, navAdmin],
+  stats: ['Stats', null, navAdmin],
+  bouts: ['Bout list', afterClose, navAdmin],
+  'weigh-in': ['Weigh-in', afterClose, hasKyorugi(competition) && user.can('weigh_in')],
+  calls: ['Bout calling', afterClose, user.can('calls')],
+  results: ['Results', afterClose, user.can('results') || user.can('poomsae_scoring')],
+  screens: ['Screens', afterClose, true],
+  downloads: ['Downloads', null, navAdmin],
+}; %>
+<% const dayPages = ['weigh-in', 'calls', 'results', 'screens']; %>
+<% const navTabs = (navAdmin ? [
+  ['Overview', ['overview']],
+  ['Setup', ['edit', 'setup', 'files']],
+  ['Entries', ['registrations', 'divisions', 'stats']],
+  ['Bout list', ['bouts']],
+  ['Competition day', dayPages],
+  ['Downloads', ['downloads']],
+] : dayPages.map((key) => [navPages[key][0], [key]]))
+  .map(([label, keys]) => ({ label, keys: keys.filter((key) => navPages[key][2]) })).filter((tab) => tab.keys.length > 0); %>
+<% const navHref = (key) => (key === 'overview' ? navBase : key === 'screens' ? `/screens/${competition.id}` : `${navBase}/${key}`); %>
+<%# The next step: when it's one of these pages, its tab gets a Next dot and the bar only says it, so no button repeats a tab. %>
 <% const navNext = navStage.next && (navAdmin || navStage.next.staff) ? navStage.next : null; %>
-<% const nextPath = navNext && navNext.href.startsWith(navBase + '/') ? navNext.href.slice(navBase.length + 1).split(/[/?#]/)[0] : null; %>
-<%# Check cards belongs to Registrations, and the Setup sub-pages to Setup. %>
-<% const nextTabPath = nextPath === 'cards' ? 'registrations' : setupPages.some(([p]) => p === nextPath) ? 'edit' : nextPath; %>
-<% const nextTab = nextPath && navTabs.some(([path, , , notYet]) => !notYet && path === nextTabPath) ? nextTabPath : null; %>
+<% const nextPath = navNext && navNext.href.startsWith(navBase + '/') ? navNext.href.slice(navBase.length + 1).split(/[/?#]/)[0].replace('cards', 'registrations') : null; %>
+<% const nextPage = nextPath && navPages[nextPath] && navPages[nextPath][2] && !navPages[nextPath][1] ? nextPath : null; %>
+<%# A tab opens the page needed next when that's inside it; Competition day opens Weigh-in before the first result, then Results. %>
+<% const dayStart = hasKyorugi(competition) && !['running', 'finished'].includes(navStage.stage) ? 'weigh-in' : 'results'; %>
+<% const tabPage = (tab) => { const ready = tab.keys.filter((key) => !navPages[key][1]); return [nextPage, dayStart].find((key) => ready.includes(key)) || ready[0]; }; %>
+<% const hereTab = navTabs.find((tab) => tab.keys.includes(page === 'delete' ? 'edit' : page)); %>
+<% const navLink = (key, label, here, next) => { %><% if (!key || navPages[key][1]) { const notYet = key ? navPages[key][1] : afterClose; %><span class="comp-tab-off" aria-disabled="true" title="<%= t('Available {notYet}', { notYet: notYet }) %>"><%= tLabel(label) %><span class="visually-hidden"> <%= t('(available {notYet})', { notYet: notYet }) %></span></span><% } else { %><a href="<%= navHref(key) %>"<%- here ? ' aria-current="page"' : '' %>><%= tLabel(label) %><% if (next) { %><span class="tab-next" aria-hidden="true"></span><span class="visually-hidden"> <%= t('(next step)') %></span><% } %></a><% } %><% }; %>
 <nav class="comp-nav" aria-label="<%= t('{name} pages', { name: competition.name }) %>">
   <p class="breadcrumb"><% if (navAdmin) { %><a href="/admin/competitions"><%= t('Competitions') %></a><% } else { %><a href="/official"><%= t('Competition day') %></a><% } %> <span aria-hidden="true">›</span> <%= tLabel(competition.name) %></p>
   <div class="comp-tabs">
-    <% navTabs.forEach(([path, label, , notYet]) => { %>
-      <% const here = path === page || (path === 'edit' && inSetup); %>
-      <% if (notYet) { %><span class="comp-tab-off" aria-disabled="true" title="<%= t('Available {notYet}', { notYet: notYet }) %>"><%= tLabel(label) %><span class="visually-hidden"> <%= t('(available {notYet})', { notYet: notYet }) %></span></span><% } else { %><a href="<%= navBase %>/<%= path %>"<%- here ? ' aria-current="page"' : '' %>><%= tLabel(label) %><% if (path === nextTab) { %><span class="tab-next" aria-hidden="true"></span><span class="visually-hidden"> <%= t('(next step)') %></span><% } %></a><% } %>
-    <% }) %>
+    <% navTabs.forEach((tab) => { navLink(tabPage(tab), tab.label, tab === hereTab, tab.keys.includes(nextPage)); }); %>
   </div>
-  <% if (navAdmin && inSetup) { %>
+  <% if (hereTab && hereTab.keys.length > 1) { %>
     <div class="comp-subtabs">
-      <% setupPages.forEach(([path, label]) => { %><a href="<%= navBase %>/<%= path %>"<%- page === path ? ' aria-current="page"' : '' %>><%= tLabel(label) %></a><% }) %>
-      <a href="/competitions/<%= competition.id %>"><%= t('Public page') %></a>
+      <% hereTab.keys.forEach((key) => { navLink(key, navPages[key][0], key === page, key === nextPage); }); %>
+      <% if (hereTab.label === 'Setup') { %><a href="/competitions/<%= competition.id %>"><%= t('Public page') %></a><% } %>
     </div>
   <% } %>
 </nav>
 <% if (navAdmin || navNext) { %>
   <div class="next-step" data-stage="<%= navStage.stage %>">
-    <p><strong><%= tLabel(navStage.label) %></strong> · <%= tLabel(navStage.note) %><% if (nextTab && navNext.href.split(/[?#]/)[0] !== currentPath) { %> <span class="next-step-text"><%= t('Next: {label}', { label: navNext.label }) %><span class="tab-next" aria-hidden="true"></span></span><% } %></p>
-    <% if (navNext && !nextTab && navNext.href.split(/[?#]/)[0] !== currentPath) { %><a class="btn small" href="<%= navNext.href %>"><%= tLabel(navNext.label) %> <span aria-hidden="true">→</span></a><% } %>
+    <p><strong><%= tLabel(navStage.label) %></strong> · <%= tLabel(navStage.note) %><% if (nextPage && navNext.href.split(/[?#]/)[0] !== currentPath) { %> <span class="next-step-text"><%= t('Next: {label}', { label: navNext.label }) %><span class="tab-next" aria-hidden="true"></span></span><% } %></p>
+    <% if (navNext && !nextPage && navNext.href.split(/[?#]/)[0] !== currentPath) { %><a class="btn small" href="<%= navNext.href %>"><%= tLabel(navNext.label) %> <span aria-hidden="true">→</span></a><% } %>
   </div>
 <% } %>

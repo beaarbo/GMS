@@ -1,6 +1,7 @@
 <%- include('../partials/top') %>
 <% const staff = user && ['admin', 'official'].includes(user.role); %>
-<p class="breadcrumb"><% if (!user) { %><a href="/competitions/<%= competition.id %>"><%= competition.name %></a><% } else if (user.role === 'coach') { %><a href="/competitions/<%= competition.id %>/bouts?club=mine"><%= t('Our bouts') %></a><% } else if (user.role === 'admin') { %><a href="/admin/competitions"><%= t('Competitions') %></a><% } else { %><a href="/official"><%= t('Competition day') %></a><% } %></p>
+<%# Staff who work this competition keep its tabs; everyone else a way back. %>
+<% if (staff && user.works(competition.id)) { %><%- include('../partials/comp_nav', { page: 'screens' }) %><% } else { %><p class="breadcrumb"><% if (!user) { %><a href="/competitions/<%= competition.id %>"><%= competition.name %></a><% } else if (user.role === 'coach') { %><a href="/competitions/<%= competition.id %>/bouts?club=mine"><%= t('Our bouts') %></a><% } else { %><a href="/official"><%= t('Competition day') %></a><% } %></p><% } %>
 <div class="page-head">
   <div class="title-row">
     <%- include('../partials/comp_logo', { competition, size: 'md' }) %>

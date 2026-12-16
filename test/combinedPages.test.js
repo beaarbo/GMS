@@ -42,7 +42,7 @@ test('one Review registrations page and one Bout list page cover kyorugi and poo
   assert.ok((list.match(/>Review registrations</g) || []).length <= 1, 'at most one Review registrations button');
   assert.doesNotMatch(list, /Review poomsae/);
   // Each card has one View more into the competition, with its next step as plain text.
-  assert.match(list, new RegExp(`href="/admin/competitions/${id}/[a-z]+" aria-label="View more about [^"]+">View more<`));
+  assert.match(list, new RegExp(`href="/admin/competitions/${id}" aria-label="View more about [^"]+">View more<`));
   assert.doesNotMatch(list, /Open the competition/);
 
   const review = (await admin.get(`/admin/competitions/${id}/registrations`)).text;
@@ -192,8 +192,8 @@ test('Divisions and Bout list show one event at a time, stay on it after saving,
   assert.match(withList, /Publish poomsae bout list/);
 
   // The card download (on Registrations) lists only clubs with approved athletes, and prints one club's cards.
-  const registrations = (await admin.get(`/admin/competitions/${id}/registrations`)).text;
-  assert.match(registrations, /All clubs<\/option>\s*<option value="\d+">Tigers<\/option>\s*<\/select>/);
+  const downloads = (await admin.get(`/admin/competitions/${id}/downloads`)).text;
+  assert.match(downloads, /All clubs<\/option>\s*<option value="\d+">Tigers<\/option>\s*<\/select>/);
   const cards = await admin.get(`/admin/competitions/${id}/cards.pdf?club=${clubId}`);
   assert.equal(cards.status, 200);
   assert.match(cards.headers['content-disposition'], new RegExp(`club-${clubId}\.pdf`));

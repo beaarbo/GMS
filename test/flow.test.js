@@ -1864,10 +1864,10 @@ test('officials run the weigh-in and results, and nothing else', async () => {
   // The competition's tabs show officials only their pages.
   const tabs = results.text.match(/<div class="comp-tabs">[\s\S]*?<\/div>/)[0];
   assert.match(tabs, /href="[^"]*\/results" aria-current="page">Results</);
-  assert.match(tabs, /Weigh-in[\s\S]*Bout calling/);
+  assert.match(tabs, /Weigh-in[\s\S]*Bout calling[\s\S]*Screens/);
   assert.doesNotMatch(tabs, /Registrations|Bout list|Stats|Settings/);
   const adminTabs = (await admin.get(`/admin/competitions/${compId}/registrations`)).text;
-  assert.match(adminTabs, />Setup<\/a>[\s\S]*aria-current="page">Registrations<[\s\S]*Bout list[\s\S]*Stats/);
+  assert.match(adminTabs, />Overview<\/a>[\s\S]*>Setup<\/a>[\s\S]*aria-current="page">Entries<[\s\S]*Bout list[\s\S]*Competition day[\s\S]*Downloads[\s\S]*class="comp-subtabs"[\s\S]*aria-current="page">Registrations<[\s\S]*Divisions[\s\S]*Stats/);
   assert.doesNotMatch(adminTabs, /<summary>Settings</, 'Setup is a tab now, not a menu');
 
   // The Stats page counts the competition's athletes and entries.
@@ -2204,7 +2204,7 @@ test('the admin dashboard gives an overview, and competitions are managed on the
   // The Competitions page has the cards and New competition, and the menu points there.
   const list = (await admin.get('/admin/competitions')).text;
   assert.match(list, /<a class="btn" href="\/admin\/competitions\/new">New competition<\/a>/);
-  assert.match(list, new RegExp(`id="competition-${compId}"[\\s\\S]*?<p class="hint">Next: [^<]+</p>[\\s\\S]*?<a class="btn small" href="/admin/competitions/${compId}/results"[^>]*>View more</a>`), 'one button, View more, with the next step named');
+  assert.match(list, new RegExp(`id="competition-${compId}"[\\s\\S]*?<p class="hint">Next: [^<]+</p>[\\s\\S]*?<a class="btn small" href="/admin/competitions/${compId}"[^>]*>View more</a>`), 'one button, View more, with the next step named');
   assert.match(list, /<a href="\/admin\/competitions" aria-current="page">Competitions<\/a>/);
   // A competition's own pages lead back to it.
   assert.match((await admin.get(`/admin/competitions/${compId}/registrations`)).text, /class="breadcrumb"><a href="\/admin\/competitions">Competitions<\/a>/);
@@ -3249,7 +3249,7 @@ test('each competition page says where it stands and the one thing to do next', 
   assert.equal(stage.stage, 'closed');
   assert.deepEqual([stage.next.href, stage.next.staff], [`/admin/competitions/${compId}/weigh-in`, true]);
   const page = (await admin.get(`/admin/competitions/${compId}/registrations`)).text;
-  assert.match(page, /href="\/admin\/competitions\/\d+\/weigh-in">Weigh-in<span class="tab-next"/, 'the next step has a dot on its tab');
+  assert.match(page, /href="\/admin\/competitions\/\d+\/weigh-in">Competition day<span class="tab-next"/, 'the next step has a dot on its tab, which opens it');
   assert.match(page, /class="next-step" data-stage="closed"[\s\S]*2 athletes are not weighed yet[\s\S]*Next: /);
 
   // Weighed: draw; drawn: publish; published: record results.
@@ -3272,6 +3272,41 @@ test('each competition page says where it stands and the one thing to do next', 
   const open = openCompetition(db, { name: 'Later' });
   const tabs = (await admin.get(`/admin/competitions/${open}/registrations`)).text;
   assert.match(tabs, /class="comp-tab-off" aria-disabled="true" title="Available after registration closes">Bout list/);
+});
+
+test('Overview shows the competition as a whole, and Downloads has every file in one place', async () => {
+  const { db, app } = await setup();
+  const { compId, admin, club } = await closedCompetitionWithFighters(db, app, [['T', 'Alpha'], ['D', 'Bravo']]);
+  const base = `/admin/competitions/${compId}`;
+  // Before the draw: nothing weighed, and the files that need a bout list say so.
+  const row = (html, label) => html.match(new RegExp(`>${label}</a></th><td class="num nowrap">([^<]+)<`));
+  let overview = (await admin.get(base)).text;
+  assert.equal(row(overview, 'Entries reviewed')[1], '2/2');
+  assert.equal(row(overview, 'Athletes weighed in')[1], '0/2');
+  assert.equal(row(overview, 'Kyorugi bouts finished'), null, 'a job that can\'t start yet is left out');
+  assert.match(overview, /Kyorugi bout list<\/th><td><span class="badge draft">Not made yet/);
+  let downloads = (await admin.get(`${base}/downloads`)).text;
+  assert.doesNotMatch(downloads, /bouts\.pdf"|paper-pack\.pdf"/);
+  assert.match(downloads, /entries\.xlsx"[\s\S]*weigh-in\/list\.xlsx"/);
+
+  await post(admin, `${base}/bouts/generate`, { courts: '1', start: '09:00', minutes: '10', rest: '0' }, `${base}/bouts`);
+  overview = (await admin.get(base)).text;
+  assert.equal(row(overview, 'Kyorugi bouts finished')[1], '0/1');
+  assert.match(overview, /Court 1<\/a><\/th>\s*<td class="nowrap">Bout 1 · 09:00<\/td>\s*<td class="num nowrap">0\/1</);
+  assert.match(overview, /Kyorugi bout list<\/th><td><span class="badge draft">Hidden/);
+  db.prepare("UPDATE registrations SET weigh_status = 'passed'").run();
+  const bout = db.prepare('SELECT id FROM bouts WHERE competition_id = ? AND is_bye = 0').get(compId).id;
+  await post(admin, `${base}/results/${bout}`, { winner: 'blue' }, `${base}/results`);
+  overview = (await admin.get(base)).text;
+  assert.equal(row(overview, 'Kyorugi bouts finished')[1], '1/1');
+  assert.match(overview, /Top clubs/);
+
+  downloads = (await admin.get(`${base}/downloads`)).text;
+  for (const file of ['bouts.pdf', 'entries.xlsx', 'export.csv', 'cards.pdf', 'weigh-in/list.xlsx', 'paper-pack.pdf', 'results/export.xlsx', 'placings.xlsx']) {
+    assert.ok(downloads.includes(`${base}/${file}"`), `${file} is listed`);
+    assert.equal((await admin.get(`${base}/${file}`)).status, 200, file);
+  }
+  for (const path of [base, `${base}/downloads`]) assert.equal((await club.get(path)).status, 403, 'admins only');
 });
 
 test('officials reach each court\'s mat and every judge seat in one tap from their start page', async () => {
@@ -3634,7 +3669,9 @@ function repeatedButtons(html) {
   const targets = [];
   for (const m of main.matchAll(/<a\b([^>]*)>/g)) {
     const href = (m[1].match(/href="([^"]*)"/) || [])[1];
-    const tab = /class="comp-tabs"/.test(main) && main.slice(0, m.index).lastIndexOf('<div class="comp-tabs">') > main.slice(0, m.index).lastIndexOf('</div>');
+    // A tab opens one of the pages in its second row, so that row stands for both.
+    const within = (name) => main.slice(0, m.index).lastIndexOf(`<div class="${name}">`) > main.slice(0, m.index).lastIndexOf('</div>');
+    const tab = within('comp-subtabs') || (within('comp-tabs') && !new RegExp(`class="comp-subtabs">(?:(?!</div>)[\\s\\S])*href="${href}"`).test(main));
     if (href && (tab || /class="[^"]*\bbtn\b/.test(m[1]))) targets.push(href.replace(/&amp;/g, '&'));
   }
   const seen = new Set();
@@ -3651,8 +3688,8 @@ test('no page has two buttons to the same place', async () => {
   const athlete = db.prepare('SELECT id FROM registrations LIMIT 1').get().id;
   const pages = [
     [admin, ['/admin', '/admin/competitions', '/admin/accounts', '/admin/clubs', '/admin/settings',
-      ...['edit', 'setup', 'files', 'registrations', 'divisions', 'weigh-in', 'bouts', 'results', 'calls', 'stats', `athletes/${athlete}`].map((p) => `${base}/${p}`)]],
-    [official, ['/official', `${base}/weigh-in`, `${base}/results`, `${base}/calls`]],
+      ...['edit', 'setup', 'files', 'registrations', 'divisions', 'weigh-in', 'bouts', 'results', 'calls', 'stats', 'downloads', `athletes/${athlete}`].map((p) => `${base}/${p}`), base, `/screens/${compId}`]],
+    [official, ['/official', `${base}/weigh-in`, `${base}/results`, `${base}/calls`, `/screens/${compId}`]],
     [club, ['/home', '/club', `/club/competitions/${compId}`]],
   ];
   for (const [agent, paths] of pages) {
@@ -3778,7 +3815,7 @@ test('the paper pack and the System page are for admins', async () => {
   assert.equal(pack.headers['content-type'], 'application/pdf');
   assert.equal(pack.body.subarray(0, 4).toString(), '%PDF');
   assert.ok(db.prepare("SELECT 1 FROM activity_log WHERE action = 'paper_pack.downloaded'").get());
-  assert.match((await admin.get(`${base}/results`)).text, /paper-pack\.pdf/);
+  assert.match((await admin.get(`${base}/downloads`)).text, /paper-pack\.pdf/);
   assert.notEqual((await club.get(`${base}/paper-pack.pdf`)).status, 200);
 
   const system = await admin.get('/admin/system');

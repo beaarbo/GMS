@@ -1,7 +1,7 @@
 <%- include('../partials/top') %>
 <%- include('../partials/comp_nav', { page: 'stats' }) %>
 <% const kyorugi = hasKyorugi(competition); const poomsae = hasPoomsae(competition); %>
-<% const entryText = (s) => `${s.approved} approved · ${s.pending} pending${s.rejected ? ` · ${s.rejected} rejected` : ''}`; %>
+<% const entryText = (s) => (s.rejected ? t('{approved} approved · {pending} pending · {rejected} rejected', s) : t('{approved} approved · {pending} pending', s)); %>
 <div class="page-head">
   <div>
     <h1><%= t('Stats') %></h1>

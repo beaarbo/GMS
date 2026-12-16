@@ -73,6 +73,8 @@
       <button class="btn<%= toDraw ? ' secondary' : '' %>" name="action" value="save" type="submit"><%= t('Save schedule') %></button>
     </div>
   </form>
+  <%- include('../partials/kyorugi_days') %>
+  <% if (competition.status === 'closed') { %><%- include('../partials/poomsae_days') %><% } %>
 </details>
 <% } %>
 
@@ -97,13 +99,14 @@
           <button class="btn approve small" type="submit"><%= t('Publish kyorugi bout list') %></button>
         </form>
       <% } %>
+      <a class="btn secondary small" href="/admin/competitions/<%= competition.id %>/bouts.pdf?event=kyorugi"><%= t('Download PDF') %></a>
+      <% if (competition.bouts_published_at || !resultsRecorded) { %>
       <details class="menu">
         <summary class="btn secondary small"><%= t('More') %></summary>
         <div class="menu-list">
           <% if (competition.bouts_published_at) { %><a href="/competitions/<%= competition.id %>/bouts?event=kyorugi"><%= t('Public page') %></a><% } %>
-          <a href="/admin/competitions/<%= competition.id %>/bouts.pdf"><%= t('Download PDF') %></a>
           <% if (!resultsRecorded) { %>
-            <hr>
+            <% if (competition.bouts_published_at) { %><hr><% } %>
             <form method="post" action="/admin/competitions/<%= competition.id %>/bouts/delete" data-confirm="<%= t('Delete the kyorugi bout list?') %>">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
               <input type="hidden" name="event" value="<%= event || '' %>">
@@ -112,6 +115,7 @@
           <% } %>
         </div>
       </details>
+      <% } %>
     </div>
   <% } %>
 </div>
@@ -182,53 +186,7 @@
         <% } %>
       </div>
     </form>
-  </details>
-<% } %>
-
-<% if (divisions.length > 0 && (dayCount > 1 || competition.bout_courts > 1)) { %>
-  <details class="card fold" id="division-days">
-    <% const pickDay = dayCount > 1; const pickCourt = competition.bout_courts > 1; %>
-    <summary><h2><%= tLabel(pickDay && pickCourt ? t('Division days and courts') : pickDay ? t('Division days') : t('Division courts')) %></h2></summary>
-    <p class="sub"><%= pickDay && pickCourt ? t('the day and court') : pickDay ? t('Choose the day each division fights on. Divisions left on Auto follow the kyorugi day in Draw and schedule, sharing out around the ones you choose. Your choices are kept if you redraw.') : t('Choose the court each division fights on. Divisions left on Auto follow the kyorugi day in Draw and schedule, sharing out around the ones you choose. Your choices are kept if you redraw.') %></p>
-    <form method="post" action="/admin/competitions/<%= competition.id %>/bouts/days">
-      <input type="hidden" name="_csrf" value="<%= csrf %>">
-<input type="hidden" name="event" value="<%= event || '' %>">
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th><%= t('Division') %></th><th class="num"><%= t('Matches') %></th><th><%= t('Now on') %></th><% if (pickDay) { %><th><%= t('Day') %></th><% } %><% if (pickCourt) { %><th><%= t('Court') %></th><% } %></tr></thead>
-          <tbody>
-            <% divisions.forEach((division) => { const chosen = pinnedDays.get(division.key); const chosenCourt = pinnedCourts.get(division.key); %>
-              <tr>
-                <td><label for="<%= pickDay ? 'day' : 'court' %>_<%= division.key %>"><%= tLabel(division.title) %></label></td>
-                <td class="num"><%= tLabel(division.matches) %></td>
-                <td class="nowrap"><%= t('Day {day}{value}', { day: division.day, value: (division.court ? `, Court ${division.court}` : '') }) %></td>
-                <% if (pickDay) { %>
-                <td>
-                  <select id="day_<%= division.key %>" name="day_<%= division.key %>" data-division-day="kyorugi">
-                    <option value="" <%= chosen ? '' : 'selected' %>><%= t('Auto') %></option>
-                    <% dayOptions.forEach((option) => { %>
-                      <option value="<%= option.value %>" <%= chosen === option.value ? 'selected' : '' %>><%= tLabel(option.label) %></option>
-                    <% }) %>
-                  </select>
-                </td>
-                <% } %>
-                <% if (pickCourt) { %>
-                <td>
-                  <select id="court_<%= division.key %>" name="court_<%= division.key %>" aria-label="<%= t('Court for {title}', { title: division.title }) %>">
-                    <option value="" <%= chosenCourt ? '' : 'selected' %>><%= t('Auto') %></option>
-                    <% for (let n = 1; n <= competition.bout_courts; n += 1) { %><option value="<%= n %>" <%= chosenCourt === n ? 'selected' : '' %>><%= t('Court {n}', { n: n }) %></option><% } %>
-                  </select>
-                </td>
-                <% } %>
-              </tr>
-            <% }) %>
-          </tbody>
-        </table>
-      </div>
-      <div class="actions">
-        <button class="btn" type="submit"><%= pickDay && pickCourt ? t('days and courts') : pickDay ? t('Save days') : t('Save courts') %></button>
-      </div>
-    </form>
+    <%- include('../partials/kyorugi_days') %>
   </details>
 <% } %>
 

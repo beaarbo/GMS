@@ -12,6 +12,7 @@ const {
   loadDivisionSetup,
   countRegistrations,
   competitionStats,
+  competitionOverview,
   competitionStage,
   saveDivisionSetup,
   savePoomsaeAgeGroups,
@@ -104,7 +105,7 @@ const { entriesSheets, placingsSheets, sendXlsx } = require('../exports');
 const { cardAthletes, cardClubs, writeAthleteCards } = require('../athleteCards');
 const { clean, toArray, requireRole, requireOwner, notFound, wrap, passwordError, readSetup, readPoomsaeAges } = require('./helpers');
 const { createDemoCompetition, removeDemoData, loadDemo } = require('../demo');
-const { resultsPath, poomsaeDrawSummary, readPoomsaeSchedule, drawReadyPoomsae } = require('./competitionDay');
+const { resultsPath, poomsaeDrawSummary, readPoomsaeSchedule, drawReadyPoomsae, addUnitQr } = require('./competitionDay');
 const { createBackup, pruneBackups, listBackups } = require('../backups');
 const { readMapLocation } = require('../maps');
 const { EVENT_TYPES, POOMSAE_FORMATS, MAX_CUT, AGE_FAMILIES, hasKyorugi, hasPoomsae, validatePoomsaeAgeGroups } = require('../poomsae');
@@ -442,6 +443,39 @@ router.post('/competitions', (req, res) => {
 });
 
 router.use('/competitions/:id(\\d+)', loadCompetition);
+
+// The competition's front page: how far everything has got, live.
+router.get('/competitions/:id(\\d+)', (req, res) => {
+  const { db } = req.app.locals;
+  const competition = req.competition;
+  const dates = getEventDates(db, competition.id);
+  const daysTo = (date) => Math.round((Date.parse(date) - Date.parse(today())) / 86400000);
+  res.render('admin/overview', {
+    title: 'Overview',
+    competition,
+    ...competitionOverview(db, competition),
+    daysToGo: daysTo(dates[0] || competition.event_date),
+    over: daysTo(dates[dates.length - 1] || competition.event_date) < 0,
+    activity: listActivity(db, { competitionId: competition.id }, { limit: 6, offset: 0 }),
+    formatActivityTime,
+    liveEvents: `/admin/competitions/${competition.id}/weigh-in/events`,
+  });
+});
+
+// Every file for the competition in one place, grouped by when it's needed.
+router.get('/competitions/:id(\\d+)/downloads', (req, res) => {
+  const { db } = req.app.locals;
+  const { competition } = req;
+  const { kyorugi, poomsae } = competitionStats(db, competition.id);
+  res.render('admin/downloads', {
+    title: 'Downloads',
+    competition,
+    kyorugiApproved: kyorugi.approved,
+    entries: kyorugi.total + poomsae.total,
+    cardClubs: cardClubs(db, competition.id),
+    drawn: competitionProgramme(db, competition).length > 0,
+  });
+});
 
 router.get('/competitions/:id(\\d+)/edit', (req, res) => {
   res.render('admin/comp_form', {
@@ -913,7 +947,6 @@ router.get('/competitions/:id(\\d+)/registrations', (req, res) => {
     sameCards: sameCards(db, registrations.map((r) => r.fighter_id)),
     competition,
     poomsaeEntries: hasPoomsae(competition) ? listPoomsaeEntries(db, competition.id) : null,
-    cardClubs: cardClubs(db, competition.id),
     cardsWaiting: cardQueue(db, competition.id).waiting.length,
     filters,
     query: new URLSearchParams(filters).toString(),
@@ -1295,7 +1328,6 @@ router.get('/competitions/:id(\\d+)/bouts', (req, res) => {
     bothEvents: hasKyorugi(req.competition) && hasPoomsae(req.competition),
     poomsae: hasPoomsae(req.competition) ? poomsaeDrawSummary(db, req.competition) : null,
     designated: hasPoomsae(req.competition) ? listDesignatedPoomsae(db, req.competition.id) : [],
-    cardClubs: cardClubs(db, req.competition.id),
     divisions,
     dayCount: eventDates.length,
     dayOptions: eventDates.map((date, i) => ({ value: i + 1, label: `Day ${i + 1} (${formatDay(date)})` })),
@@ -1544,12 +1576,15 @@ router.post('/competitions/:id(\\d+)/bouts/delete', (req, res) => {
   return res.redirect(boutListPath(req.competition, req.body.event));
 });
 
+// Both events in running order, or one (?event=), published or not.
 router.get('/competitions/:id(\\d+)/bouts.pdf', (req, res) => {
-  const divisions = loadBoutList(req.app.locals.db, req.competition.id);
+  const event = eventQuery(req.query.event) ? req.query.event : null;
+  const divisions = competitionProgramme(req.app.locals.db, req.competition, { event });
   if (divisions.length === 0) {
     req.flash('error', 'Generate the bout list first.');
-    return res.redirect(boutListPath(req.competition, req.body.event));
+    return res.redirect(boutListPath(req.competition, event));
   }
+  addUnitQr(divisions, req.competition, req.app.locals.notify.publicUrl);
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="bout-list-competition-${req.competition.id}.pdf"`);
   return writeBoutListPdf(res, {

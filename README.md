@@ -104,13 +104,17 @@ Each competition has a deadline date and closing time, set by the admin and show
 
 **Most athletes from one club per division**, on the competition form, caps how many entries one club can have in a single division (gender, age, belt and weight). Blank means no limit. Coaches see the rule on the competition page and their entry page, and an entry over the limit is refused with the reason. Rejected entries don't count, so rejecting one frees a place. Lowering the limit keeps entries already made, and the admin's own moves (weigh-in, merging divisions) aren't limited.
 
+## A competition's pages
+
+**View more** on a competition's card opens its **Overview**: entries, how far each job has got, each court's count and next bout, what clubs and visitors can see, and recent activity, updating live. The tabs above it follow the work: **Setup** (Details, Age and weight classes, Logo and files), **Entries** (Registrations, Divisions, Stats), **Bout list**, **Competition day** (Weigh-in, Bout calling, Results, Screens) and **Downloads**. A red dot marks the next thing to do. Officials see only the competition-day pages their account allows.
+
 ## Merging small divisions
 
-**Divisions** (on the competition's card) lists every division with entries, kyorugi first and then poomsae, with tabs for **Both events**, **Kyorugi** and **Poomsae** when a competition has both. It flags any kyorugi division with no opponent. Each one offers **Move to**, a list of other divisions of the same gender that have entries, with the closest fit first: the same age and belt groups in the next heavier weight class, then the next lighter, then the nearest age or belt group. Moving updates the athletes' entries, emails their coaches, and shows "moved here from…" with **Undo move**. Like approvals, moves are blocked once a bout list exists. A moved athlete's weigh-in can't be undone until the move is.
+**Divisions** (under **Entries**) lists every division with entries, kyorugi first and then poomsae, with tabs for **Both events**, **Kyorugi** and **Poomsae** when a competition has both. It flags any kyorugi division with no opponent. Each one offers **Move to**, a list of other divisions of the same gender that have entries, with the closest fit first: the same age and belt groups in the next heavier weight class, then the next lighter, then the nearest age or belt group. Moving updates the athletes' entries, emails their coaches, and shows "moved here from…" with **Undo move**. Like approvals, moves are blocked once a bout list exists. A moved athlete's weigh-in can't be undone until the move is.
 
 ## Bout lists
 
-After closing registration, open **Bout list** on the competition's card on the admin **Competitions** page. It has the same tabs as Divisions and Results, and lays out kyorugi and poomsae the same way: a heading with that event's publish buttons and PDF, a **Draw and schedule** card, then one card per division. For kyorugi, enter the courts, start time and minutes per bout, and generate it. Bouts are spread across the competition's event dates, keeping divisions in age order.
+After closing registration, open the competition's **Bout list** tab. It has the same tabs as Divisions and Results, and lays out kyorugi and poomsae the same way: a heading with that event's publish buttons and PDF, a **Draw and schedule** card, then one card per division. For kyorugi, enter the courts, start time and minutes per bout, and generate it. Bouts are spread across the competition's event dates, keeping divisions in age order.
 
 - Each division becomes a single-elimination bracket of its approved fighters. Pending fighters are left out.
 - Fighters from the same club are drawn into opposite halves, so two club-mates can only meet in the final. Clubs with more fighters are shared as evenly as possible.
@@ -197,9 +201,11 @@ Everyone can change their name, email, password and theme, and choose which emai
 
 ## Downloads and athlete cards
 
-- **All entries (Excel)**, on a competition's Registrations page: every kyorugi registration and poomsae entry with club, date of birth, age, belt, division, status and weigh-in result, for insurers and federations. Admin-only, and each download is logged, since it holds minors' details. **Export approved (CSV)** stays for the approved kyorugi list.
-- **Download list (Excel)** on the Weigh-in page and **Download results (Excel)** on the Results page (medallists and the club medal table), for admins and officials.
-- **Athlete cards (PDF)**, on the Review registrations and Bout list pages (choose **All clubs** or one club first), and **Athlete cards** on the competition's card: portrait cards 9 cm wide and 13 cm tall, four to an A4 page with dashed lines to cut along (print at 100% or "actual size", not "fit to page", so they come out at exactly that size), one per approved athlete, with their photo (or a plain placeholder), name, club with its country code, divisions and a QR code. Admin-only: coaches can't print them. Scanning a code opens the athlete's page for logged-in admins and officials (after logging in if needed): their weigh-in result with a button that opens them in the weigh-in, their bouts with court, time, opponent and result, and their poomsae entries. The code holds only a link, no personal data, and visitors who scan it get the login page.
+Every file is on the competition's **Downloads** tab, grouped by when it's needed: the bout list (PDF, both events together), entries, athlete cards, the weigh-in list, the paper pack, results and placings. Officials download the weigh-in list and results from those pages.
+
+- **All entries (Excel)**: every kyorugi registration and poomsae entry with club, date of birth, age, belt, division, status and weigh-in result, for insurers and federations. Admin-only, and each download is logged, since it holds minors' details. **Approved kyorugi entries (CSV)** has the approved kyorugi athletes by division.
+- **Weigh-in list (Excel)** and **Results (Excel)** (medallists and the club medal table), for admins and officials.
+- **Athlete cards (PDF)** (choose **All clubs** or one club first), and **Athlete cards** on the competition's card: portrait cards 9 cm wide and 13 cm tall, four to an A4 page with dashed lines to cut along (print at 100% or "actual size", not "fit to page", so they come out at exactly that size), one per approved athlete, with their photo (or a plain placeholder), name, club with its country code, divisions and a QR code. Admin-only: coaches can't print them. Scanning a code opens the athlete's page for logged-in admins and officials (after logging in if needed): their weigh-in result with a button that opens them in the weigh-in, their bouts with court, time, opponent and result, and their poomsae entries. The code holds only a link, no personal data, and visitors who scan it get the login page.
 
 ## Athlete photos
 

@@ -1195,7 +1195,8 @@ function hasPoomsaeResults(db, competitionId) {
 }
 
 // Each competition day's courts, with how many bouts or performances each holds
-// and how many are done: [{ day, label, courts: [{ kind, day, court, total, done }] }].
+// and how many are done: [{ day, label, courts: [{ kind, day, court, total, done, next }] }],
+// next being the first one not done yet (missing or null when there's none).
 // kyorugi / poomsae say which events to count; published counts only published
 // poomsae stages (for coaches and visitors on the screens page).
 // Courts as they free up: the days with a poomsae performance list or bracket
@@ -1211,9 +1212,10 @@ function courtList(db, competition, { kyorugi = true, poomsae = true, published 
   const courts = new Map();
   const count = (kind, item) => {
     const key = `${item.day}:${kind}:${item.court}`;
-    const entry = courts.get(key) || { kind, day: item.day, court: item.court, total: 0, done: 0 };
+    const entry = courts.get(key) || { kind, day: item.day, court: item.court, total: 0, done: 0, next: null };
     entry.total += 1;
     if (item.kind === 'perform' ? item.done : item.winner || item.noContest) entry.done += 1;
+    else if (!entry.next) entry.next = item;
     courts.set(key, entry);
   };
   if (kyorugi && hasKyorugi(competition)) {
@@ -1892,6 +1894,52 @@ function competitionResults(db, competition, { published = false, event = null }
   }
   const table = medalTable(divisions.flatMap((d) => ['gold', 'silver', 'bronze'].flatMap((medal) => d[medal].map((m) => ({ clubId: m.clubId, club: m.club, medal })))));
   return { divisions, table };
+}
+
+// One competition as a whole, for its Overview page: how far each job has got
+// (progress: [{ page, label, done, total }], only the jobs that have started), every
+// court's count, what people outside can see, and the medal table.
+function competitionOverview(db, competition) {
+  const id = competition.id;
+  const stats = competitionStats(db, id);
+  const closed = competition.status === 'closed';
+  const entries = stats.kyorugi.total + stats.poomsae.total;
+  const progress = [{ page: 'registrations', label: 'Entries reviewed', done: entries - stats.kyorugi.pending - stats.poomsae.pending, total: entries }];
+  if (loadSettings(db).requireDocument) {
+    const cards = db.prepare(
+      `SELECT COUNT(*) AS total, COUNT(d.checked_at) AS done FROM (
+         SELECT fighter_id FROM registrations WHERE competition_id = ? AND status != 'rejected'
+         UNION SELECT m.fighter_id FROM poomsae_members m JOIN poomsae_entries e ON e.id = m.entry_id WHERE e.competition_id = ? AND e.status != 'rejected'
+       ) a LEFT JOIN fighter_documents d ON d.fighter_id = a.fighter_id`
+    ).get(id, id);
+    progress.push({ page: 'cards', label: 'Athlete cards checked', ...cards });
+  }
+  const visible = [];
+  const state = (label, made, published) => visible.push({ label, state: published ? 'Published' : made ? 'Hidden' : 'Not made yet', on: Boolean(published) });
+  if (hasKyorugi(competition)) {
+    const bouts = listBouts(db, id);
+    if (closed) {
+      const weighed = weighInCounts(db, id);
+      progress.push({ page: 'weigh-in', label: 'Athletes weighed in', done: weighed.total - weighed.waiting, total: weighed.total });
+      progress.push({ page: 'weigh-in', label: 'Athletes inspected', done: weighed.inspected, total: weighed.total });
+      progress.push({ page: 'results', label: 'Kyorugi bouts finished', done: bouts.filter((b) => b.winner || b.noContest).length, total: bouts.length });
+    }
+    state('Kyorugi bout list', bouts.length > 0, competition.bouts_published_at);
+  }
+  if (hasPoomsae(competition)) {
+    const all = listPoomsaeEntries(db, id);
+    const divisions = poomsaeDivisions(all, competition, loadPoomsaeBrackets(db, id, all), loadPoomsaeSettings(db, id)).filter((d) => d.approved > 0);
+    if (closed) progress.push({ page: 'results', label: 'Poomsae divisions decided', done: divisions.filter((d) => d.medalists.gold.length > 0).length, total: divisions.length });
+    state('Poomsae performance lists', divisions.some((d) => d.order.length > 0), competition.poomsae_published_at);
+    state('Poomsae brackets', divisions.some((d) => d.bouts), competition.poomsae_brackets_published_at);
+  }
+  return {
+    stats,
+    progress: progress.filter((p) => p.total > 0),
+    visible,
+    days: closed ? courtList(db, competition) : [],
+    medals: { table: closed ? competitionResults(db, competition).table : [] },
+  };
 }
 
 // Every placing of every decided division, kyorugi and poomsae, for a federation's
@@ -3579,6 +3627,7 @@ module.exports = {
   PASSWORD_COST,
   ONE_TIME_PASSWORD_DAYS,
   competitionStats,
+  competitionOverview,
   addNotifications,
   adminIds,
   listCompetitionPhotos,

@@ -1,0 +1,43 @@
+<%# Each poomsae division's own day and court, folded inside the Bout list's Draw and schedule card. %>
+<% const approvedDivisions = poomsae.divisions.filter((d) => d.approved > 0); %>
+<% const courtCount = Math.max(competition.poomsae_courts, hasKyorugi(competition) ? competition.bout_courts : 0); const pickDay = dayOptions.length > 1; const pickCourt = courtCount > 1; %>
+<% if (approvedDivisions.length > 0 && (pickDay || pickCourt)) { %>
+  <details class="division-edit" id="poomsae-days">
+    <summary><%= bothEvents && !event ? `${t('Poomsae')} · ` : '' %><%= tLabel(pickDay && pickCourt ? t('Division days and courts') : pickDay ? t('Division days') : t('Division courts')) %></summary>
+    <p class="sub"><%= pickDay && pickCourt ? t('Choose the day and court each division competes on. Divisions left on Auto follow the poomsae day in Draw and schedule, sharing out around the ones you choose. Lists and brackets are timed again when you save.') : pickDay ? t('Choose the day each division competes on. Divisions left on Auto follow the poomsae day in Draw and schedule, sharing out around the ones you choose. Lists and brackets are timed again when you save.') : t('Choose the court each division competes on. Divisions left on Auto follow the poomsae day in Draw and schedule, sharing out around the ones you choose. Lists and brackets are timed again when you save.') %></p>
+    <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/days">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="bouts"><input type="hidden" name="event" value="<%= event || '' %>">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th><%= t('Division') %></th><th class="num"><%= t('Entries') %></th><th><%= t('Now on') %></th><% if (pickDay) { %><th><%= t('Day') %></th><% } %><% if (pickCourt) { %><th><%= t('Court') %></th><% } %></tr></thead>
+          <tbody>
+            <% approvedDivisions.forEach((d) => { const onDay = d.listDay || d.day; const onCourt = d.listCourt || d.court; %>
+              <tr>
+                <td><label for="<%= pickDay ? 'pday' : 'pcourt' %>_<%= d.key %>"><%= tLabel(d.title) %></label></td>
+                <td class="num"><%= tLabel(d.approved) %></td>
+                <td class="nowrap"><%= tLabel(onDay ? t('Day ') + onDay + (onCourt ? t(', Court ') + onCourt : '') : t('Not scheduled yet')) %></td>
+                <% if (pickDay) { %>
+                <td>
+                  <select id="pday_<%= d.key %>" name="day_<%= d.key %>" data-division-day="poomsae">
+                    <option value="" <%= d.pinnedDay ? '' : 'selected' %>><%= t('Auto') %></option>
+                    <% dayOptions.forEach((o) => { %><option value="<%= o.value %>" <%= d.pinnedDay === o.value ? 'selected' : '' %>><%= tLabel(o.label) %></option><% }) %>
+                  </select>
+                </td>
+                <% } %>
+                <% if (pickCourt) { %>
+                <td>
+                  <select id="pcourt_<%= d.key %>" name="court_<%= d.key %>" aria-label="<%= t('Court for {title}', { title: d.title }) %>">
+                    <option value="" <%= d.pinnedCourt ? '' : 'selected' %>><%= t('Auto') %></option>
+                    <% for (let n = 1; n <= courtCount; n += 1) { %><option value="<%= n %>" <%= d.pinnedCourt === n ? 'selected' : '' %>><%= t('Court {n}', { n: n }) %></option><% } %>
+                  </select>
+                </td>
+                <% } %>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <div class="actions"><button class="btn" type="submit"><%= pickDay && pickCourt ? t('Save days and courts') : pickDay ? t('Save days') : t('Save courts') %></button></div>
+    </form>
+  </details>
+<% } %>

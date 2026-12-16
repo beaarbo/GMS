@@ -39,7 +39,7 @@
         if (href === '/admin') return currentPath === '/admin';
         // The clubs-and-athletes search (/admin/search?in=clubs) belongs to Clubs and coaches.
         if (href === '/admin/clubs' && currentPath === '/admin/search' && locals.scope === 'clubs') return true;
-        if (href === '/admin/competitions') return currentPath.startsWith('/admin/competitions') || currentPath.startsWith('/admin/fighters') || currentPath.startsWith('/competitions');
+        if (href === '/admin/competitions') return currentPath.startsWith('/admin/competitions') || currentPath.startsWith('/admin/fighters') || currentPath.startsWith('/competitions') || currentPath.startsWith('/screens');
         if (href === '/official') return currentPath === '/official' || currentPath.startsWith('/admin/competitions') || currentPath.startsWith('/screens');
         // A club account's Coaches page is its own tab, not part of Athletes.
         // A club's competition entry pages belong to Competitions.
@@ -53,7 +53,7 @@
     <nav class="nav visitor-nav" aria-label="<%= t('Main') %>">
       <%- link('/', 'Competitions') %>
       <%- link('/news', 'News') %>
-      <% if (!['/login', '/register', '/login/code'].includes(currentPath)) { %><a class="btn small topbar-login" href="/login"><%= t('Log in') %></a><% } %>
+      <% if (!['/login', '/register', '/login/code'].includes(currentPath)) { %><a class="btn small topbar-login" href="/login"><%= t('Log in') %></a><% } else { %><span class="btn small topbar-login topbar-login-space" aria-hidden="true"><%= t('Log in') %></span><% } %>
     </nav>
     <% } else { %>
     <%# On phones, public/app.js folds the menu behind this button. Without JavaScript the menu stays open. %>

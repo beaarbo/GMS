@@ -11,7 +11,7 @@
     <p class="sub"><%= tLabel(competition.name) %></p>
   </div>
   <div class="actions">
-    <% if (total > 0 || poomsaeDivisions) { %><a class="btn secondary" href="/screens/<%= competition.id %>"><%= t('Live screens') %></a><details class="menu"><summary class="btn secondary"><%= t('More') %></summary><div class="menu-list"><a href="/competitions/<%= competition.id %>/results"><%= t('Overall results') %></a><a href="/admin/competitions/<%= competition.id %>/results/export.xlsx"><%= t('Download results (Excel)') %></a><% if (user.role === 'admin') { %><a href="/admin/competitions/<%= competition.id %>/placings.xlsx"><%= t('Every placing for federations (Excel)') %></a><a href="/admin/competitions/<%= competition.id %>/paper-pack.pdf"><%= t('Paper pack for the day (PDF)') %></a><% } %></div></details><% } %>
+    <% if (total > 0 || poomsaeDivisions) { %><a class="btn secondary" href="/competitions/<%= competition.id %>/results"><%= t('Overall results') %></a><% if (!isAdmin) { %><a class="btn secondary" href="/admin/competitions/<%= competition.id %>/results/export.xlsx"><%= t('Download results (Excel)') %></a><% } %><% } %>
   </div>
 </div>
 

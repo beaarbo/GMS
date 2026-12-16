@@ -1,0 +1,50 @@
+<%- include('../partials/top') %>
+<%- include('../partials/comp_nav', { page: 'downloads' }) %>
+<% const base = `/admin/competitions/${competition.id}`; const kyorugi = hasKyorugi(competition); const closed = competition.status === 'closed'; %>
+<% const approved = cardClubs.length > 0; const needsDraw = drawn ? null : 'After the bout list is drawn'; %>
+<% const groups = [
+  // [heading, files: [name, what it's for, path, why it isn't ready yet (null when it is)]]
+  ['Bout list', [
+    ['Bout list (PDF)', 'Every bracket and performance list, in running order, a page per division.', 'bouts.pdf', needsDraw],
+  ]],
+  ['Before the day', [
+    ['All entries (Excel)', 'Every entry in both events, with years of birth, for insurers and federations.', 'entries.xlsx', entries > 0 ? null : 'After the first entry'],
+    kyorugi && ['Approved kyorugi entries (CSV)', 'Athletes by division, for another draw program.', 'export.csv', kyorugiApproved > 0 ? null : 'After the first approved entry'],
+    ['Athlete cards (PDF)', 'A card with a QR code for each approved athlete, to print and hand out.', 'cards.pdf', approved ? null : 'After the first approved entry'],
+  ]],
+  ['On the day', [
+    kyorugi && ['Weigh-in list (Excel)', 'Every approved athlete with their class, weigh-in result and inspection.', 'weigh-in/list.xlsx', closed ? null : 'After registration closes'],
+    ['Paper pack for the day (PDF)', 'Running orders, brackets and athletes by club, to carry on by hand if the site goes down.', 'paper-pack.pdf', needsDraw],
+  ]],
+  ['After the day', [
+    ['Results (Excel)', 'Every division\'s medallists, and the medal table.', 'results/export.xlsx', needsDraw],
+    ['Every placing for federations (Excel)', 'A place for every athlete, for a federation\'s ranking points.', 'placings.xlsx', needsDraw],
+  ]],
+]; %>
+<div class="page-head">
+  <div>
+    <h1><%= t('Downloads') %></h1>
+    <p class="sub"><%= t('Every file for this competition, to print or send.') %></p>
+  </div>
+</div>
+
+<% groups.forEach(([heading, files]) => { %>
+  <section class="card">
+    <h2><%= t(heading) %></h2>
+    <ul class="download-list">
+      <% files.filter(Boolean).forEach(([name, about, path, notYet]) => { %>
+        <li>
+          <div><strong><%= t(name) %></strong><p class="sub"><%= t(about) %></p></div>
+          <% if (notYet) { %>
+            <span class="hint"><%= t(notYet) %></span>
+          <% } else if (path === 'cards.pdf') { %>
+            <%- include('../partials/cards_download') %>
+          <% } else { %>
+            <a class="btn <%= path === 'bouts.pdf' ? '' : 'secondary ' %>small" href="<%= base %>/<%= path %>" aria-label="<%= t('Download {name}', { name: t(name) }) %>"><%= t('Download') %></a>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+<% }) %>
+<%- include('../partials/bottom') %>

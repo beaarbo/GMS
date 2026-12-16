@@ -5,5 +5,5 @@
     <option value=""><%= t('All clubs') %></option>
     <% cardClubs.forEach((club) => { %><option value="<%= club.id %>"><%= tLabel(club.name) %></option><% }) %>
   </select>
-  <button class="btn secondary small" type="submit"><%= t('Athlete cards (PDF)') %></button>
+  <button class="btn secondary small" type="submit"><%= t('Download') %></button>
 </form>

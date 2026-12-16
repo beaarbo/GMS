@@ -10,7 +10,7 @@
   </div>
   <div class="actions">
     <% if (competition.status === 'closed') { %><button class="btn" type="button" data-scan-card="<%= competition.id %>" hidden><%= t('Scan card') %></button><% } %>
-    <a class="btn secondary" href="/admin/competitions/<%= competition.id %>/weigh-in/list.xlsx"><%= t('Download list (Excel)') %></a>
+    <% if (user.role !== 'admin') { %><a class="btn secondary" href="/admin/competitions/<%= competition.id %>/weigh-in/list.xlsx"><%= t('Download list (Excel)') %></a><% } %>
   </div>
 </div>
 
