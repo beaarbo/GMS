@@ -188,7 +188,7 @@ test('v49 rebuilds users for the organiser role and keeps every account, column 
   const before = db.prepare('SELECT * FROM users ORDER BY id').all();
   db.pragma('user_version = 48');
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 50);
+  assert.equal(db.pragma('user_version', { simple: true }), 51);
   assert.deepEqual(db.prepare('SELECT * FROM users ORDER BY id').all(), before);
   assert.deepEqual(users('index').map((i) => i.name), indexes.map((i) => i.name));
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM notifications').get().n, 1, 'rows pointing at users stay');

@@ -2900,5 +2900,10 @@
   "Other accounts": "ほかのアカウント",
   "Stay logged in to several accounts in this browser and switch without a password. Switching changes every open tab.": "このブラウザで複数のアカウントにログインしたまま、パスワードなしで切り替えられます。切り替えは、開いているすべてのタブに反映されます。",
   "Also logged in here: {names}": "ほかにログイン中：{names}",
-  "That account is no longer logged in here. Log in to it again.": "そのアカウントはもうログインしていません。もう一度ログインしてください。"
+  "That account is no longer logged in here. Log in to it again.": "そのアカウントはもうログインしていません。もう一度ログインしてください。",
+  "Invitations to competitions": "大会への招待",
+  "Your club is invited to {competition}. Enter your athletes by {deadline}.": "あなたの道場は {competition} に招待されています。{deadline} までに選手をエントリーしてください。",
+  "Invitation: {competition}": "招待：{competition}",
+  "Invited clubs told they can enter: {count}.": "エントリーできることを通知した招待道場：{count}。",
+  "Their coaches get an email and a notice when registration opens, or when you save if it's already open. Each club is told once.": "受付開始時に、その道場のコーチへメールと通知が届きます。すでに受付中の場合は保存時に届きます。通知は各道場に一度だけです。"
 }

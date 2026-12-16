@@ -136,7 +136,7 @@ test('coaches choose which emails they get; security emails still come', async (
   approveApplication(db, applyToClub(db, coachId, clubId).id);
   const coach = await login(app, 'coach@test.test');
   await post(coach, '/account/emails', { kind: ['decisions', 'reminders'] }, '/account');
-  assert.deepEqual(JSON.parse(db.prepare('SELECT email_opt_out FROM users WHERE id = ?').get(coachId).email_opt_out), ['published', 'divisions', 'news']);
+  assert.deepEqual(JSON.parse(db.prepare('SELECT email_opt_out FROM users WHERE id = ?').get(coachId).email_opt_out), ['invites', 'published', 'divisions', 'news']);
 
   await notifyNewsPosted({ db, mailer, publicUrl: 'https://gms.test' }, { id: 1, title: 'T', body: 'B' });
   assert.equal(mailer.sent.length, 0);

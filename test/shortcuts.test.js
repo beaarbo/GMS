@@ -28,6 +28,7 @@ test('fewer clicks: live courts on the cards, a first password goes home, entry 
   assert.doesNotMatch((await request(app).get('/')).text, />Live courts</, 'not before the day');
   db.prepare('UPDATE competition_dates SET event_date = ? WHERE competition_id = ?').run(today(), competition.id);
   db.prepare('UPDATE competitions SET event_date = ? WHERE id = ?').run(today(), competition.id);
+  app.locals.live.notify(competition.id);
   assert.match((await request(app).get('/')).text, new RegExp(`href="/screens/${competition.id}/main/1">Live courts<`));
 
   // A club account's first password change goes straight to its Home, which says who waits.

@@ -2900,5 +2900,10 @@
   "Other accounts": "Akaun lain",
   "Stay logged in to several accounts in this browser and switch without a password. Switching changes every open tab.": "Kekal log masuk ke beberapa akaun dalam pelayar ini dan bertukar tanpa kata laluan. Pertukaran mengubah semua tab yang terbuka.",
   "Also logged in here: {names}": "Turut log masuk di sini: {names}",
-  "That account is no longer logged in here. Log in to it again.": "Akaun itu tidak lagi log masuk di sini. Log masuk semula."
+  "That account is no longer logged in here. Log in to it again.": "Akaun itu tidak lagi log masuk di sini. Log masuk semula.",
+  "Invitations to competitions": "Jemputan ke pertandingan",
+  "Your club is invited to {competition}. Enter your athletes by {deadline}.": "Kelab anda dijemput ke {competition}. Daftarkan atlet anda sebelum {deadline}.",
+  "Invitation: {competition}": "Jemputan: {competition}",
+  "Invited clubs told they can enter: {count}.": "Kelab jemputan yang dimaklumkan boleh menyertai: {count}.",
+  "Their coaches get an email and a notice when registration opens, or when you save if it's already open. Each club is told once.": "Jurulatih mereka menerima e-mel dan notis apabila pendaftaran dibuka, atau semasa anda menyimpan jika sudah dibuka. Setiap kelab dimaklumkan sekali sahaja."
 }

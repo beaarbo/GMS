@@ -2900,5 +2900,10 @@
   "Other accounts": "其他账户",
   "Stay logged in to several accounts in this browser and switch without a password. Switching changes every open tab.": "可在此浏览器中同时登录多个账户，切换时无需密码。切换会影响所有已打开的标签页。",
   "Also logged in here: {names}": "此处还登录着：{names}",
-  "That account is no longer logged in here. Log in to it again.": "该账户已不再登录。请重新登录。"
+  "That account is no longer logged in here. Log in to it again.": "该账户已不再登录。请重新登录。",
+  "Invitations to competitions": "比赛邀请",
+  "Your club is invited to {competition}. Enter your athletes by {deadline}.": "您的道馆受邀参加 {competition}。请在 {deadline} 前为运动员报名。",
+  "Invitation: {competition}": "邀请：{competition}",
+  "Invited clubs told they can enter: {count}.": "已通知可报名的受邀道馆：{count} 个。",
+  "Their coaches get an email and a notice when registration opens, or when you save if it's already open. Each club is told once.": "报名开放时，其教练会收到电子邮件和通知；若报名已开放，则在您保存时发送。每个道馆只通知一次。"
 }

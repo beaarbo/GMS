@@ -366,7 +366,7 @@ function copyCompetitionSetup(db, fromId, toId) {
     savePoomsaeAgeGroups(db, toId, from.poomsaeAgeGroups.map((g) => ({ name: g.name, min_age: g.min_age, max_age: g.max_age, family: g.family, designated: JSON.parse(g.designated || '[]') })));
     const source = db.prepare(`SELECT ${COPIED_SETTINGS.join(', ')} FROM competitions WHERE id = ?`).get(fromId);
     db.prepare(`UPDATE competitions SET ${COPIED_SETTINGS.map((c) => `${c} = @${c}`).join(', ')} WHERE id = @id`).run({ ...source, id: toId });
-    db.prepare('INSERT OR IGNORE INTO competition_invites SELECT ?, club_id FROM competition_invites WHERE competition_id = ?').run(toId, fromId);
+    db.prepare('INSERT OR IGNORE INTO competition_invites (competition_id, club_id) SELECT ?, club_id FROM competition_invites WHERE competition_id = ?').run(toId, fromId);
     const logo = getCompetitionLogo(db, fromId);
     if (logo && !getCompetitionLogo(db, toId)) saveCompetitionLogo(db, toId, { data: logo.data, contentType: logo.content_type });
   })();
@@ -503,9 +503,10 @@ function listInvites(db, competitionId) {
   ).all(competitionId);
 }
 
+// Clubs that stay invited keep their row, so they aren't told twice.
 function saveInvites(db, competitionId, clubIds) {
   db.transaction(() => {
-    db.prepare('DELETE FROM competition_invites WHERE competition_id = ?').run(competitionId);
+    db.prepare('DELETE FROM competition_invites WHERE competition_id = ? AND club_id NOT IN (SELECT value FROM json_each(?))').run(competitionId, JSON.stringify(clubIds.map((id) => Number(id) || 0)));
     const invite = db.prepare('INSERT OR IGNORE INTO competition_invites (competition_id, club_id) SELECT ?, id FROM clubs WHERE id = ?');
     clubIds.forEach((id) => invite.run(competitionId, Number(id) || 0));
   })();

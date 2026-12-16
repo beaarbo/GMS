@@ -123,3 +123,29 @@ test('an admin marks a school, and a new competition copies who was invited', as
   assert.equal(next.open_to, 'invite');
   assert.equal(S.clubBarred(db, next, clubId), null);
 });
+
+test('invited clubs are told once registration is open, each club once', async () => {
+  const { db, app, id, club, save, owner } = await setup();
+  const sent = [];
+  app.locals.notify.mailer = { configured: true, send: async (m) => { sent.push(m); return true; } };
+  const [a, b, c] = ['Alpha', 'Bravo', 'Charlie'].map((name) => club(name, {}));
+  db.prepare("UPDATE users SET email_opt_out = '[\"invites\"]' WHERE email = 'bravo@test.test'").run();
+  const notices = () => db.prepare("SELECT u.email FROM notifications n JOIN users u ON u.id = n.user_id WHERE n.text LIKE '%invited to Rule Open%' ORDER BY n.id").all().map((n) => n.email);
+  const status = (value) => db.prepare('UPDATE competitions SET status = ? WHERE id = ?').run(value, id);
+
+  status('draft');
+  await save({ open_to: 'invite', invited: [a.clubId, b.clubId] });
+  assert.deepEqual(notices(), [], 'not while it is a draft');
+  S.saveCompetitionLogo(db, id, { data: png(8, () => [9, 9, 9, 255]), contentType: 'image/png' });
+  await post(owner, `/admin/competitions/${id}/status`, { status: 'open' }, `/admin/competitions/${id}/edit`);
+  assert.deepEqual(notices(), ['alpha@test.test', 'bravo@test.test']);
+  assert.deepEqual(sent.map((m) => m.to), ['alpha@test.test'], 'Bravo turned these emails off');
+  assert.match(sent[0].text, new RegExp(`https://gms.test/club/competitions/${id}`));
+
+  await save({ open_to: 'invite', invited: [a.clubId, b.clubId, c.clubId] });
+  assert.deepEqual(notices(), ['alpha@test.test', 'bravo@test.test', 'charlie@test.test'], 'only the new one');
+  await save({ open_to: 'invite', invited: [a.clubId, b.clubId, c.clubId] });
+  await save({ open_to: 'international' });
+  assert.equal(notices().length, 3);
+  assert.equal(sent.length, 2);
+});

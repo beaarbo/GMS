@@ -15,6 +15,7 @@ const DAY_MS = 24 * 3600000;
 const EMAIL_KINDS = {
   decisions: { label: 'Registration and entry decisions', roles: ['coach'] },
   reminders: { label: 'Registration deadline reminders', roles: ['coach'] },
+  invites: { label: 'Invitations to competitions', roles: ['coach'] },
   published: { label: 'Bout lists and poomsae orders published', roles: ['coach'] },
   divisions: { label: 'Athletes moved to another division', roles: ['coach'] },
   news: { label: 'News posts', roles: ['coach'] },
@@ -298,6 +299,32 @@ function notifyBoutListPublished(ctx, competition) {
   }));
 }
 
+// Tells each club invited to an invite-only competition that it can enter, once, while
+// registration is open. Safe to call after any change: clubs already told are left out, and
+// one with no coach yet is told the next time. Returns how many clubs were told.
+function notifyInvitedClubs(ctx, competitionId) {
+  const { db } = ctx;
+  const competition = db.prepare("SELECT * FROM competitions WHERE id = ? AND status = 'open' AND open_to = 'invite'").get(competitionId);
+  if (!competition) return 0;
+  const clubs = db.prepare(
+    `SELECT i.club_id FROM competition_invites i WHERE i.competition_id = ? AND i.notified_at IS NULL
+       AND EXISTS (SELECT 1 FROM users u WHERE u.role = 'coach' AND u.club_id = i.club_id)`
+  ).all(competitionId).map((c) => c.club_id);
+  if (clubs.length === 0) return 0;
+  const told = db.prepare("UPDATE competition_invites SET notified_at = datetime('now') WHERE competition_id = ? AND club_id = ?");
+  const invited = (t) => t('Your club is invited to {competition}. Enter your athletes by {deadline}.', { competition: competition.name, deadline: deadlineText(competition, t) });
+  db.transaction(() => {
+    clubs.forEach((id) => told.run(competitionId, id));
+    addNotifications(db, clubs.flatMap((id) => clubCoachIds(db, id)), invited, `/club/competitions/${competitionId}`);
+  })();
+  // Not waited for: send() never throws, and many clubs would hold up the page.
+  sendEach(ctx, clubs.flatMap((id) => clubCoaches(db, id, 'invites')), (t, locale) => ({
+    subject: t('Invitation: {competition}', { competition: competition.name }),
+    text: `${invited(t)}\n\n${formatEventDates(getEventDates(db, competitionId), locale)} · ${competition.venue}\n\n${t('Register your athletes here:')} ${ctx.publicUrl}/club/competitions/${competitionId}`,
+  }));
+  return clubs.length;
+}
+
 // A club's athletes still held up by their card before a deadline: those with no card yet
 // (they can't be entered while documents are required) and those whose entry here was
 // rejected over their card. Names only, at most 30 of each.
@@ -451,6 +478,7 @@ module.exports = {
   notifyPoomsaeDecisions,
   notifyPoomsaePublished,
   notifyBoutListPublished,
+  notifyInvitedClubs,
   sendDeadlineReminders,
   sendClubAccountReminders,
   CLUB_INVITE_REMINDER_DAYS,

@@ -5,6 +5,8 @@ const { EventEmitter } = require('events');
 
 const HEARTBEAT_MS = 25000;
 const COALESCE_MS = 300;
+// In place of a competition id: follows every logged change on the site.
+const SITE = 'site';
 
 const newEmitter = () => {
   const emitter = new EventEmitter();
@@ -19,6 +21,8 @@ function createLiveUpdates() {
   return {
     notify(competitionId) {
       if (competitionId) emitter.emit(`competition:${competitionId}`);
+      // Any change at all, a competition's or not: public pages are built again (SITE).
+      emitter.emit(`competition:${SITE}`);
     },
     // Calls `listener` on each change to the competition. Returns a function that stops it.
     subscribe(competitionId, listener) {
@@ -105,4 +109,4 @@ function eventStream(req, res, subscribe, send) {
   });
 }
 
-module.exports = { createLiveUpdates, signalUsers, onUserNotice, eventStream, sharedCopies };
+module.exports = { SITE, createLiveUpdates, signalUsers, onUserNotice, eventStream, sharedCopies };

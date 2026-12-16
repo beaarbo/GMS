@@ -175,6 +175,7 @@
       <% if (locals.invites) { %>
         <fieldset class="date-list" data-open-for="invite">
           <legend><%= t('By invite only: which clubs can enter') %></legend>
+          <p class="hint"><%= t("Their coaches get an email and a notice when registration opens, or when you save if it's already open. Each club is told once.") %></p>
           <% if (invites.length === 0) { %><p class="empty"><%= t('No clubs yet.') %></p><% } else { %>
           <div class="pick-list">
             <% invites.forEach((club) => { %><label class="check"><input type="checkbox" name="invited" value="<%= club.id %>" <%= club.invited ? 'checked' : '' %>> <%= club.name %><% if (club.country) { %> <span class="hint"><%= club.country %></span><% } %></label><% }) %>

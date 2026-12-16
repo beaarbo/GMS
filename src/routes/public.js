@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const {
   loadDivisionSetup, listNews, getNews, listNewsFiles, getNewsFile, today, listCompetitionPhotos, getCompetitionPhoto, clubCompetitors, getCompetitionLogo, listCompetitionFiles, getCompetitionFile,
@@ -11,17 +12,53 @@ const { forVisitor, namesMatch } = require('../settings');
 const { sendAttachment } = require('../documents');
 const { notFound } = require('./helpers');
 const { PassThrough } = require('stream');
-const { sharedCopies } = require('../live');
+const { SITE, sharedCopies } = require('../live');
 
 const router = express.Router();
 // How long a visitor's shared bout list PDF is kept when nothing in the competition changes.
 const SHARED_PDF_MS = 60000;
 const HOME_NEWS = 5;
 
+// Visitors get one shared copy of each busy public page per language, built again after any
+// logged change and at most SHARED_PAGE_MS old for what isn't logged, like the clock. Logged-in
+// people, visitors with a message to show and searches are built each time. Only these exact
+// addresses are kept, so made-up ones can't fill the memory.
+const SHARED_PAGE_MS = 10000;
+const SHARED_PAGES = /^\/(competitions\/[1-9]\d{0,9}(\/(bouts|results)(\?event=(kyorugi|poomsae))?)?)?$/;
+// Stands in the kept copy for the visitor's own form token, which is filled in as it's sent.
+const CSRF_SLOT = crypto.randomBytes(32).toString('hex');
+function sharedPage(req, res, next) {
+  const { csrf, flash, otherLogins } = res.locals;
+  if (req.user || flash.length > 0 || otherLogins.length > 0 || !SHARED_PAGES.test(req.originalUrl)) return next();
+  const send = (page) => res.type('html').send(page.replaceAll(CSRF_SLOT, csrf));
+  const html = sharedCopies(req.app, SITE, SHARED_PAGE_MS).get(`page|${req.lang}|${req.originalUrl}`, (keep) => {
+    res.locals.csrf = CSRF_SLOT;
+    const render = res.render.bind(res);
+    res.render = (view, locals) => render(view, locals, (error, page) => {
+      if (error) return next(error);
+      // Never a "not found".
+      if (res.statusCode === 200) keep(page);
+      return send(page);
+    });
+    return next();
+  });
+  return typeof html === 'string' ? send(html) : undefined;
+}
+
+// A competition's published bout list, worked out once for everyone who needs it (searches
+// and logged-in people included) until the competition changes. Read it, never change it.
+function publishedProgramme(req, competition, { event = null, clubId = null } = {}) {
+  return sharedCopies(req.app, competition.id, SHARED_PAGE_MS).get(`programme|${event || ''}|${clubId || ''}`, (keep) => {
+    const parts = competitionProgramme(req.app.locals.db, competition, { published: true, event, clubId });
+    keep(parts);
+    return parts;
+  });
+}
+
 // Why a logged-in coach's club can't enter, or null.
 const barredFor = (req, competition) => (req.user && req.user.club_id ? clubBarred(req.app.locals.db, competition, req.user.club_id) : null);
 
-router.get('/', (req, res) => {
+router.get('/', sharedPage, (req, res) => {
   const { db } = req.app.locals;
   // Upcoming until the competition's last day has passed, as on the coach Home page.
   const lastDay = '(SELECT MAX(d.event_date) FROM competition_dates d WHERE d.competition_id = c.id)';
@@ -72,12 +109,12 @@ function visibleCompetition(req) {
 // Public pages show the rules and, once the organiser publishes them, the bout
 // lists: athlete names and clubs only. Ages, birth dates, documents and contact
 // details stay private, because many athletes are minors.
-router.get('/competitions/:id(\\d+)', (req, res) => {
+router.get('/competitions/:id(\\d+)', sharedPage, (req, res) => {
   const { db } = req.app.locals;
   const competition = visibleCompetition(req);
   if (!competition) return notFound(res);
   // On a competition day with something published, the bout screen for that day (Live courts).
-  const hasBoutList = competitionProgramme(db, competition, { published: true }).length > 0;
+  const hasBoutList = publishedProgramme(req, competition).length > 0;
   const liveDay = liveDayOf(db, competition);
   // Over several days, the day each event is on, once the organiser has put it on one
   // (Bout list › Draw and schedule), so families can plan before the draw. An event spread
@@ -136,7 +173,7 @@ function programmeLocals(req, competition, filters, page) {
 
 // Final results: each division's medallists and one club medal table for both
 // events. Visitors and coaches see only published events; admins and officials see all.
-router.get('/competitions/:id(\\d+)/results', (req, res) => {
+router.get('/competitions/:id(\\d+)/results', sharedPage, (req, res) => {
   const competition = visibleCompetition(req);
   if (!competition) return notFound(res);
   const { db } = req.app.locals;
@@ -156,16 +193,16 @@ router.get('/competitions/:id(\\d+)/results', (req, res) => {
 
 // The bout list: kyorugi divisions and poomsae lists and brackets together, in
 // running order, once each is published. Anyone can see it; a coach's club is highlighted.
-router.get('/competitions/:id(\\d+)/bouts', (req, res) => {
+router.get('/competitions/:id(\\d+)/bouts', sharedPage, (req, res) => {
   const competition = visibleCompetition(req);
   if (!competition) return notFound(res);
   const { db } = req.app.locals;
-  if (competitionProgramme(db, competition, { published: true }).length === 0) return notFound(res);
+  if (publishedProgramme(req, competition).length === 0) return notFound(res);
   const filters = programmeFilters(req, competition);
   return res.render('programme', {
     title: `${competition.name}: bout list`,
     ...programmeLocals(req, competition, filters, 'bouts'),
-    parts: searched(forVisitor(req, competitionProgramme(db, competition, { published: true, event: filters.event, clubId: filters.clubId })), filters.q),
+    parts: searched(forVisitor(req, publishedProgramme(req, competition, filters)), filters.q),
     // My club: the coach's own competitors, listed first.
     competitors: filters.clubId ? clubCompetitors(db, competition, filters.clubId, { event: filters.event }) : null,
   });

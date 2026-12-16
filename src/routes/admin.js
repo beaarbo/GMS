@@ -107,7 +107,7 @@ const {
 const QRCode = require('qrcode');
 const { sendDocument, detectIconType, detectAttachmentType, safeFilename, MAX_ICON_BYTES, MAX_COMPETITION_PHOTOS, MAX_COMPETITION_PHOTO_BYTES } = require('../documents');
 const { ACTIVITY_CATEGORIES, listActivity, countActivity, formatActivityTime } = require('../activity');
-const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyBoutListPublished, notifyDivisionMerged, notifyAccountChange, sendAdminInvite, sendOrganiserInvite } = require('../notifications');
+const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyBoutListPublished, notifyInvitedClubs, notifyDivisionMerged, notifyAccountChange, sendAdminInvite, sendOrganiserInvite } = require('../notifications');
 const { layoutBracket } = require('../bracket');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const { writePaperPack, runningOrders, athletesByClub } = require('../paperPack');
@@ -680,8 +680,15 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
     req.competition.id
   );
   req.flash('success', 'Competition updated.');
+  tellInvited(req);
   return res.redirect('/admin/competitions');
 });
+
+// After anything that may let invited clubs in: opening registration, or saving Details.
+function tellInvited(req) {
+  const count = notifyInvitedClubs(req.app.locals.notify, req.competition.id);
+  if (count > 0) req.flash('success', req.t('Invited clubs told they can enter: {count}.', { count }));
+}
 
 router.post('/competitions/:id(\\d+)/status', (req, res) => {
   const status = req.body.status;
@@ -724,6 +731,7 @@ router.post('/competitions/:id(\\d+)/status', (req, res) => {
     draft: [`${base}/edit`, 'Competition moved back to draft.'],
   }[status];
   req.flash('success', next[1]);
+  tellInvited(req);
   return res.redirect(next[0]);
 });
 

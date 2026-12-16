@@ -234,7 +234,7 @@ Sub-admins can do everything else an admin can, except: add or remove admins, re
 - **International:** every club. This is the default.
 - **Local:** Singapore clubs only, going by the country set on **Clubs and coaches**. A club with no country can't enter until an admin sets it.
 - **Schools only:** tick the levels that can enter: primary, secondary, tertiary (JC, poly, ITE) or university. An admin marks which clubs are schools, and their levels, on **Clubs and coaches**. A club can have more than one level, and one match is enough.
-- **By invite only:** tick the clubs that can enter. The site doesn't message them; a coach sees on Home whether their club can enter.
+- **By invite only:** tick the clubs that can enter. Their coaches get an email and a notice once registration is open, and clubs you add later are told when you save. Each club is told once.
 
 Everyone still sees the competition, its bout lists and results. A club that can't enter is told why on its entry page and gets no deadline reminder. The choice can change at any time and keeps entries already made, so check **Registrations** if you narrow it after clubs have entered.
 
@@ -359,6 +359,16 @@ The database holds personal data, including children's names and dates of birth,
 ### Tests before each deploy
 
 `.github/workflows/test.yml` runs `npm test` on GitHub (Node 22, like the `Dockerfile`) for every push to `main` and every pull request; the result shows as a tick or cross beside the commit. It also runs `npm audit`, which fails when a package the site runs on has a known high or critical security hole, and Dependabot (`.github/dependabot.yml`) opens a pull request each week when packages or the workflow's actions have updates: merge one once its tests pass. To stop a failing push from reaching the live site, turn on **Wait for CI** in the Railway service's **Settings**: Railway then deploys a push only after the tests pass.
+
+## Load test
+
+`scripts/load-check.js` shows how many phones a server can take. It imitates people following a competition: each phone keeps the bout screen open, fetches it again together with all the others every 10 seconds (as after a result) and looks at or searches the bout list now and then. Everyone arrives within the first 20 seconds. It only reads public pages, so it changes nothing, but it does load the site: run it when nobody is using it, with a competition whose bout list is published (the demo competition does).
+
+```
+node scripts/load-check.js http://localhost:3000 --phones 200 --seconds 60
+```
+
+`--competition 5` picks the competition, instead of the first published one on the home page. It prints response times for each kind of page, and says whether the server kept up: no errors, and 95 of 100 pages within a second. On the development PC, 400 phones are fine and 800 are slow but get no errors. To test another computer without Cloudflare or your internet connection in the way, open an SSH tunnel to it (`ssh -N -L 3001:localhost:3000 you@server`) and test `http://localhost:3001`.
 
 ## Backups
 

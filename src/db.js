@@ -202,6 +202,7 @@ CREATE TABLE IF NOT EXISTS competition_organisers (
 CREATE TABLE IF NOT EXISTS competition_invites (
   competition_id INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
   club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  notified_at TEXT, -- when its coaches were told (notifyInvitedClubs)
   PRIMARY KEY (competition_id, club_id)
 );
 
@@ -1321,6 +1322,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 48) migrateAllBelts(db);
   if (db.pragma('user_version', { simple: true }) < 49) migrateOrganiserRole(db);
   if (db.pragma('user_version', { simple: true }) < 50) migrateOpenTo(db);
+  if (db.pragma('user_version', { simple: true }) < 51) migrateInviteNotices(db);
 }
 
 // v50: which clubs may enter each competition. Existing ones stay open to every club.
@@ -1330,6 +1332,14 @@ function migrateOpenTo(db) {
     addColumnIfMissing(db, 'competitions', 'school_levels', "TEXT NOT NULL DEFAULT ''");
     addColumnIfMissing(db, 'clubs', 'school_levels', "TEXT NOT NULL DEFAULT ''");
     db.pragma('user_version = 50');
+  })();
+}
+
+// v51: when each invited club was told it can enter.
+function migrateInviteNotices(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'competition_invites', 'notified_at', 'TEXT');
+    db.pragma('user_version = 51');
   })();
 }
 
