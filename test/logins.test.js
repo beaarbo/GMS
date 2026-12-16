@@ -253,3 +253,62 @@ test('without email set up, nobody is asked to confirm one', async () => {
   await post(coach, '/register', { full_name: 'Cara', phone: '1', email: 'cara@test.test', password: PASSWORD }, '/register');
   assert.equal(db.prepare("SELECT email_unconfirmed FROM users WHERE role = 'coach'").get().email_unconfirmed, 0);
 });
+
+test('several accounts stay logged in in one browser, each with its own limits', async () => {
+  const { db, app } = await setup();
+  await createCoachAccount(db, { full_name: 'Cara', phone: '1', email: 'cara@test.test', password: PASSWORD });
+  await createOfficialAccount(db, { account_name: 'Mat 1', password: PASSWORD });
+  const id = (email) => db.prepare('SELECT id FROM users WHERE email = ? OR account_name = ?').get(email, email).id;
+  const count = () => db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE json_extract(sess, '$.userId') IS NOT NULL").get().n;
+  const add = (agent, email, password = PASSWORD) => post(agent, '/login', { email, password, add: '1' }, '/login?add=1');
+  const change = (agent, email) => post(agent, '/login/switch', { account: id(email) }, '/account');
+
+  const { agent } = await login(app, 'admin@test.test');
+  assert.equal((await add(agent, 'cara@test.test', 'wrong-password-1')).status, 401);
+  assert.equal((await agent.get('/admin')).status, 200, 'a wrong password leaves the first account in use');
+  assert.equal((await add(agent, 'cara@test.test')).headers.location, '/coach');
+  assert.equal((await agent.get('/admin')).status, 403, 'now the coach, with only a coach’s access');
+  await add(agent, 'Mat 1');
+  assert.equal(count(), 3);
+  assert.equal((await change(agent, 'admin@test.test')).headers.location, '/admin');
+  const page = (await agent.get('/admin')).text;
+  assert.match(page, /Switch account/);
+  assert.match(page, /Cara/);
+  assert.match(page, /Mat 1/);
+  // A form opened as one account can't be sent as another.
+  const stale = page.match(/name="_csrf" value="([^"]+)"/)[1];
+  await change(agent, 'cara@test.test');
+  assert.equal((await agent.post('/admin/backups').type('form').send({ _csrf: stale })).status, 403);
+
+  // Nobody else's login can be picked, and adding one again doesn't pile up.
+  const stranger = (await login(app, 'cara@test.test')).agent;
+  assert.equal((await change(stranger, 'admin@test.test')).headers.location, '/login?add=1');
+  assert.equal((await stranger.get('/admin')).status, 403);
+  await post(stranger, '/logout', {}, '/account');
+  await add(agent, 'cara@test.test');
+  assert.equal(count(), 3);
+
+  // After 2 hours the admin's login has ended; the coach's (4 h) goes on, and can't switch back.
+  age(db, { idle: 2 * HOUR });
+  assert.equal((await agent.get('/coach')).status, 200);
+  assert.equal((await change(agent, 'admin@test.test')).headers.location, '/login?add=1');
+  assert.equal((await agent.get('/admin')).status, 403);
+
+  await post(agent, '/logout', {}, '/account');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE json_extract(sess, '$.userId') IN (?, ?)").get(id('cara@test.test'), id('Mat 1')).n, 0, 'logging out ends them all');
+});
+
+test('adding an account with two-step login still needs its code', async () => {
+  const { db, app } = await setup();
+  const { newSecret, currentCode } = require('../src/totp');
+  await createCoachAccount(db, { full_name: 'Cara', phone: '1', email: 'cara@test.test', password: PASSWORD });
+  const secret = newSecret();
+  db.prepare("UPDATE users SET totp_secret = ? WHERE email = 'admin@test.test'").run(secret);
+  const { agent } = await login(app, 'cara@test.test');
+  assert.equal((await post(agent, '/login', { email: 'admin@test.test', password: PASSWORD, add: '1' }, '/login?add=1')).headers.location, '/login/code');
+  assert.equal((await agent.get('/admin')).headers.location, '/login');
+  // Giving up goes back to the first account.
+  assert.match((await agent.get('/login')).text, /Already logged in here/);
+  assert.equal((await post(agent, '/login/code', { code: currentCode(secret) }, '/login/code')).headers.location, '/admin');
+  assert.match((await agent.get('/admin')).text, /Switch account[\s\S]*Cara/);
+});

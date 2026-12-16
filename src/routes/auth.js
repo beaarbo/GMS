@@ -8,7 +8,7 @@ const { clean, wrap, homeFor, afterLogin, passwordError } = require('./helpers')
 const { verifyCode, hashRecoveryCode } = require('../totp');
 const {
   attemptKey, takeAttempt, forgiveAttempt, clearAttempts, isBackground,
-  DEVICE_COOKIE, DEVICE_DAYS, readDevice, deviceText, knowsDevice, rememberDevice,
+  DEVICE_COOKIE, DEVICE_DAYS, readDevice, deviceText, knowsDevice, rememberDevice, otherLogins, endOtherLogins,
   createEmailConfirmation, findEmailConfirmation, confirmEmail,
 } = require('../logins');
 const { readCookie } = require('../i18n');
@@ -42,17 +42,38 @@ const authLimiter = rateLimit({
 
 const EXPIRED = 'This account has expired: the competitions it was made for have ended. Ask the organiser to renew it.';
 
+// A fresh session, never one the browser already had. Adding an account (Add another account)
+// keeps the ones logged in here, the code page included; any other login replaces them.
+function freshSession(req, callback) {
+  const { db } = req.app.locals;
+  const adding = Boolean((req.user && req.body && req.body.add) || req.session.twoStep);
+  if (!adding) {
+    endOtherLogins(db, req.session, req.sessionID);
+    return req.session.regenerate(callback);
+  }
+  const accounts = [...(req.user ? [req.sessionID] : []), ...otherLogins(db, req.session, req.sessionID).map((o) => o.sid)];
+  const start = (error) => {
+    if (error) return callback(error);
+    req.sessionStore.generate(req);
+    if (accounts.length > 0) req.session.accounts = accounts;
+    return callback();
+  };
+  return req.user ? start() : req.session.destroy(start);
+}
+
 // Logs the person in: a fresh session with when it began (src/logins.js ends it when idle
 // or a day old), the login on record, and an email to an admin whose device is new.
 function startSession(req, res, user, callback, { record = true } = {}) {
   const { returnTo } = req.session;
-  req.session.regenerate((error) => {
+  freshSession(req, (error) => {
     if (error) return callback(error);
     const { db, notify, production } = req.app.locals;
     const device = readDevice(req.get('user-agent'));
     const now = Date.now();
     Object.assign(req.session, { userId: user.id, loginAt: now, seenAt: now, device });
     if (returnTo) req.session.returnTo = returnTo;
+    // Adding an account that's already here replaces its older login.
+    otherLogins(db, req.session, req.sessionID).filter((o) => o.user.id === user.id).forEach((o) => db.prepare('DELETE FROM sessions WHERE sid = ?').run(o.sid));
 
     db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(user.id);
     clearAttempts(db, attemptKey(user));
@@ -94,10 +115,30 @@ const ENDED = {
 };
 
 router.get('/login', (req, res) => {
-  if (req.user) return res.redirect(homeFor(req.user));
+  if (req.user && !req.query.add) return res.redirect(homeFor(req.user));
   const notice = ENDED[req.session.ended] || null;
   if (notice && !isBackground(req)) delete req.session.ended;
   return res.render('login', { title: 'Log in', email: '', error: null, notice });
+});
+
+// Another account already logged in here, without its password. Only ones this browser logged
+// in to itself are in its session, and each still ends at its own limits.
+router.post('/login/switch', (req, res, next) => {
+  const { db } = req.app.locals;
+  const others = otherLogins(db, req.session, req.sessionID);
+  const target = others.find((o) => o.user.id === Number(req.body.account));
+  if (!target) {
+    req.flash('error', 'That account is no longer logged in here. Log in to it again.');
+    return res.redirect(req.user ? '/login?add=1' : '/login');
+  }
+  const accounts = [...(req.user ? [req.sessionID] : []), ...others.map((o) => o.sid)];
+  return req.sessionStore.get(target.sid, (error, saved) => {
+    if (error || !saved) return next(error || new Error('The login to switch to has ended.'));
+    req.sessionID = target.sid;
+    req.sessionStore.createSession(req, saved);
+    Object.assign(req.session, { accounts, seenAt: Date.now() });
+    return req.session.save((saveError) => (saveError ? next(saveError) : res.redirect(afterLogin(req, target.user))));
+  });
 });
 
 router.post(
@@ -128,7 +169,7 @@ router.post(
       forgiveAttempt(req.app.locals.db, attemptKey(user));
       // Not logged in yet: the code page finishes it.
       const { returnTo } = req.session;
-      return req.session.regenerate((error) => {
+      return freshSession(req, (error) => {
         if (error) return next(error);
         req.session.twoStep = { userId: user.id, at: Date.now() };
         if (returnTo) req.session.returnTo = returnTo;
@@ -348,7 +389,9 @@ router.post(
   })
 );
 
+// Logs out every account in this browser, so nobody is left logged in by mistake.
 router.post('/logout', (req, res, next) => {
+  endOtherLogins(req.app.locals.db, req.session, req.sessionID);
   req.session.destroy((error) => {
     if (error) return next(error);
     res.clearCookie('gms.sid');

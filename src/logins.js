@@ -98,6 +98,29 @@ function endSessions(db, userId, currentSid, key = null) {
   return rows.length;
 }
 
+// --- Several accounts in one browser -----------------------------------------------------
+
+// Each account keeps its own session row, so its own limits, password changes and device list
+// work as ever. session.accounts lists the group's session ids; the cookie names the one in
+// use. Returns the others still logged in, as [{ sid, user }].
+function otherLogins(db, session, currentSid, now = Date.now()) {
+  return (session.accounts || []).filter((sid) => sid !== currentSid).flatMap((sid) => {
+    const row = db.prepare('SELECT sess FROM sessions WHERE sid = ? AND expires_at > ?').get(sid, now);
+    const login = row && JSON.parse(row.sess);
+    const user = login && login.userId && db.prepare(
+      `SELECT u.id, u.full_name, u.email, u.account_name, u.role, u.official_station, u.official_permissions, u.official_competitions, u.club_id, c.name AS club_name
+       FROM users u LEFT JOIN clubs c ON c.id = u.club_id WHERE u.id = ?`
+    ).get(login.userId);
+    return user && sessionLeft(login, user.role, now).left > 0 ? [{ sid, user }] : [];
+  });
+}
+
+// Ends the others too, when the one in use is logged out or times out.
+function endOtherLogins(db, session, currentSid) {
+  (session.accounts || []).filter((sid) => sid !== currentSid).forEach((sid) => db.prepare('DELETE FROM sessions WHERE sid = ?').run(sid));
+  delete session.accounts;
+}
+
 // --- Confirming an email ---------------------------------------------------------------
 
 const CONFIRM_DAYS = 3;
@@ -135,6 +158,6 @@ function cleanUpLogins(db, now = Date.now()) {
 module.exports = {
   IDLE_MS, MAX_LOGIN_MS, isBackground, sessionLeft,
   attemptKey, takeAttempt, forgiveAttempt, clearAttempts,
-  DEVICE_COOKIE, DEVICE_DAYS, readDevice, deviceText, knowsDevice, rememberDevice, listSessions, endSessions,
+  DEVICE_COOKIE, DEVICE_DAYS, readDevice, deviceText, knowsDevice, rememberDevice, listSessions, endSessions, otherLogins, endOtherLogins,
   CONFIRM_DAYS, createEmailConfirmation, findEmailConfirmation, confirmEmail, cleanUpLogins,
 };

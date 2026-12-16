@@ -1,11 +1,22 @@
 <%- include('partials/top') %>
 <div class="card narrow">
-  <%- include('partials/auth_tabs', { active: 'login' }) %>
-  <h1><%= t('Log in') %></h1>
+  <% const adding = Boolean(user); %>
+  <% if (adding) { %>
+    <h1><%= t('Add another account') %></h1>
+    <p class="sub"><%= t('You stay logged in to {name}. Switch between them at the top of any page.', { name: user.full_name || user.email || user.account_name }) %></p>
+  <% } else { %>
+    <%- include('partials/auth_tabs', { active: 'login' }) %>
+    <h1><%= t('Log in') %></h1>
+    <% if (otherLogins.length > 0) { %>
+      <p class="sub"><%= t('Already logged in here:') %></p>
+      <%- include('partials/other_logins') %>
+    <% } %>
+  <% } %>
   <% if (locals.notice && !error) { %><div class="notice info" role="status"><%= t(notice) %></div><% } %>
   <% if (error) { %><div class="notice error" role="alert"><%= t(error) %></div><% } %>
   <form method="post" action="/login">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <% if (adding) { %><input type="hidden" name="add" value="1"><% } %>
     <div class="field">
       <label for="email"><%= t('Email or account name') %></label>
       <input id="email" name="email" type="text" value="<%= email %>" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -16,6 +27,7 @@
     </div>
     <button class="btn" type="submit"><%= t('Log in') %></button>
   </form>
+  <% if (!adding) { %>
   <%# Officials' stations log in by scanning their login QR card (public/app.js shows this only with a camera). %>
   <p class="actions">
     <button class="btn secondary" type="button" data-scan-card="" data-scan-kind="login" hidden
@@ -32,6 +44,7 @@
       data-text-camera="<%= t('Camera') %>"
       data-text-close="<%= t('Close') %>"><%= t('Scan login card') %></button>
   </p>
+  <% } %>
   <p class="sub"><a href="/forgot-password"><%= t('Forgot your password?') %></a></p>
 </div>
 <%- include('partials/bottom') %>

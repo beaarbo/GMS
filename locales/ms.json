@@ -2891,5 +2891,14 @@
   "Only Singapore clubs can enter this competition.": "Hanya kelab Singapura boleh menyertai pertandingan ini.",
   "Only schools can enter this competition, and your club isn't marked as one. If it is a school, ask the site admin to mark it.": "Hanya sekolah boleh menyertai pertandingan ini, dan kelab anda tidak ditandakan sebagai sekolah. Jika ia sebuah sekolah, minta pentadbir laman menandakannya.",
   "This competition doesn't take schools of your level.": "Pertandingan ini tidak menerima sekolah peringkat anda.",
-  "This competition is by invite only, and your club hasn't been invited. Ask its organiser.": "Pertandingan ini untuk jemputan sahaja, dan kelab anda belum dijemput. Tanya penganjurnya."
+  "This competition is by invite only, and your club hasn't been invited. Ask its organiser.": "Pertandingan ini untuk jemputan sahaja, dan kelab anda belum dijemput. Tanya penganjurnya.",
+  "Add another account": "Tambah akaun lain",
+  "You stay logged in to {name}. Switch between them at the top of any page.": "Anda kekal log masuk ke {name}. Tukar antara akaun di bahagian atas mana-mana halaman.",
+  "Already logged in here:": "Sudah log masuk di sini:",
+  "Switch account": "Tukar akaun",
+  "Log out of all": "Log keluar semua",
+  "Other accounts": "Akaun lain",
+  "Stay logged in to several accounts in this browser and switch without a password. Switching changes every open tab.": "Kekal log masuk ke beberapa akaun dalam pelayar ini dan bertukar tanpa kata laluan. Pertukaran mengubah semua tab yang terbuka.",
+  "Also logged in here: {names}": "Turut log masuk di sini: {names}",
+  "That account is no longer logged in here. Log in to it again.": "Akaun itu tidak lagi log masuk di sini. Log masuk semula."
 }

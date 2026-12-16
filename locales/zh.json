@@ -2891,5 +2891,14 @@
   "Only Singapore clubs can enter this competition.": "本比赛仅限新加坡道馆参加。",
   "Only schools can enter this competition, and your club isn't marked as one. If it is a school, ask the site admin to mark it.": "本比赛仅限学校参加，而您的道馆未标记为学校。如果是学校，请联系网站管理员标记。",
   "This competition doesn't take schools of your level.": "本比赛不接受您所属级别的学校。",
-  "This competition is by invite only, and your club hasn't been invited. Ask its organiser.": "本比赛仅限受邀道馆参加，而您的道馆未获邀请。请联系主办方。"
+  "This competition is by invite only, and your club hasn't been invited. Ask its organiser.": "本比赛仅限受邀道馆参加，而您的道馆未获邀请。请联系主办方。",
+  "Add another account": "添加另一个账户",
+  "You stay logged in to {name}. Switch between them at the top of any page.": "您仍登录着 {name}。可在任意页面顶部切换账户。",
+  "Already logged in here:": "已在此登录：",
+  "Switch account": "切换账户",
+  "Log out of all": "全部退出",
+  "Other accounts": "其他账户",
+  "Stay logged in to several accounts in this browser and switch without a password. Switching changes every open tab.": "可在此浏览器中同时登录多个账户，切换时无需密码。切换会影响所有已打开的标签页。",
+  "Also logged in here: {names}": "此处还登录着：{names}",
+  "That account is no longer logged in here. Log in to it again.": "该账户已不再登录。请重新登录。"
 }

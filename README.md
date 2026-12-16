@@ -223,6 +223,10 @@ The first admin (the one made from `ADMIN_EMAIL` when the site first starts) is 
 
 Sub-admins can do everything else an admin can, except: add or remove admins, remove the main admin, turn off any admin's two-step login, download backups, or change the security settings (requiring two-step login for admins, and the off-site backup address). The main admin can remove a sub-admin at any time; they're logged out at once. Sending the invite needs email set up on the live site.
 
+## Several accounts at once
+
+**My account → Other accounts → Add another account** logs in to a second account without leaving the first, which is handy for testing the site as a coach or an official. **Switch account** in the menu then moves between them without a password. Every open tab changes with it; to see two accounts side by side, use a second browser profile or a private window. Each account still ends at its own idle limit, and **Log out of all**, or the account in use timing out, ends them all.
+
 ## Who can enter a competition
 
 **Setup → Details → Who can enter** has four choices:

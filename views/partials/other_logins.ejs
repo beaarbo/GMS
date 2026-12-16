@@ -1,0 +1,8 @@
+<%# A button for each other account logged in in this browser: its name, and its club or role. %>
+<% otherLogins.forEach((o) => { %>
+  <form method="post" action="/login/switch">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="account" value="<%= o.id %>">
+    <button class="<%= user ? '' : 'btn secondary' %>" type="submit"><%= o.full_name || o.email || o.account_name %> <span class="hint"><%= o.club_name || t({ admin: 'Admin', organiser: 'Organiser', coach: 'Coach', official: 'Official' }[o.role]) %></span></button>
+  </form>
+<% }) %>

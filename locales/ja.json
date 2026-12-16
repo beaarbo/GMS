@@ -2891,5 +2891,14 @@
   "Only Singapore clubs can enter this competition.": "この大会に参加できるのはシンガポールの道場だけです。",
   "Only schools can enter this competition, and your club isn't marked as one. If it is a school, ask the site admin to mark it.": "この大会に参加できるのは学校だけで、あなたの道場は学校として登録されていません。学校の場合は、サイト管理者に登録を依頼してください。",
   "This competition doesn't take schools of your level.": "この大会は、あなたの学校の種類を受け付けていません。",
-  "This competition is by invite only, and your club hasn't been invited. Ask its organiser.": "この大会は招待制で、あなたの道場は招待されていません。主催者にお問い合わせください。"
+  "This competition is by invite only, and your club hasn't been invited. Ask its organiser.": "この大会は招待制で、あなたの道場は招待されていません。主催者にお問い合わせください。",
+  "Add another account": "別のアカウントを追加",
+  "You stay logged in to {name}. Switch between them at the top of any page.": "{name} にはログインしたままです。どのページでも上部でアカウントを切り替えられます。",
+  "Already logged in here:": "ここでログイン中：",
+  "Switch account": "アカウント切替",
+  "Log out of all": "すべてログアウト",
+  "Other accounts": "ほかのアカウント",
+  "Stay logged in to several accounts in this browser and switch without a password. Switching changes every open tab.": "このブラウザで複数のアカウントにログインしたまま、パスワードなしで切り替えられます。切り替えは、開いているすべてのタブに反映されます。",
+  "Also logged in here: {names}": "ほかにログイン中：{names}",
+  "That account is no longer logged in here. Log in to it again.": "そのアカウントはもうログインしていません。もう一度ログインしてください。"
 }

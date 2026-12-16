@@ -2891,5 +2891,14 @@
   "Only Singapore clubs can enter this competition.": "이 대회는 싱가포르 도장만 참가할 수 있습니다.",
   "Only schools can enter this competition, and your club isn't marked as one. If it is a school, ask the site admin to mark it.": "이 대회는 학교만 참가할 수 있으며, 귀 도장은 학교로 표시되어 있지 않습니다. 학교라면 사이트 관리자에게 표시를 요청하세요.",
   "This competition doesn't take schools of your level.": "이 대회는 귀교의 학교급을 받지 않습니다.",
-  "This competition is by invite only, and your club hasn't been invited. Ask its organiser.": "이 대회는 초청 도장만 참가할 수 있으며, 귀 도장은 초청되지 않았습니다. 주최자에게 문의하세요."
+  "This competition is by invite only, and your club hasn't been invited. Ask its organiser.": "이 대회는 초청 도장만 참가할 수 있으며, 귀 도장은 초청되지 않았습니다. 주최자에게 문의하세요.",
+  "Add another account": "다른 계정 추가",
+  "You stay logged in to {name}. Switch between them at the top of any page.": "{name} 계정은 로그인 상태로 유지됩니다. 모든 페이지 상단에서 계정을 전환할 수 있습니다.",
+  "Already logged in here:": "이미 로그인된 계정:",
+  "Switch account": "계정 전환",
+  "Log out of all": "모두 로그아웃",
+  "Other accounts": "다른 계정",
+  "Stay logged in to several accounts in this browser and switch without a password. Switching changes every open tab.": "이 브라우저에서 여러 계정에 로그인한 상태로 비밀번호 없이 전환할 수 있습니다. 전환하면 열려 있는 모든 탭에 적용됩니다.",
+  "Also logged in here: {names}": "함께 로그인된 계정: {names}",
+  "That account is no longer logged in here. Log in to it again.": "해당 계정은 더 이상 로그인되어 있지 않습니다. 다시 로그인하세요."
 }

@@ -39,7 +39,7 @@ const adminSettingsRoutes = require('./routes/adminSettings');
 const notificationRoutes = require('./routes/notifications');
 const { loadSettings } = require('./settings');
 const { EMAIL_KINDS } = require('./notifications');
-const { isBackground, sessionLeft } = require('./logins');
+const { isBackground, sessionLeft, otherLogins, endOtherLogins } = require('./logins');
 const { organiserGate } = require('./routes/helpers');
 const { AUDIENCES, formatBody, summary } = require('./news');
 
@@ -372,6 +372,7 @@ function createApp({
       // The site's own address (PUBLIC_URL), for links that must be absolute, like link previews.
       publicUrl: app.locals.notify.publicUrl,
       user: null,
+      otherLogins: [],
       csrf: req.csrfToken,
       flash: [],
       BELTS,
@@ -455,6 +456,7 @@ function createApp({
         if (!login.loginAt) Object.assign(login, { loginAt: now, seenAt: now });
         const { left, fixed } = sessionLeft(login, user.role, now);
         if (left === 0) {
+          endOtherLogins(db, login, req.sessionID);
           ['userId', 'loginAt', 'seenAt', 'device', 'totpSetup'].forEach((key) => delete login[key]);
           login.ended = fixed ? 'day' : 'idle';
           user = null;
@@ -510,6 +512,7 @@ function createApp({
       // Labels built in services ("Court 2", "Bout 14", "No court") in the page language.
       tLabel: labelTranslator(req.t, locale),
     });
+    res.locals.otherLogins = otherLogins(db, req.session, req.sessionID).map((o) => o.user);
     res.locals.flash = req.session.flash || [];
     delete req.session.flash;
     req.flash = (type, text) => {
@@ -578,7 +581,7 @@ function createApp({
   // their own before anything else.
   app.use((req, res, next) => {
     if (!req.user || !req.user.must_change_password) return next();
-    if (req.path === '/account' || req.path === '/account/password' || req.path === '/logout') return next();
+    if (req.path === '/account' || req.path === '/account/password' || req.path === '/logout' || req.path === '/login/switch') return next();
     // The account page explains why.
     return res.redirect('/account#password');
   });
@@ -587,7 +590,7 @@ function createApp({
   // reach their account page (to set it up) until they have.
   app.use((req, res, next) => {
     if (!req.user || req.user.role !== 'admin' || req.user.two_step || !req.site.require2faAdmins) return next();
-    if (req.path.startsWith('/account') || req.path === '/logout' || req.method === 'GET' && !req.path.startsWith('/admin')) return next();
+    if (req.path.startsWith('/account') || req.path === '/logout' || req.path.startsWith('/login') || req.method === 'GET' && !req.path.startsWith('/admin')) return next();
     req.flash('error', 'Set up two-step login to use the admin pages. The Settings page requires it for admins.');
     return res.redirect('/account#two-step');
   });

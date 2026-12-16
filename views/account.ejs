@@ -12,6 +12,18 @@
 
 <%# One settings row per topic: its title and a short note, then the form. %>
 <div class="settings-page">
+  <% if (!account.must_change_password) { %>
+  <section class="settings-row" id="accounts">
+    <div class="settings-label">
+      <h2><%= t('Other accounts') %></h2>
+      <p class="hint"><%= t('Stay logged in to several accounts in this browser and switch without a password. Switching changes every open tab.') %></p>
+    </div>
+    <div class="settings-body">
+      <% if (otherLogins.length > 0) { %><p><%= t('Also logged in here: {names}', { names: otherLogins.map((o) => o.full_name || o.email || o.account_name).join(', ') }) %></p><% } %>
+      <a class="btn secondary" href="/login?add=1"><%= t('Add another account') %></a>
+    </div>
+  </section>
+  <% } %>
   <% if (!account.email) { %>
   <section class="settings-row" id="station">
     <div class="settings-label">
