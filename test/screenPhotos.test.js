@@ -56,7 +56,7 @@ test('athlete photos show on Review registrations and on staff court screens, ne
   // The club's icon beside its name in each corner, and on the athlete cards.
   const onePixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   saveClubIcon(db, clubId, { data: onePixel, contentType: 'image/png' });
-  assert.match((await admin.get(screen)).text, new RegExp(`class="screen-club">\\s*<img class="club-icon md" src="/club-icons/${clubId}\\?v=`));
+  assert.match((await admin.get(screen)).text, new RegExp(`class="screen-club">\\s*<img class="club-icon md" loading="lazy" decoding="async" src="/club-icons/${clubId}\\?v=`));
   const cards = await admin.get(`/admin/competitions/${id}/cards.pdf`).buffer(true).parse((res, done) => {
     const chunks = [];
     res.on('data', (c) => chunks.push(c));

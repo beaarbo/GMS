@@ -565,6 +565,8 @@ label.check { display: flex; align-items: center; gap: var(--space-2); font-weig
   vertical-align: middle;
 }
 .club-icon { border-radius: 50%; object-fit: cover; }
+/* A soft block shows where a picture goes until it loads (they load lazily). */
+img.club-icon, img.comp-logo { background: var(--surface-2); }
 .comp-logo { border-radius: var(--radius); object-fit: contain; }
 .club-icon.initials { background: var(--chung-soft); color: var(--chung-dark); border-color: transparent; }
 .comp-logo.initials { background: var(--hong-soft); color: var(--hong-dark); border-color: transparent; }

@@ -65,7 +65,7 @@ test('a coach sets, replaces and removes their own club icon', async () => {
   assert.deepEqual(stored, [{ club_id: tigers.clubId, content_type: 'image/png' }], 'only their own club changes');
 
   dashboard = await tigers.agent.get('/club');
-  const src = dashboard.text.match(/<img class="club-icon lg" src="([^"]+)"/)[1];
+  const src = dashboard.text.match(/<img class="club-icon lg" loading="lazy" decoding="async" src="([^"]+)"/)[1];
   assert.match(src, new RegExp(`^/club-icons/${tigers.clubId}\\?v=`));
 
   // Logged-in users can load it; visitors can't.

@@ -156,6 +156,13 @@ function createApp({
   // a caller could fake to send a reset link pointing at their own site.
   app.locals.notify = { db, mailer, push, publicUrl: publicUrl.replace(/\/+$/, '') };
   if (trustProxy) app.set('trust proxy', trustProxy);
+  // Visitors who typed http:// go to https:// (the proxy says which they used). Requests
+  // without that header, like the update script's local /healthz check, are left alone.
+  // Sent to PUBLIC_URL, never the request's Host header, which a caller could fake.
+  const httpsBase = publicUrl.replace(/\/+$/, '');
+  if (production && trustProxy && httpsBase.startsWith('https://')) {
+    app.use((req, res, next) => (req.get('x-forwarded-proto') && !req.secure ? res.redirect(308, `${httpsBase}${req.originalUrl}`) : next()));
+  }
 
   app.use(
     helmet({
