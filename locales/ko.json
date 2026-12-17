@@ -2945,5 +2945,9 @@
   "Nothing was imported: tick the box to confirm you have consent for every athlete, then upload the sheet again.": "가져온 항목이 없습니다. 모든 선수의 동의를 받았음을 체크한 뒤 시트를 다시 올리세요.",
   "Enter a valid email for the data protection officer, or leave it blank.": "개인정보 보호 책임자의 올바른 이메일을 입력하거나 비워 두세요.",
   "Keep athletes from 1 to 20 years after their last competition, or leave it blank to keep them.": "마지막 대회 후 1~20년 보관하거나, 비워 두어 계속 보관하세요.",
-  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "활동 기록을 1~120개월 보관하거나, 비워 두어 계속 보관하세요."
+  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "활동 기록을 1~120개월 보관하거나, 비워 두어 계속 보관하세요.",
+  "You already have an account": "이미 계정이 있습니다",
+  "Someone tried to make a new account with this email, but you already have one. Log in at {login}, or choose a new password at {reset}.": "누군가 이 이메일로 새 계정을 만들려고 했지만, 이미 계정이 있습니다. {login}에서 로그인하거나 {reset}에서 새 비밀번호를 설정하세요.",
+  "We sent an email to {email}. Open the link in it to finish signing up.": "{email}(으)로 이메일을 보냈습니다. 이메일의 링크를 열어 가입을 완료하세요.",
+  "Only the club's main account can change the affiliate email.": "클럽의 기본 계정만 가맹 이메일을 변경할 수 있습니다."
 }

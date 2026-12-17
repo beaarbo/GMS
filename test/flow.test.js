@@ -85,12 +85,16 @@ async function login(app, email) {
 async function signUpCoach(app, email) {
   const agent = request.agent(app);
   const res = await post(agent, '/register', { full_name: 'Coach', phone: '555', email, password: PASSWORD }, '/register');
-  assert.equal(res.status, 302);
-  assert.equal(res.headers.location, '/coach');
-  // Confirming the email has its own tests (logins.test.js): done here, and its message dropped.
-  app.locals.db.prepare('UPDATE users SET email_unconfirmed = 0 WHERE email = ?').run(email);
   const { sent } = app.locals.notify.mailer;
-  if (sent) sent.splice(sent.findIndex((m) => m.subject === 'Confirm your email'), 1);
+  if (!sent) {
+    assert.equal(res.headers.location, '/coach');
+    return agent;
+  }
+  // With email set up, the confirmation link finishes signing up and logs in; its message is dropped.
+  assert.equal(res.status, 200);
+  const at = sent.findIndex((m) => m.subject === 'Confirm your email' && m.to === email);
+  const [link] = sent.splice(at, 1)[0].text.match(/\/confirm-email\/[0-9a-f]{64}/);
+  assert.equal((await post(agent, link, {}, link)).headers.location, '/coach');
   return agent;
 }
 
@@ -659,7 +663,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 53);
+  assert.equal(db.pragma('user_version', { simple: true }), 54);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -824,7 +828,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 53);
+  assert.equal(db.pragma('user_version', { simple: true }), 54);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -1002,7 +1006,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 53);
+  assert.equal(db.pragma('user_version', { simple: true }), 54);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1342,7 +1346,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 53);
+  assert.equal(db.pragma('user_version', { simple: true }), 54);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -1539,7 +1543,7 @@ test('club, coach and account actions are logged', async () => {
   assert.deepEqual(db.prepare('SELECT action FROM activity_log ORDER BY id DESC LIMIT 2').all().map((r) => r.action), ['club.account_created', 'club.created']);
 
   const coach = await signUpCoach(app, 'coach@test.test');
-  assert.equal(lastLog(db).action, 'account.created');
+  assert.deepEqual(db.prepare('SELECT action FROM activity_log ORDER BY id DESC LIMIT 3').all().map((r) => r.action), ['login.ok', 'account.email_confirmed', 'account.created']);
   const clubId = db.prepare('SELECT id FROM clubs').get().id;
   await post(coach, '/coach/apply', { club_id: String(clubId) }, '/coach');
   assert.equal(lastLog(db).action, 'coach.applied');
@@ -2034,7 +2038,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 53);
+  assert.equal(db.pragma('user_version', { simple: true }), 54);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2536,7 +2540,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 53);
+  assert.equal(db.pragma('user_version', { simple: true }), 54);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);

@@ -1,6 +1,6 @@
 // Admin management of clubs and of coach applications to join them.
 const express = require('express');
-const { createClub, createClubAdmin, resetClubAdminPassword, saveClubIcon, approveApplication, rejectApplication, removeCoach, hasActiveRegistration, hasEntryHistory, updateFighter, removeFighter } = require('../services');
+const { createClub, createClubAdmin, resetClubAdminPassword, saveClubIcon, approveApplication, rejectApplication, removeCoach, setUserEmail, hasActiveRegistration, hasEntryHistory, updateFighter, removeFighter } = require('../services');
 const { notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved, sendClubAccountInvite } = require('../notifications');
 const { clean, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_ERROR, consentGiven } = require('./helpers');
 const { COUNTRY_OPTIONS, readCountry } = require('../countries');
@@ -125,7 +125,7 @@ router.post('/:id(\\d+)', wrap(async (req, res) => {
     db.prepare('UPDATE clubs SET name = ?, country = ?, affiliate_email = ?, whatsapp = ?, school_levels = ? WHERE id = ?')
       .run(values.name, values.country, values.affiliate_email, values.whatsapp, values.school_levels, id);
     // The main club account logs in with the club's affiliate email, so it follows a change.
-    if (main && values.affiliate_email !== club.affiliate_email) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(values.affiliate_email, main.id);
+    if (main && values.affiliate_email !== club.affiliate_email) setUserEmail(db, main.id, values.affiliate_email);
   })();
   const changes = [
     values.name !== club.name || values.country !== club.country ? `${club.name}${club.country ? ` (${club.country})` : ''} to ${values.name}${values.country ? ` (${values.country})` : ''}` : '',

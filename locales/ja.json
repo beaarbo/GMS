@@ -2945,5 +2945,9 @@
   "Nothing was imported: tick the box to confirm you have consent for every athlete, then upload the sheet again.": "取り込まれませんでした。全選手の同意を得ていることにチェックを入れ、もう一度シートをアップロードしてください。",
   "Enter a valid email for the data protection officer, or leave it blank.": "データ保護責任者の有効なメールを入力するか、空欄にしてください。",
   "Keep athletes from 1 to 20 years after their last competition, or leave it blank to keep them.": "最後の大会から1〜20年保存するか、空欄で保存し続けてください。",
-  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "アクティビティログを1〜120か月保存するか、空欄で保存し続けてください。"
+  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "アクティビティログを1〜120か月保存するか、空欄で保存し続けてください。",
+  "You already have an account": "すでにアカウントをお持ちです",
+  "Someone tried to make a new account with this email, but you already have one. Log in at {login}, or choose a new password at {reset}.": "このメールアドレスで新しいアカウントを作成しようとした人がいますが、すでにアカウントをお持ちです。{login} でログインするか、{reset} で新しいパスワードを設定してください。",
+  "We sent an email to {email}. Open the link in it to finish signing up.": "{email} にメールを送信しました。メール内のリンクを開いて登録を完了してください。",
+  "Only the club's main account can change the affiliate email.": "加盟メールアドレスを変更できるのはクラブのメインアカウントだけです。"
 }

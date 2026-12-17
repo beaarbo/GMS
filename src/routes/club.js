@@ -39,6 +39,7 @@ const {
   loadPoomsaeSettings,
   poomsaeBoutList,
   REGISTRATION_SELECT,
+  setUserEmail,
 } = require('../services');
 const { POOMSAE_EVENTS, hasKyorugi, hasPoomsae, placeEntry, entryResult } = require('../poomsae');
 const { notifyRegistrationDecisions, notifyPoomsaeDecisions, notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved, notifyAccountChange } = require('../notifications');
@@ -46,7 +47,7 @@ const { documentLabel, documentTypeFor, acceptedDocument, acceptedDocumentText, 
 const { sheet, sendXlsx } = require('../exports');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const bcrypt = require('bcryptjs');
-const { clean, toArray, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_ERROR, consentGiven } = require('./helpers');
+const { clean, toArray, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_ERROR, consentGiven, passwordCheckLimiter } = require('./helpers');
 const { COLUMNS, MAX_IMPORT_ROWS, ImportError, readRows, previewImport, duplicateKey, templateXlsx, templateCsv } = require('../athleteImport');
 
 const router = express.Router();
@@ -186,7 +187,7 @@ router.get('/coaches', clubAdminOnly, (req, res) => {
 
 // The club's contact details. A new affiliate email moves the club's main account's login
 // with it, so it needs this account's password, and the old address is told.
-router.post('/details', clubAdminOnly, wrap(async (req, res) => {
+router.post('/details', clubAdminOnly, passwordCheckLimiter, wrap(async (req, res) => {
   const { db, notify } = req.app.locals;
   const back = '/club/coaches#club-details';
   const club = db.prepare('SELECT * FROM clubs WHERE id = ?').get(req.user.club_id);
@@ -197,13 +198,18 @@ router.post('/details', clubAdminOnly, wrap(async (req, res) => {
   if (!whatsapp) return fail('Enter the WhatsApp number with its country code, for example +65 9123 4567.');
   const emailChanged = email !== club.affiliate_email;
   if (emailChanged) {
-    const me = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
-    if (!(await bcrypt.compare(String(req.body.current_password || ''), me.password_hash))) return fail('Enter your current password to change the affiliate email.');
     const main = db.prepare('SELECT id FROM users WHERE club_admin = 1 AND club_id = ? AND email = ?').get(club.id, club.affiliate_email);
+    // It moves the main account's login, so only that account (with its password) may.
+    if (main && main.id !== req.user.id) return fail('Only the club\'s main account can change the affiliate email.');
+    const me = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+    if (!(await bcrypt.compare(String(req.body.current_password || ''), me.password_hash))) {
+      req.wrongPassword = true;
+      return fail('Enter your current password to change the affiliate email.');
+    }
     if (db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(email, main ? main.id : 0)) return fail('That affiliate email already has an account on the site. Use another email for the club account.');
     db.transaction(() => {
       db.prepare('UPDATE clubs SET affiliate_email = ?, whatsapp = ? WHERE id = ?').run(email, whatsapp, club.id);
-      if (main) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, main.id);
+      if (main) setUserEmail(db, main.id, email);
     })();
     if (club.affiliate_email) notifyAccountChange(notify, club.affiliate_email, (t) => t('The affiliate email of {club} was changed to {email}, and its club account now logs in with it.', { club: club.name, email }));
   } else {

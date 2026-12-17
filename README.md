@@ -340,7 +340,7 @@ The app needs a host that runs a long-lived Node process **and** provides a pers
 | `TZ` | Your time zone, for example `Asia/Manila`. Registration deadlines use it. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Optional: turn on phone notifications for call alerts (see "Call alerts for coaches"). |
 
-The host must serve the site over HTTPS, because login cookies are HTTPS-only in production. The server logs "Starting in production mode, behind a proxy" when `NODE_ENV` is right. On Railway it trusts the proxy's visitor address automatically, so rate limits apply per visitor; elsewhere set `TRUST_PROXY=1` if the site sits behind one. The admin account is created on first start. The server refuses to start in production if a required setting is missing.
+The host must serve the site over HTTPS, because login cookies are HTTPS-only in production. The server logs "Starting in production mode, behind a proxy" when `NODE_ENV` is right. On Railway it trusts the proxy's visitor address automatically, so rate limits apply per visitor; elsewhere in production it trusts only a proxy on the same machine (a Cloudflare Tunnel), so a visitor reaching the port directly can't fake their address. Set `TRUST_PROXY=1` only if the proxy runs on another machine. The admin account is created on first start. The server refuses to start in production if a required setting is missing.
 
 On your own Windows PC (for example behind a Cloudflare Tunnel, with the site started by a scheduled task), pushing to GitHub doesn't update the site. Update it in PowerShell opened as administrator:
 

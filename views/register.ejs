@@ -2,6 +2,11 @@
 <div class="card narrow">
   <%- include('partials/auth_tabs', { active: 'register' }) %>
   <h1><%= t('Create a coach account') %></h1>
+  <% if (locals.sent) { %>
+    <div class="notice success" role="status"><%= t('We sent an email to {email}. Open the link in it to finish signing up.', { email: sent }) %></div>
+    <p class="sub"><%= t('Nothing after a few minutes? Check your spam folder, or ask the organiser.') %></p>
+    <a class="btn secondary" href="/login"><%= t('Back to log in') %></a>
+  <% } else { %>
   <p class="sub"><%= t('After signing up, apply to join your club. Once an admin approves you, you can enter its athletes into competitions.') %></p>
   <%- include('partials/errors') %>
   <form method="post" action="/register">
@@ -24,5 +29,6 @@
     </div>
     <button class="btn" type="submit"><%= t('Create account') %></button>
   </form>
+<% } %>
 </div>
 <%- include('partials/bottom') %>

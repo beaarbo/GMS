@@ -4,7 +4,7 @@ const request = require('supertest');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const {
-  ensureAdmin, createCompetition, createClub, enterFighter, enterPoomsae, loadDivisionSetup, createCoachAccount, saveFighterDocument, generateBoutList,
+  ensureAdmin, createCompetition, createClub, enterFighter, enterPoomsae, loadDivisionSetup, createCoachAccount, saveFighterDocument, generateBoutList, reopenCardRejections,
 } = require('../src/services');
 const { divisionOptions, findWeightClass } = require('../src/divisions');
 const { saveSettings } = require('../src/settings');
@@ -169,6 +169,23 @@ test('after the draw, a new card leaves a refused kyorugi entry as it is and say
   const res = await upload(coach, path);
   assert.equal(db.prepare('SELECT status FROM registrations WHERE fighter_id = ?').get(ana.id).status, 'rejected');
   assert.match((await coach.get(res.headers.location)).text, /already drawn, so Ana Lee&#39;s refused entry stays refused/);
+});
+
+test('a new card leaves a refused poomsae entry as it is once its division has a list', async () => {
+  const { db, competition, clubId, add } = await setup();
+  const ana = add('Ana');
+  const bea = add('Bea');
+  [ana, bea].forEach((f) => assert.ok(enterPoomsae(db, competition, clubId, 'individual', [f]).ok));
+  const entryOf = (f) => db.prepare('SELECT e.* FROM poomsae_entries e JOIN poomsae_members m ON m.entry_id = e.id WHERE m.fighter_id = ?').get(f.id);
+  db.prepare("UPDATE poomsae_entries SET status = 'rejected', card_problem = 1 WHERE id = ?").run(entryOf(ana).id);
+  db.prepare("UPDATE poomsae_entries SET status = 'approved', perform_order = 1 WHERE id = ?").run(entryOf(bea).id);
+  const { reopened, locked } = reopenCardRejections(db, ana.id);
+  assert.deepEqual([reopened, locked], [[], ['Card Cup']]);
+  assert.equal(entryOf(ana).status, 'rejected');
+  // Without the list it goes back for review.
+  db.prepare('UPDATE poomsae_entries SET perform_order = NULL').run();
+  assert.equal(reopenCardRejections(db, ana.id).reopened.length, 1);
+  assert.equal(entryOf(ana).status, 'pending');
 });
 
 test('changing an athlete\'s name, birth date or belt clears their checked card', async () => {

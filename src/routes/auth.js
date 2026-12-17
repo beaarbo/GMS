@@ -2,10 +2,10 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const { officialExpired, createCoachAccount, createPasswordReset, findPasswordReset, completePasswordReset, PASSWORD_COST, loginQrUser, stationPath } = require('../services');
-const { sendPasswordReset, sendEmailConfirmation, notifyNewDevice } = require('../notifications');
+const { sendPasswordReset, sendEmailConfirmation, notifyNewDevice, notifyAccountExists } = require('../notifications');
 const { logActivity } = require('../activity');
 const { clean, wrap, homeFor, afterLogin, passwordError } = require('./helpers');
-const { verifyCode, hashRecoveryCode } = require('../totp');
+const { codeStep, hashRecoveryCode } = require('../totp');
 const {
   attemptKey, takeAttempt, forgiveAttempt, clearAttempts, isBackground,
   DEVICE_COOKIE, DEVICE_DAYS, readDevice, deviceText, knowsDevice, rememberDevice, otherLogins, endOtherLogins,
@@ -94,10 +94,12 @@ function deviceToken(req) {
 // Counts this try against the account, and returns what to tell them if it must wait. A
 // device that has logged in to the account before skips the wait, so someone else's wrong
 // guesses can't keep the owner out; the connection's own limit still holds.
-function mustWait(req, user, typed) {
+// The two-step code page passes knownSkips false: whoever reaches it has the password, and a
+// known device must not let them guess codes without waiting.
+function mustWait(req, user, typed, { knownSkips = true } = {}) {
   const { db } = req.app.locals;
   const wait = takeAttempt(db, attemptKey(user, typed));
-  if (wait === 0 || (user && knowsDevice(db, user.id, deviceToken(req)))) return null;
+  if (wait === 0 || (knownSkips && user && knowsDevice(db, user.id, deviceToken(req)))) return null;
   const minutes = Math.ceil(wait / 60000);
   return minutes === 1
     ? req.t('Too many wrong tries for this account. Wait 1 minute, then try again.')
@@ -211,7 +213,6 @@ router.get('/login/code', (req, res) => {
 });
 
 // Takes the authenticator's six digits or one of the recovery codes, which then stops working.
-// shortcut: a code can be used twice within its 30 seconds; keep the last used step per user if that matters.
 router.post('/login/code', authLimiter, (req, res, next) => {
   const pending = pendingTwoStep(req);
   if (!pending) {
@@ -220,10 +221,13 @@ router.post('/login/code', authLimiter, (req, res, next) => {
   }
   const { db } = req.app.locals;
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(pending.userId);
-  const wait = mustWait(req, user, '');
+  const wait = mustWait(req, user, '', { knownSkips: false });
   if (wait) return res.status(429).render('login_code', { title: 'Two-step login', error: wait });
   const code = clean(req.body.code, 20);
-  let ok = Boolean(user && user.totp_secret && verifyCode(user.totp_secret, code));
+  // Each code works once: a step at or before the last one used is refused.
+  const step = user && user.totp_secret ? codeStep(user.totp_secret, code) : null;
+  let ok = step !== null && step > (user.totp_last_step ?? -1);
+  if (ok) db.prepare('UPDATE users SET totp_last_step = ? WHERE id = ?').run(step, user.id);
   if (user && !ok && /[a-f0-9]{5}-?[a-f0-9]{5}/i.test(code)) {
     const hashes = JSON.parse(user.totp_recovery);
     const left = hashes.filter((hash) => hash !== hashRecoveryCode(code));
@@ -250,6 +254,10 @@ function signupOpen(req, res, next) {
   });
 }
 
+// One "you already have an account" email per address an hour, however often it's typed.
+const EXISTS_NOTICE_MS = 60 * 60 * 1000;
+const existsNoticeSent = new Map();
+
 router.get('/register', signupOpen, (req, res) => {
   if (req.user) return res.redirect(homeFor(req.user));
   return res.render('register', { title: 'Create a coach account', values: {}, errors: [] });
@@ -274,21 +282,38 @@ router.post(
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.push('Enter a valid email address.');
     const weak = passwordError(password, [values.full_name, values.email]);
     if (weak) errors.push(weak);
-    if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(values.email)) errors.push('An account with this email already exists.');
+    const taken = Boolean(db.prepare('SELECT 1 FROM users WHERE email = ?').get(values.email));
+    // With email set up, a taken address gets the same answer as a new one (check your email),
+    // so sign-up can't tell anyone who has an account. Without it the new account logs straight
+    // in, so the difference can't be hidden.
+    const emailUnconfirmed = Boolean(notify.mailer.configured);
+    if (taken && !emailUnconfirmed) errors.push('An account with this email already exists.');
 
     if (errors.length > 0) {
       return res.status(400).render('register', { title: 'Create a coach account', values, errors });
     }
+    const checkEmail = () => res.render('register', { title: 'Create a coach account', values: {}, errors: [], sent: values.email });
+    if (taken) {
+      await bcrypt.hash(password, PASSWORD_COST); // as long as making an account takes
+      const last = existsNoticeSent.get(values.email) || 0;
+      if (Date.now() - last > EXISTS_NOTICE_MS) {
+        existsNoticeSent.set(values.email, Date.now());
+        notifyAccountExists(notify, values.email);
+      }
+      return checkEmail();
+    }
 
-    // Without email set up there's no way to confirm one, so nobody is asked to.
-    const emailUnconfirmed = Boolean(notify.mailer.configured);
     const userId = await createCoachAccount(db, { ...values, password, emailUnconfirmed });
-    if (emailUnconfirmed) sendEmailConfirmation(notify, values.email, createEmailConfirmation(db, userId));
     logActivity(db, {
       user: { id: userId, email: values.email, full_name: values.full_name },
       action: 'account.created',
       summary: `Created a coach account`,
     });
+    // The link in the email logs them in (the confirm route), as a reset link could.
+    if (emailUnconfirmed) {
+      sendEmailConfirmation(notify, values.email, createEmailConfirmation(db, userId));
+      return checkEmail();
+    }
     return startSession(req, res, { id: userId, ...values, role: 'coach' }, (error) => {
       if (error) return next(error);
       req.flash('success', emailUnconfirmed
@@ -307,12 +332,21 @@ router.get('/confirm-email/:token([0-9a-f]{64})', (req, res) => {
   return res.render('confirm_email', { title: 'Confirm your email', token: req.params.token, email: person.email });
 });
 
-router.post('/confirm-email/:token([0-9a-f]{64})', (req, res) => {
+router.post('/confirm-email/:token([0-9a-f]{64})', (req, res, next) => {
   const { db } = req.app.locals;
   const person = findEmailConfirmation(db, req.params.token);
   if (!person) return renderConfirmProblem(res);
+  // A coach who has just signed up and never logged in is logged in by their link.
+  const newCoach = !req.user && db.prepare("SELECT * FROM users WHERE id = ? AND role = 'coach' AND last_login_at IS NULL").get(person.id);
   confirmEmail(db, person.id);
   logActivity(db, { user: person, action: 'account.email_confirmed', summary: 'Confirmed their email' });
+  if (newCoach) {
+    return startSession(req, res, newCoach, (error) => {
+      if (error) return next(error);
+      req.flash('success', req.t('Welcome, {name}. Apply to your club to get started.', { name: newCoach.full_name }));
+      return res.redirect('/coach');
+    });
+  }
   req.flash('success', req.user ? 'Email confirmed.' : 'Email confirmed. Log in to carry on.');
   return res.redirect(req.user ? homeFor(req.user) : '/login');
 });

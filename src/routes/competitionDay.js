@@ -93,7 +93,7 @@ router.use('/competitions/:id(\\d+)/:page(weigh-in|results|mat|poomsae|athletes|
   if (!competition || (req.user.role === 'official' && competition.status !== 'closed')) return notFound(res);
   // An official account works only its own competitions, and only the pages its ticks allow.
   if (req.user.role === 'official') {
-    const needs = officialPermissionFor(req.params.page, req.method, req.originalUrl);
+    const needs = officialPermissionFor(req.params.page, req.method, req.baseUrl + req.path);
     if (!req.user.works(competition.id) || !needs.some((permission) => req.user.can(permission))) {
       return res.status(403).render('error', {
         title: 'Not allowed',
@@ -116,6 +116,7 @@ function officialPermissionFor(page, method, url) {
   if (page === 'calls') return ['calls'];
   if (page === 'athletes') return Object.keys(OFFICIAL_PERMISSIONS);
   if (page === 'results') return method === 'GET' ? ['results', 'poomsae_scoring'] : ['results'];
+  // url is the path alone: a query string must not choose the permission.
   if (page === 'poomsae') return /\/poomsae\/judge\//.test(url) ? ['poomsae_judge'] : ['poomsae_scoring'];
   return [];
 }

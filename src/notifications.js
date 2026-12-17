@@ -81,6 +81,15 @@ function sendEmailConfirmation(ctx, email, token) {
   })).then(([sent]) => sent);
 }
 
+// Someone signed up with an email that already has an account. Sign-up answers alike either
+// way, so it can't be used to find out who has one; the owner hears about it here instead.
+function notifyAccountExists(ctx, email) {
+  return sendEach(ctx, [personByEmail(ctx.db, email)], (t) => ({
+    subject: t('You already have an account'),
+    text: `${t('Someone tried to make a new account with this email, but you already have one. Log in at {login}, or choose a new password at {reset}.', { login: `${ctx.publicUrl}/login`, reset: `${ctx.publicUrl}/forgot-password` })}\n\n${t("If you didn't create an account, you can ignore this email.")}`,
+  })).then(([sent]) => sent);
+}
+
 // An admin logged in from a browser their account hasn't used before.
 function notifyNewDevice(ctx, email, device) {
   return sendEach(ctx, [personByEmail(ctx.db, email)], (t, locale) => ({
@@ -455,6 +464,7 @@ async function emailBackup(ctx, dir, backup) {
 }
 
 module.exports = {
+  notifyAccountExists,
   notifyAccountDeleted,
   personByEmail,
   notifyCalled,

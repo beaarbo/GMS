@@ -39,7 +39,10 @@ function trustProxySetting(production) {
   if (value === 'false' || value === '0') return false;
   if (/^\d+$/.test(value)) return Number(value);
   if (value === 'true') return 1;
-  return production || Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_ENVIRONMENT_NAME) ? 1 : false;
+  if (process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_ENVIRONMENT_NAME) return 1;
+  // Elsewhere the proxy (a Cloudflare Tunnel) runs on this machine: only its own connections may
+  // say who the visitor is, so one that reaches the port from the network can't fake its address.
+  return production ? 'loopback' : false;
 }
 
 async function main() {

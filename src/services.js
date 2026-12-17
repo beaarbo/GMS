@@ -649,6 +649,12 @@ function clearCardCheck(db, fighterId) {
 // once its bout list is drawn, as approvals are locked then. Returns the competitions
 // reopened ({ id, name, count }), and locked: names of competitions whose drawn bout
 // list keeps a card rejection as it is.
+// A new login email: reset links sent to the old address stop working.
+function setUserEmail(db, userId, email) {
+  db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, userId);
+  db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
+}
+
 function reopenCardRejections(db, fighterId) {
   const upcoming = `c.status != 'draft' AND (SELECT MAX(event_date) FROM competition_dates d WHERE d.competition_id = c.id) >= date('now', 'localtime')`;
   const kyorugi = db.prepare(
@@ -656,11 +662,15 @@ function reopenCardRejections(db, fighterId) {
      WHERE r.fighter_id = ? AND r.status = 'rejected' AND r.card_problem = 1 AND ${upcoming}
        AND NOT EXISTS (SELECT 1 FROM bouts b WHERE b.competition_id = c.id)`
   ).all(fighterId);
-  const poomsae = db.prepare(
-    `SELECT e.id, c.id AS competition_id, c.name FROM poomsae_entries e JOIN competitions c ON c.id = e.competition_id
+  // Like kyorugi once drawn, a poomsae division with a list, a score or a bracket stays as it is.
+  const poomsaeLocked = (e) => hasPoomsaeBracket(db, e.competition_id, poomsaeKey(e))
+    || db.prepare('SELECT * FROM poomsae_entries WHERE competition_id = ? AND (score IS NOT NULL OR perform_order IS NOT NULL)').all(e.competition_id)
+      .some((other) => poomsaeKey(other) === poomsaeKey(e));
+  const [poomsae, poomsaeHeld] = db.prepare(
+    `SELECT e.*, c.name FROM poomsae_entries e JOIN competitions c ON c.id = e.competition_id
      WHERE e.status = 'rejected' AND e.card_problem = 1 AND ${upcoming}
        AND e.id IN (SELECT entry_id FROM poomsae_members WHERE fighter_id = ?)`
-  ).all(fighterId);
+  ).all(fighterId).reduce(([open, held], e) => (poomsaeLocked(e) ? [open, [...held, e]] : [[...open, e], held]), [[], []]);
   const reopened = new Map();
   db.transaction(() => {
     kyorugi.forEach((r) => db.prepare("UPDATE registrations SET status = 'pending', review_note = '', reviewed_at = NULL, card_problem = 0 WHERE id = ?").run(r.id));
@@ -676,6 +686,7 @@ function reopenCardRejections(db, fighterId) {
      WHERE r.fighter_id = ? AND r.status = 'rejected' AND r.card_problem = 1 AND ${upcoming}
        AND EXISTS (SELECT 1 FROM bouts b WHERE b.competition_id = c.id)`
   ).all(fighterId).map((c) => c.name);
+  poomsaeHeld.forEach((e) => { if (!locked.includes(e.name)) locked.push(e.name); });
   return { reopened: [...reopened.values()], locked };
 }
 
@@ -3738,6 +3749,7 @@ function cleanUpOldAthletes(db, years) {
 const cleanUpActivityLog = (db, months) => db.prepare("DELETE FROM activity_log WHERE at < datetime('now', ?)").run(`-${Number(months)} months`).changes;
 
 module.exports = {
+  setUserEmail,
   cleanUpOldAthletes, cleanUpActivityLog,
   DESCRIPTION_TEMPLATE,
   describedCompetition,

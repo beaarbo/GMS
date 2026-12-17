@@ -2,11 +2,10 @@
 // coaches, their club.
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const rateLimit = require('express-rate-limit');
-const { applyToClub, deleteCoachAccount, PASSWORD_COST } = require('../services');
+const { applyToClub, deleteCoachAccount, setUserEmail, PASSWORD_COST } = require('../services');
 const { notifyAdminsOfApplication, notifyAccountChange, sendEmailConfirmation, notifyAccountDeleted, personByEmail, EMAIL_KINDS } = require('../notifications');
 const { newSecret, verifyCode, otpauthUrl, groupSecret, newRecoveryCodes, hashRecoveryCode } = require('../totp');
-const { clean, passwordError, wrap, homeFor, mustConfirmEmail } = require('./helpers');
+const { clean, passwordError, wrap, homeFor, mustConfirmEmail, passwordCheckLimiter } = require('./helpers');
 const { listSessions, endSessions, deviceText, createEmailConfirmation } = require('../logins');
 
 const router = express.Router();
@@ -15,21 +14,6 @@ router.use((req, res, next) => {
   if (req.user) return next();
   req.flash('error', 'Please log in to continue.');
   return res.redirect('/login');
-});
-
-// Wrong current passwords count against this, so it can't be used to guess one.
-const passwordCheckLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  handler: (req, res) => {
-    res.status(429).render('error', {
-      title: 'Too many attempts',
-      message: 'Too many attempts. Please wait 15 minutes and try again.',
-    });
-  },
 });
 
 // The email kinds this person's role receives.
@@ -118,7 +102,8 @@ router.post(
     // A coach's new address needs confirming too, or signing up with one's own and then
     // changing it would get round that.
     const unconfirmed = req.user.role === 'coach' && !req.user.club_admin && Boolean(notify.mailer.configured);
-    db.prepare('UPDATE users SET email = ?, email_unconfirmed = ? WHERE id = ?').run(email, unconfirmed ? 1 : 0, req.user.id);
+    setUserEmail(db, req.user.id, email);
+    db.prepare('UPDATE users SET email_unconfirmed = ? WHERE id = ?').run(unconfirmed ? 1 : 0, req.user.id);
     if (unconfirmed) sendEmailConfirmation(notify, email, createEmailConfirmation(db, req.user.id, { force: true }));
     req.logActivity('account.email_changed', `Changed their email from ${oldEmail} to ${email}`);
     // Tells the old address, so someone who took over the account can't hide it.

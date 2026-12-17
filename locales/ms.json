@@ -2945,5 +2945,9 @@
   "Nothing was imported: tick the box to confirm you have consent for every athlete, then upload the sheet again.": "Tiada yang diimport: tandakan kotak untuk mengesahkan persetujuan bagi setiap atlet, kemudian muat naik helaian semula.",
   "Enter a valid email for the data protection officer, or leave it blank.": "Masukkan e-mel sah untuk pegawai perlindungan data, atau biarkan kosong.",
   "Keep athletes from 1 to 20 years after their last competition, or leave it blank to keep them.": "Simpan atlet 1 hingga 20 tahun selepas pertandingan terakhir, atau biarkan kosong untuk menyimpannya.",
-  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "Simpan log aktiviti 1 hingga 120 bulan, atau biarkan kosong untuk menyimpannya."
+  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "Simpan log aktiviti 1 hingga 120 bulan, atau biarkan kosong untuk menyimpannya.",
+  "You already have an account": "Anda sudah mempunyai akaun",
+  "Someone tried to make a new account with this email, but you already have one. Log in at {login}, or choose a new password at {reset}.": "Seseorang cuba membuat akaun baharu dengan e-mel ini, tetapi anda sudah mempunyai akaun. Log masuk di {login}, atau pilih kata laluan baharu di {reset}.",
+  "We sent an email to {email}. Open the link in it to finish signing up.": "Kami telah menghantar e-mel ke {email}. Buka pautan di dalamnya untuk melengkapkan pendaftaran.",
+  "Only the club's main account can change the affiliate email.": "Hanya akaun utama kelab boleh menukar e-mel gabungan."
 }

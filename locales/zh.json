@@ -2945,5 +2945,9 @@
   "Nothing was imported: tick the box to confirm you have consent for every athlete, then upload the sheet again.": "未导入任何内容：请勾选确认已获得每位运动员的同意，然后重新上传表格。",
   "Enter a valid email for the data protection officer, or leave it blank.": "请输入有效的数据保护官邮箱，或留空。",
   "Keep athletes from 1 to 20 years after their last competition, or leave it blank to keep them.": "运动员在最后一次比赛后保留 1 至 20 年，或留空以一直保留。",
-  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "活动日志保留 1 至 120 个月，或留空以一直保留。"
+  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "活动日志保留 1 至 120 个月，或留空以一直保留。",
+  "You already have an account": "您已有账户",
+  "Someone tried to make a new account with this email, but you already have one. Log in at {login}, or choose a new password at {reset}.": "有人尝试用此电子邮件创建新账户，但您已有账户。请在 {login} 登录，或在 {reset} 设置新密码。",
+  "We sent an email to {email}. Open the link in it to finish signing up.": "我们已向 {email} 发送了一封邮件。打开其中的链接以完成注册。",
+  "Only the club's main account can change the affiliate email.": "只有俱乐部的主账户可以更改附属电子邮件。"
 }

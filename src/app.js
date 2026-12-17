@@ -312,13 +312,24 @@ function createApp({
       cleanUp: true,
     });
   }
+  // Who may send each upload, checked before a byte is read, so nobody else can make the
+  // server hold or write a big body. The routes check again, more closely.
+  const mayUpload = (user, path) => {
+    if (!user) return false;
+    if (path.startsWith('/club/')) return user.role === 'coach' && Boolean(user.club_id);
+    if (path === '/admin/backups/upload') return user.role === 'admin' && Boolean(user.owner);
+    if (/^\/admin\/competitions\/\d+\//.test(path)) return ['admin', 'organiser'].includes(user.role);
+    return user.role === 'admin';
+  };
   app.use((req, res, next) => {
     if (req.method !== 'POST' || !req.session.userId || !req.is('multipart/form-data')) return next();
     const upload = uploads.find((u) => u.path.test(req.path));
     if (!upload) return next();
-    // Too big as a whole: read it through without keeping it, then say so. Nothing is
-    // saved, so this needs no CSRF check.
-    if (upload.maxRequest && Number(req.headers['content-length']) > upload.maxRequest) {
+    // Not theirs to send: left unread, so the CSRF check below refuses it.
+    if (!mayUpload(db.prepare('SELECT role, owner, club_id FROM users WHERE id = ?').get(req.session.userId), req.path)) return next();
+    // Too big as a whole, or of no stated size (chunked): read it through without keeping
+    // it, then say so. Nothing is saved, so this needs no CSRF check.
+    if (upload.maxRequest && !(Number(req.headers['content-length']) <= upload.maxRequest)) {
       req.session.flash = [...(req.session.flash || []), { type: 'error', text: `That's too much at once. Save at most ${BATCH_UPLOAD_FILES} files (${BATCH_UPLOAD_BYTES / 1024 / 1024} MB) at a time.` }];
       req.on('end', () => res.redirect(upload.back));
       req.resume();

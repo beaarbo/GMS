@@ -30,7 +30,7 @@
         </form>
       <% } %>
     <% }) %>
-    <form method="post" action="<%= base %>/call" class="inline-form"<%- s.warnings + 1 >= WARNINGS_TO_DISQUALIFY ? ` data-confirm="A ${WARNINGS_TO_DISQUALIFY}nd warning disqualifies ${p.name}. Give it?"` : '' %>>
+    <form method="post" action="<%= base %>/call" class="inline-form"<% if (s.warnings + 1 >= WARNINGS_TO_DISQUALIFY) { %> data-confirm="A <%= WARNINGS_TO_DISQUALIFY %>nd warning disqualifies <%= p.name %>. Give it?"<% } %>>
       <%- back %><input type="hidden" name="warning" value="1">
       <button class="btn secondary small" type="submit"><%= t('Warning (kyeong-go)') %></button>
     </form>

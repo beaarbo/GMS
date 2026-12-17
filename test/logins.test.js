@@ -216,32 +216,46 @@ test('two-step login needs the password to set up, and only the main admin turns
   assert.ok(!has(two));
 });
 
-test('a coach who signs up confirms their email before applying to a club', async () => {
+test('a coach who signs up confirms their email by its link, and sign-up never says who has an account', async () => {
   const { db, sent, app } = await setup();
   const clubId = createClub(db, { name: 'Tigers' });
   const coach = request.agent(app);
   const details = { full_name: 'Cara', phone: '1', email: 'cara@test.test', password: PASSWORD };
-  assert.equal((await post(coach, '/register', details, '/register')).status, 302);
+  const signedUp = await post(coach, '/register', details, '/register');
+  assert.equal(signedUp.status, 200);
+  assert.match(signedUp.text, /We sent an email to cara@test\.test/);
   const linkIn = (m) => m.text.match(/\/confirm-email\/[0-9a-f]{64}/)[0];
   assert.equal(sent[0].to, 'cara@test.test');
   const first = linkIn(sent[0]);
+  assert.equal((await coach.get('/coach')).status, 302, 'not logged in before confirming');
 
-  assert.match((await coach.get('/coach')).text, /Confirm your email before you apply/);
+  // The same address again gets the same answer; its owner is told, once an hour.
+  const again = await post(request.agent(app), '/register', { ...details, full_name: 'Someone' }, '/register');
+  assert.equal(again.status, 200);
+  assert.match(again.text, /We sent an email to cara@test\.test/);
+  await post(request.agent(app), '/register', { ...details, full_name: 'Someone' }, '/register');
+  assert.equal(sent.filter((m) => m.subject === 'You already have an account' && m.to === 'cara@test.test').length, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE email = 'cara@test.test'").get().n, 1);
+
+  // Opening the link alone (a mail scanner) confirms nothing; its button logs the new coach in.
+  assert.match((await request(app).get(first)).text, /cara@test\.test/);
+  assert.equal(db.prepare("SELECT email_unconfirmed FROM users WHERE email = 'cara@test.test'").get().email_unconfirmed, 1);
+  assert.equal((await post(coach, first, {}, first)).headers.location, '/coach');
   const applied = () => db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n;
+
+  // A new address needs confirming before applying, and gets its own link.
+  await post(coach, '/account/email', { email: 'cara2@test.test', current_password: PASSWORD }, '/account');
+  assert.match((await coach.get('/coach')).text, /Confirm your email before you apply/);
   await post(coach, '/coach/apply', { club_id: clubId }, '/coach');
   await post(coach, '/account/club', { club_id: clubId }, '/account');
   assert.equal(applied(), 0);
-  await post(coach, '/account/confirm-email', {}, '/coach');
-  assert.equal(sent.length, 1, 'not twice within a minute');
-
-  // A new address gets its own link, and the old one stops working.
-  await post(coach, '/account/email', { email: 'cara2@test.test', current_password: PASSWORD }, '/account');
   const second = linkIn(sent.find((m) => m.to === 'cara2@test.test' && /confirm-email/.test(m.text)));
+  const before = sent.length;
+  await post(coach, '/account/confirm-email', {}, '/coach');
+  assert.equal(sent.length, before, 'not twice within a minute');
   assert.equal((await request(app).get(first)).status, 400);
-  // Opening the link alone (a mail scanner) confirms nothing.
+  // Someone who has logged in before isn't logged in by a link.
   const visitor = request.agent(app);
-  assert.match((await visitor.get(second)).text, /cara2@test\.test/);
-  assert.equal(db.prepare("SELECT email_unconfirmed FROM users WHERE email = 'cara2@test.test'").get().email_unconfirmed, 1);
   assert.equal((await post(visitor, second, {}, second)).headers.location, '/login');
   await post(coach, '/coach/apply', { club_id: clubId }, '/coach');
   assert.equal(applied(), 1);

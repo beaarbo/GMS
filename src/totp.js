@@ -41,11 +41,17 @@ function currentCode(secret, now = Date.now()) {
 }
 
 // Accepts the code for now or 30 seconds either side, for a phone clock that's slightly off.
-function verifyCode(secret, code, now = Date.now()) {
+// Returns the time step the code belongs to, or null; a login keeps it so no code works twice.
+function codeStep(secret, code, now = Date.now()) {
   const given = String(code || '').replace(/\s/g, '');
-  if (!secret || !/^\d{6}$/.test(given)) return false;
+  if (!secret || !/^\d{6}$/.test(given)) return null;
   const counter = Math.floor(now / 1000 / STEP_SECONDS);
-  return [-1, 0, 1].some((drift) => crypto.timingSafeEqual(Buffer.from(codeAt(secret, counter + drift)), Buffer.from(given)));
+  const drift = [-1, 0, 1].find((d) => crypto.timingSafeEqual(Buffer.from(codeAt(secret, counter + d)), Buffer.from(given)));
+  return drift === undefined ? null : counter + drift;
+}
+
+function verifyCode(secret, code, now = Date.now()) {
+  return codeStep(secret, code, now) !== null;
 }
 
 // The link an authenticator app reads, for apps that accept a pasted link.
@@ -71,4 +77,4 @@ function hashRecoveryCode(code) {
   return crypto.createHash('sha256').update(String(code).trim().toLowerCase().replace(/[^0-9a-f]/g, '')).digest('hex');
 }
 
-module.exports = { newSecret, currentCode, verifyCode, otpauthUrl, groupSecret, newRecoveryCodes, hashRecoveryCode };
+module.exports = { codeStep, newSecret, currentCode, verifyCode, otpauthUrl, groupSecret, newRecoveryCodes, hashRecoveryCode };

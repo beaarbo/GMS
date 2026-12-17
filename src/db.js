@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS users (
   -- Two-step login: the authenticator secret, and hashes of one-time recovery codes.
   totp_secret TEXT,
   totp_recovery TEXT NOT NULL DEFAULT '[]',
+  totp_last_step INTEGER,
   -- The one main admin: only they add or remove other admins, and no one else can remove them.
   owner INTEGER NOT NULL DEFAULT 0,
   -- Set for a new sub-admin, whose emailed one-time password must be replaced at first login.
@@ -1325,6 +1326,15 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 51) migrateInviteNotices(db);
   if (db.pragma('user_version', { simple: true }) < 52) migrateClassesChecked(db);
   if (db.pragma('user_version', { simple: true }) < 53) migrateLessPersonalData(db);
+  if (db.pragma('user_version', { simple: true }) < 54) migrateTotpLastStep(db);
+}
+
+// v54: the last two-step code step each account used, so a code works only once.
+function migrateTotpLastStep(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'users', 'totp_last_step', 'INTEGER');
+    db.pragma('user_version = 54');
+  })();
 }
 
 // v50: which clubs may enter each competition. Existing ones stay open to every club.

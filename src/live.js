@@ -40,6 +40,7 @@ function createLiveUpdates() {
 // bout list PDF), shared until the competition changes and at most maxAgeMs.
 // get(key, build) returns the kept copy or calls build(keep), where keep(value)
 // stores it unless the competition changed meanwhile. Per app, in memory.
+const MAX_SHARED_COPIES = 100;
 function sharedCopies(app, competitionId, maxAgeMs) {
   const store = app.locals.sharedCopies || (app.locals.sharedCopies = new Map());
   let entry = store.get(competitionId);
@@ -57,7 +58,11 @@ function sharedCopies(app, competitionId, maxAgeMs) {
       if (hit && Date.now() - hit.at < maxAgeMs) return hit.value;
       const version = entry.version;
       return build((value) => {
-        if (entry.version === version) entry.items.set(key, { value, at: Date.now() });
+        if (entry.version !== version) return;
+        // Bounded, since a visitor chooses the address: the oldest copy goes first.
+        entry.items.delete(key);
+        if (entry.items.size >= MAX_SHARED_COPIES) entry.items.delete(entry.items.keys().next().value);
+        entry.items.set(key, { value, at: Date.now() });
       });
     },
   };

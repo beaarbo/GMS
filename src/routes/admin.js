@@ -1753,10 +1753,11 @@ router.get('/competitions/:id(\\d+)/paper-pack.pdf', (req, res) => {
   });
 });
 
-// Leading =, +, - or @ would run as a formula when the file is opened in a spreadsheet.
-function csvCell(value, { userText = false } = {}) {
+// Leading =, +, - or @ would run as a formula when the file is opened in a spreadsheet. Every
+// cell is guarded, since organisers type group and class names too; a plain "-54 kg" is left.
+function csvCell(value) {
   let text = String(value ?? '');
-  if (userText && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/^[=+@\t\r]/.test(text) || (/^-/.test(text) && !/^-[\d.]+\s*[a-z]*$/i.test(text))) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
 
@@ -1770,9 +1771,9 @@ router.get('/competitions/:id(\\d+)/export.csv', (req, res) => {
         csvCell(r.age_group),
         csvCell(r.belt_group),
         csvCell(r.weight_class),
-        csvCell(r.last_name, { userText: true }),
-        csvCell(r.first_name, { userText: true }),
-        csvCell(r.club_name, { userText: true }),
+        csvCell(r.last_name),
+        csvCell(r.first_name),
+        csvCell(r.club_name),
         csvCell(String(r.date_of_birth).slice(0, 4)),
         csvCell(r.age_at_event),
         csvCell(beltName(r.belt_rank)),
@@ -2151,7 +2152,7 @@ router.get('/activity.csv', (req, res) => {
   const filter = readActivityFilter(req.query);
   const entries = listActivity(db, filter, { limit: countActivity(db, filter), offset: 0 });
   const rows = entries.map((e) =>
-    [csvCell(e.at), csvCell(e.actor, { userText: true }), csvCell(e.action), csvCell(e.summary, { userText: true })].join(',')
+    [csvCell(e.at), csvCell(e.actor), csvCell(e.action), csvCell(e.summary)].join(',')
   );
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="activity-log.csv"');

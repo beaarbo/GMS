@@ -1,5 +1,6 @@
 const { DEFAULT_BELT_GROUPS, WT_KYORUGI_GROUPS, BELTS, GENDERS, readBirthYear } = require('../divisions');
 const { passwordError } = require('../passwords');
+const rateLimit = require('express-rate-limit');
 const { isBackground } = require('../logins');
 
 function clean(value, maxLength = 200) {
@@ -177,4 +178,21 @@ function readFighter(body) {
 const CONSENT_ERROR = 'Tick the box to confirm you have consent to add this athlete.';
 const consentGiven = (body) => body.consent === '1';
 
-module.exports = { CONSENT_ERROR, consentGiven, readFighter, readWhatsapp, clean, toArray, requireRole, organiserGate, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readBeltEvents, readPoomsaeAges };
+// Wrong current passwords count against this, so it can't be used to guess one. A route that
+// answers a wrong one with a redirect sets req.wrongPassword so it still counts.
+const passwordCheckLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => res.statusCode < 400 && !req.wrongPassword,
+  handler: (req, res) => {
+    res.status(429).render('error', {
+      title: 'Too many attempts',
+      message: 'Too many attempts. Please wait 15 minutes and try again.',
+    });
+  },
+});
+
+module.exports = { passwordCheckLimiter, CONSENT_ERROR, consentGiven, readFighter, readWhatsapp, clean, toArray, requireRole, organiserGate, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readBeltEvents, readPoomsaeAges };
