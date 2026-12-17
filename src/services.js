@@ -891,8 +891,7 @@ function hasEntryHistory(db, fighterId) {
 // Saves the athlete form. Returns true when the new belt needs the other kind of
 // document, so the old one was deleted.
 function updateFighter(db, fighter, saved) {
-  // Same birth year: keep the stored date (older athletes have a whole one), so nothing changes.
-  const values = { ...saved, date_of_birth: String(saved.date_of_birth).slice(0, 4) === String(fighter.date_of_birth).slice(0, 4) ? fighter.date_of_birth : saved.date_of_birth };
+  const values = saved;
   db.prepare(
     `UPDATE fighters SET first_name = @first_name, last_name = @last_name, gender = @gender,
        date_of_birth = @date_of_birth, belt_rank = @belt_rank WHERE id = @id`
@@ -3716,7 +3715,30 @@ function cleanUpDocuments(db, days) {
   ).run({ cutoff }).changes;
 }
 
+// PDPA time limits, run hourly by server.js. Athletes nobody has entered for `years` (and added
+// at least that long ago) go the way Remove sends them: archived with their card and photo
+// deleted when they have results, else deleted. Returns how many.
+function cleanUpOldAthletes(db, years) {
+  const cutoff = `-${Number(years)} years`;
+  const stale = db.prepare(
+    `SELECT f.id FROM fighters f
+     WHERE f.archived_at IS NULL AND f.created_at < datetime('now', @cutoff)
+       AND f.id NOT IN (
+         SELECT x.fighter_id FROM (
+           SELECT fighter_id, competition_id FROM registrations
+           UNION SELECT m.fighter_id, e.competition_id FROM poomsae_members m JOIN poomsae_entries e ON e.id = m.entry_id
+         ) x
+         WHERE COALESCE((SELECT MAX(d.event_date) FROM competition_dates d WHERE d.competition_id = x.competition_id), '9999') >= date('now', @cutoff)
+       )`
+  ).all({ cutoff });
+  return stale.filter((f) => removeFighter(db, f.id) !== 'active').length;
+}
+
+// Activity log entries (logins included) older than `months`.
+const cleanUpActivityLog = (db, months) => db.prepare("DELETE FROM activity_log WHERE at < datetime('now', ?)").run(`-${Number(months)} months`).changes;
+
 module.exports = {
+  cleanUpOldAthletes, cleanUpActivityLog,
   DESCRIPTION_TEMPLATE,
   describedCompetition,
   savePssSettings,

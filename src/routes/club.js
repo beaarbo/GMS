@@ -46,7 +46,7 @@ const { documentLabel, documentTypeFor, acceptedDocument, acceptedDocumentText, 
 const { sheet, sendXlsx } = require('../exports');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const bcrypt = require('bcryptjs');
-const { clean, toArray, requireRole, notFound, wrap, readWhatsapp, readFighter } = require('./helpers');
+const { clean, toArray, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_ERROR, consentGiven } = require('./helpers');
 const { COLUMNS, MAX_IMPORT_ROWS, ImportError, readRows, previewImport, duplicateKey, templateXlsx, templateCsv } = require('../athleteImport');
 
 const router = express.Router();
@@ -98,6 +98,7 @@ router.get('/fighters/new', (req, res) => newFighterPage(req, res, { back: req.q
 router.post('/fighters', (req, res) => {
   const { db } = req.app.locals;
   const { values, errors } = readFighter(req.body);
+  if (!consentGiven(req.body)) errors.push(CONSENT_ERROR);
   const file = (field) => ((req.files || {})[field] || [])[0];
   const [card, photo] = [file('document'), file('photo')];
   if (req.uploadError) errors.push(req.uploadError);
@@ -109,7 +110,7 @@ router.post('/fighters', (req, res) => {
   const duplicate = errors.length === 0 && !req.body.duplicate_ok && clubAthletes(req).some((a) => duplicateKey(a) === duplicateKey(values));
   if (errors.length > 0 || duplicate) {
     if (card || photo) errors.push('Choose the card and photo again before saving: they were not kept.');
-    return newFighterPage(req, res, { status: 400, fighter: values, errors, duplicate, back: req.body.back });
+    return newFighterPage(req, res, { status: 400, fighter: { ...values, consent: req.body.consent }, errors, duplicate, back: req.body.back });
   }
 
   const name = `${values.first_name} ${values.last_name}`;
@@ -117,10 +118,10 @@ router.post('/fighters', (req, res) => {
   db.transaction(() => {
     const { lastInsertRowid: id } = db
       .prepare(
-        `INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank)
-         VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank)`
+        `INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank, consent_at, consent_by)
+         VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank, datetime('now'), @consent_by)`
       )
-      .run({ ...values, club_id: req.user.club_id });
+      .run({ ...values, club_id: req.user.club_id, consent_by: req.user.id });
     if (card) saveFighterDocument(db, { id, belt_rank: values.belt_rank }, { data: card.buffer, contentType: acceptedDocument(card.buffer, req.site.documentTypes).contentType, userId: req.user.id });
     if (photo) saveFighterPhoto(db, id, { data: photo.buffer, contentType: detectPhotoType(photo.buffer).contentType, userId: req.user.id });
   })();
@@ -313,6 +314,10 @@ router.post('/fighters/import/confirm', (req, res) => {
     req.flash('error', 'Nothing was imported. Upload the sheet again.');
     return res.redirect('/club/fighters/import');
   }
+  if (!consentGiven(req.body)) {
+    req.flash('error', 'Nothing was imported: tick the box to confirm you have consent for every athlete, then upload the sheet again.');
+    return res.redirect('/club/fighters/import');
+  }
   const rows = [
     COLUMNS.map((c) => c.title),
     ...submitted.map((a) => [a && a.first_name, a && a.last_name, a && a.gender, a && a.date_of_birth, a && beltName(a.belt_rank)].map((v) => (typeof v === 'string' ? v : ''))),
@@ -324,10 +329,10 @@ router.post('/fighters/import/confirm', (req, res) => {
     ready = [];
   }
   const insert = db.prepare(
-    `INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank)
-     VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank)`
+    `INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank, consent_at, consent_by)
+     VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank, datetime('now'), @consent_by)`
   );
-  db.transaction(() => ready.forEach((athlete) => insert.run({ ...athlete, club_id: req.user.club_id })))();
+  db.transaction(() => ready.forEach((athlete) => insert.run({ ...athlete, club_id: req.user.club_id, consent_by: req.user.id })))();
 
   const skipped = submitted.length - ready.length;
   if (ready.length === 0) {

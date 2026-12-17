@@ -2930,5 +2930,20 @@
   "Change age groups, classes and belts": "Ubah kumpulan umur, kelas dan tali pinggang",
   "When and where": "Bila dan di mana",
   "Times are estimates: come early and listen for calls.": "Masa adalah anggaran: datang awal dan dengar panggilan.",
-  "Club and weight class": "Kelab dan kelas berat"
+  "Club and weight class": "Kelab dan kelas berat",
+  "Checked hourly. Athletes with results stay in them by name; their card and photo are deleted. The rest are deleted.": "Disemak setiap jam. Atlet yang ada keputusan kekal dengan nama dalam keputusan itu; kad dan foto mereka dipadam. Yang lain dipadam.",
+  "Data protection email": "E-mel perlindungan data",
+  "Data protection officer": "Pegawai perlindungan data",
+  "I have consent from each of these athletes, or from a parent or guardian for those under 18, to add their details.": "Saya mendapat persetujuan setiap atlet ini, atau ibu bapa atau penjaga bagi yang bawah 18 tahun, untuk menambah butiran mereka.",
+  "I have consent from this athlete, or from a parent or guardian if they are under 18, to add their details.": "Saya mendapat persetujuan atlet ini, atau ibu bapa atau penjaga jika bawah 18 tahun, untuk menambah butirannya.",
+  "Includes login records. Older entries are deleted hourly.": "Termasuk rekod log masuk. Entri lebih lama dipadam setiap jam.",
+  "Keep it": "Simpan",
+  "Keep the activity log for (months)": "Simpan log aktiviti selama (bulan)",
+  "Remove athletes not entered for (years)": "Buang atlet yang tidak didaftarkan selama (tahun)",
+  "The PDPA needs someone people can contact about their personal data. Shown on the Privacy page; blank uses the contact email.": "PDPA memerlukan seseorang yang boleh dihubungi tentang data peribadi. Dipaparkan di halaman Privasi; jika kosong, e-mel hubungan digunakan.",
+  "Tick the box to confirm you have consent to add this athlete.": "Tandakan kotak untuk mengesahkan anda mendapat persetujuan menambah atlet ini.",
+  "Nothing was imported: tick the box to confirm you have consent for every athlete, then upload the sheet again.": "Tiada yang diimport: tandakan kotak untuk mengesahkan persetujuan bagi setiap atlet, kemudian muat naik helaian semula.",
+  "Enter a valid email for the data protection officer, or leave it blank.": "Masukkan e-mel sah untuk pegawai perlindungan data, atau biarkan kosong.",
+  "Keep athletes from 1 to 20 years after their last competition, or leave it blank to keep them.": "Simpan atlet 1 hingga 20 tahun selepas pertandingan terakhir, atau biarkan kosong untuk menyimpannya.",
+  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "Simpan log aktiviti 1 hingga 120 bulan, atau biarkan kosong untuk menyimpannya."
 }

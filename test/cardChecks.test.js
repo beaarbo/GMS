@@ -39,7 +39,7 @@ async function setup() {
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
   const add = (first) => {
     const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(
-      db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+      db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Lee', 'F', ?, 7)").run(clubId, first, `${YEAR - 16}-01-01`).lastInsertRowid
     );
     saveFighterDocument(db, fighter, { data: CARD_PNG, contentType: 'image/png' });
     return fighter;

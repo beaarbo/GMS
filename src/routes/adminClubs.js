@@ -2,7 +2,7 @@
 const express = require('express');
 const { createClub, createClubAdmin, resetClubAdminPassword, saveClubIcon, approveApplication, rejectApplication, removeCoach, hasActiveRegistration, hasEntryHistory, updateFighter, removeFighter } = require('../services');
 const { notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved, sendClubAccountInvite } = require('../notifications');
-const { clean, requireRole, notFound, wrap, readWhatsapp, readFighter } = require('./helpers');
+const { clean, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_ERROR, consentGiven } = require('./helpers');
 const { COUNTRY_OPTIONS, readCountry } = require('../countries');
 const { readSchoolLevels, schoolLevelsText } = require('../entryRule');
 const { detectIconType } = require('../documents');
@@ -223,11 +223,12 @@ router.post('/:id(\\d+)/athletes', (req, res) => {
   const club = clubOf(req);
   if (!club) return notFound(res);
   const { values, errors } = readFighter(req.body);
-  if (errors.length > 0) return athleteForm(res, club, values, { errors, status: 400 });
+  if (!consentGiven(req.body)) errors.push(CONSENT_ERROR);
+  if (errors.length > 0) return athleteForm(res, club, { ...values, consent: req.body.consent }, { errors, status: 400 });
   req.app.locals.db.prepare(
-    `INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank)
-     VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank)`
-  ).run({ ...values, club_id: club.id });
+    `INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank, consent_at, consent_by)
+     VALUES (@club_id, @first_name, @last_name, @gender, @date_of_birth, @belt_rank, datetime('now'), @consent_by)`
+  ).run({ ...values, club_id: club.id, consent_by: req.user.id });
   req.logActivity('athlete.added', `Added ${values.first_name} ${values.last_name} to ${club.name}`);
   req.flash('success', req.t('{first_name} {last_name} added. The club uploads their card from its Athletes page.', { first_name: (values.first_name), last_name: (values.last_name) }));
   return res.redirect(athletesPath(club));

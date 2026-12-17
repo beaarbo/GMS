@@ -173,4 +173,8 @@ function readFighter(body) {
   return { values, errors };
 }
 
-module.exports = { readFighter, readWhatsapp, clean, toArray, requireRole, organiserGate, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readBeltEvents, readPoomsaeAges };
+// PDPA: a new athlete needs the coach's word that the athlete, or a parent for a child, agreed.
+const CONSENT_ERROR = 'Tick the box to confirm you have consent to add this athlete.';
+const consentGiven = (body) => body.consent === '1';
+
+module.exports = { CONSENT_ERROR, consentGiven, readFighter, readWhatsapp, clean, toArray, requireRole, organiserGate, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readBeltEvents, readPoomsaeAges };

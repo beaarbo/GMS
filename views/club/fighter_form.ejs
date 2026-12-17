@@ -59,6 +59,9 @@
         <label class="check"><input type="checkbox" name="duplicate_ok" value="1"> <%= t('This is a different athlete: add them anyway') %></label>
       </div>
     <% } %>
+    <% if (!fighter.id) { %>
+      <label class="check"><input type="checkbox" name="consent" value="1" required <%= fighter.consent === '1' ? 'checked' : '' %>> <%= t('I have consent from this athlete, or from a parent or guardian if they are under 18, to add their details.') %> <a href="/privacy"><%= t('Privacy notice') %></a></label>
+    <% } %>
     <p class="hint"><%= t('Weight is entered for each competition, when you register the athlete.') %></p>
     <div class="actions">
       <button class="btn" type="submit"><%= t('Save athlete') %></button>

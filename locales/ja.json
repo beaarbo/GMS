@@ -2930,5 +2930,20 @@
   "Change age groups, classes and belts": "年齢グループ・階級・帯を変更",
   "When and where": "時間と場所",
   "Times are estimates: come early and listen for calls.": "時刻は目安です。早めに来て呼び出しに注意してください。",
-  "Club and weight class": "クラブと階級"
+  "Club and weight class": "クラブと階級",
+  "Checked hourly. Athletes with results stay in them by name; their card and photo are deleted. The rest are deleted.": "1時間ごとに確認します。結果がある選手は名前のみ結果に残り、カードと写真は削除されます。それ以外は削除されます。",
+  "Data protection email": "データ保護の連絡先メール",
+  "Data protection officer": "データ保護責任者",
+  "I have consent from each of these athletes, or from a parent or guardian for those under 18, to add their details.": "各選手（18歳未満は保護者）から情報を登録する同意を得ています。",
+  "I have consent from this athlete, or from a parent or guardian if they are under 18, to add their details.": "この選手（18歳未満の場合は保護者）から情報を登録する同意を得ています。",
+  "Includes login records. Older entries are deleted hourly.": "ログイン記録を含みます。古い記録は1時間ごとに削除されます。",
+  "Keep it": "保持する",
+  "Keep the activity log for (months)": "アクティビティログの保存期間（月）",
+  "Remove athletes not entered for (years)": "出場のない選手を削除するまで（年）",
+  "The PDPA needs someone people can contact about their personal data. Shown on the Privacy page; blank uses the contact email.": "PDPAでは個人データについて問い合わせできる担当者が必要です。プライバシーページに表示され、空欄なら連絡先メールを使います。",
+  "Tick the box to confirm you have consent to add this athlete.": "この選手を登録する同意を得ていることを確認するため、チェックを入れてください。",
+  "Nothing was imported: tick the box to confirm you have consent for every athlete, then upload the sheet again.": "取り込まれませんでした。全選手の同意を得ていることにチェックを入れ、もう一度シートをアップロードしてください。",
+  "Enter a valid email for the data protection officer, or leave it blank.": "データ保護責任者の有効なメールを入力するか、空欄にしてください。",
+  "Keep athletes from 1 to 20 years after their last competition, or leave it blank to keep them.": "最後の大会から1〜20年保存するか、空欄で保存し続けてください。",
+  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "アクティビティログを1〜120か月保存するか、空欄で保存し続けてください。"
 }

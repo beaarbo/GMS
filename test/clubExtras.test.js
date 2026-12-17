@@ -173,7 +173,7 @@ test('coaches remove athletes (archived once they have entries), and admins mana
   const page = `/admin/clubs/${clubId}/athletes`;
   assert.match((await admin.get(page)).text, /Bea[\s\S]*Edit/);
   assert.doesNotMatch((await admin.get(page)).text, /Ada/);
-  await admin.post(page).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Cai', last_name: 'Lim', gender: 'M', date_of_birth: '2011-02-03', belt_rank: '5' });
+  await admin.post(page).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Cai', last_name: 'Lim', gender: 'M', date_of_birth: '2011-02-03', belt_rank: '5', consent: '1' });
   const cai = db.prepare("SELECT * FROM fighters WHERE first_name = 'Cai'").get();
   assert.equal(cai.club_id, clubId);
   await admin.post(`${page}/${unused}`).type('form').send({ _csrf: await csrfOf(admin, page), first_name: 'Bella', last_name: 'Tan', gender: 'F', birth_year: '2013', belt_rank: '4' });

@@ -2930,5 +2930,20 @@
   "Change age groups, classes and belts": "更改年龄组、级别和腰带",
   "When and where": "时间和地点",
   "Times are estimates: come early and listen for calls.": "时间为预计：请提早到场并留意广播。",
-  "Club and weight class": "俱乐部和体重级别"
+  "Club and weight class": "俱乐部和体重级别",
+  "Checked hourly. Athletes with results stay in them by name; their card and photo are deleted. The rest are deleted.": "每小时检查一次。有成绩的运动员会以姓名保留在成绩中，其证件和照片会被删除；其他运动员会被删除。",
+  "Data protection email": "数据保护邮箱",
+  "Data protection officer": "数据保护官",
+  "I have consent from each of these athletes, or from a parent or guardian for those under 18, to add their details.": "我已获得每位运动员（未满18岁者为其父母或监护人）的同意，可以添加他们的资料。",
+  "I have consent from this athlete, or from a parent or guardian if they are under 18, to add their details.": "我已获得该运动员（未满18岁则为其父母或监护人）的同意，可以添加其资料。",
+  "Includes login records. Older entries are deleted hourly.": "包括登录记录。较旧的记录每小时删除。",
+  "Keep it": "保留",
+  "Keep the activity log for (months)": "活动日志保留时长（月）",
+  "Remove athletes not entered for (years)": "移除未参赛超过（年）的运动员",
+  "The PDPA needs someone people can contact about their personal data. Shown on the Privacy page; blank uses the contact email.": "PDPA 要求有人负责回应个人数据方面的询问。显示在隐私页面；留空则使用联系邮箱。",
+  "Tick the box to confirm you have consent to add this athlete.": "请勾选以确认您已获得添加该运动员的同意。",
+  "Nothing was imported: tick the box to confirm you have consent for every athlete, then upload the sheet again.": "未导入任何内容：请勾选确认已获得每位运动员的同意，然后重新上传表格。",
+  "Enter a valid email for the data protection officer, or leave it blank.": "请输入有效的数据保护官邮箱，或留空。",
+  "Keep athletes from 1 to 20 years after their last competition, or leave it blank to keep them.": "运动员在最后一次比赛后保留 1 至 20 年，或留空以一直保留。",
+  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "活动日志保留 1 至 120 个月，或留空以一直保留。"
 }

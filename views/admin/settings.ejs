@@ -105,6 +105,29 @@
         <p class="hint"><%= t('Checked daily. A document goes once it\'s this old and the athlete\'s competitions ended at least this long ago. Coaches upload a new one for the next entry.') %></p>
       </div>
     </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="dpo_name"><%= t('Data protection officer') %> <span class="hint"><%= t('(optional)') %></span></label>
+        <input id="dpo_name" name="dpo_name" maxlength="80" value="<%= values.dpo_name %>">
+      </div>
+      <div class="field">
+        <label for="dpo_email"><%= t('Data protection email') %> <span class="hint"><%= t('(optional)') %></span></label>
+        <input id="dpo_email" name="dpo_email" type="email" maxlength="200" value="<%= values.dpo_email %>" placeholder="<%= values.contact_email %>">
+      </div>
+    </div>
+    <p class="hint"><%= t('The PDPA needs someone people can contact about their personal data. Shown on the Privacy page; blank uses the contact email.') %></p>
+    <div class="form-row">
+      <div class="field">
+        <label for="athlete_retention_years"><%= t('Remove athletes not entered for (years)') %> <span class="hint"><%= t('(optional)') %></span></label>
+        <input id="athlete_retention_years" name="athlete_retention_years" type="number" min="1" max="20" inputmode="numeric" value="<%= values.athlete_retention_years %>" placeholder="<%= t('Keep them') %>">
+        <p class="hint"><%= t('Checked hourly. Athletes with results stay in them by name; their card and photo are deleted. The rest are deleted.') %></p>
+      </div>
+      <div class="field">
+        <label for="log_retention_months"><%= t('Keep the activity log for (months)') %> <span class="hint"><%= t('(optional)') %></span></label>
+        <input id="log_retention_months" name="log_retention_months" type="number" min="1" max="120" inputmode="numeric" value="<%= values.log_retention_months %>" placeholder="<%= t('Keep it') %>">
+        <p class="hint"><%= t('Includes login records. Older entries are deleted hourly.') %></p>
+      </div>
+    </div>
     <div class="field">
       <label for="privacy_notice"><%= t('Privacy notice') %></label>
       <textarea id="privacy_notice" name="privacy_notice" rows="14" maxlength="20000"><%= values.privacy_notice || DEFAULT_PRIVACY_NOTICE %></textarea>

@@ -140,7 +140,7 @@ function sampleCard(fighter) {
     doc.fillColor('#1f2a44').font('Helvetica-Bold').fontSize(16).text(documentLabel(documentTypeFor(fighter.belt_rank)).toUpperCase(), 24, 30, { width, align: 'center' });
     doc.font('Helvetica').fontSize(8).fillColor('#a12020').text('SAMPLE FOR DEMONSTRATION ONLY: NOT A REAL CERTIFICATE', { width, align: 'center' });
     doc.moveDown(1.2).fillColor('#1f2a44');
-    [['Name', `${fighter.first_name} ${fighter.last_name}`], ['Date of birth', fighter.date_of_birth], ['Belt', beltName(fighter.belt_rank)], ['Number', `DEMO-${String(fighter.id).padStart(5, '0')}`]]
+    [['Name', `${fighter.first_name} ${fighter.last_name}`], ['Year of birth', String(fighter.date_of_birth).slice(0, 4)], ['Belt', beltName(fighter.belt_rank)], ['Number', `DEMO-${String(fighter.id).padStart(5, '0')}`]]
       .forEach(([label, value]) => {
         doc.font('Helvetica').fontSize(9).text(label, 40, doc.y, { continued: true, width }).font('Helvetica-Bold').fontSize(12).text(`   ${value}`);
         doc.moveDown(0.4);
@@ -218,7 +218,7 @@ async function createDemoCompetition(db) {
           turn += 1;
           const [first, last] = athleteName(club, cohort.gender, club.next[cohort.gender]++);
           const fighterId = db.prepare('INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, ?, ?, ?, ?)')
-            .run(club.id, first, last, cohort.gender, `${eventYear - cohort.age}-06-15`, cohort.belt).lastInsertRowid;
+            .run(club.id, first, last, cohort.gender, `${eventYear - cohort.age}-01-01`, cohort.belt).lastInsertRowid;
           const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(fighterId);
           saveFighterDocument(db, fighter, { data: DOCUMENT, contentType: 'image/png' });
           const weightClass = findWeightClass(divisionOptions({ fighter, competition, ...setup }).classes, weight);

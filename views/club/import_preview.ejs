@@ -19,6 +19,7 @@
     <form method="post" action="/club/fighters/import/confirm">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="rows" value="<%= readyJson %>">
+      <label class="check"><input type="checkbox" name="consent" value="1" required> <%= t('I have consent from each of these athletes, or from a parent or guardian for those under 18, to add their details.') %> <a href="/privacy"><%= t('Privacy notice') %></a></label>
       <div class="actions">
         <button class="btn" type="submit"><%= readyCount === 1 ? t('Import 1 athlete') : t('Import {n} athletes', { n: readyCount }) %></button>
         <a class="btn secondary" href="/club/fighters/import"><%= t('Upload a different file') %></a>

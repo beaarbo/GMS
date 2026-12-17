@@ -51,9 +51,9 @@ test('fewer clicks: live courts on the cards, a first password goes home, entry 
   const back = `/club/competitions/${competition.id}`;
   const form = (await club.get(`/club/fighters/new?back=${encodeURIComponent(back)}`)).text;
   assert.match(form, new RegExp(`name="back" value="${back}"`));
-  const added = await club.post('/club/fighters').type('form').send({ _csrf: await csrfOf(club, '/club/fighters/new'), back, first_name: 'Nia', last_name: 'Ng', gender: 'F', date_of_birth: '2012-05-01', belt_rank: '4' });
+  const added = await club.post('/club/fighters').type('form').send({ _csrf: await csrfOf(club, '/club/fighters/new'), back, first_name: 'Nia', last_name: 'Ng', gender: 'F', date_of_birth: '2012-05-01', belt_rank: '4', consent: '1' });
   assert.equal(added.headers.location, back);
   // Any other address is ignored.
-  const elsewhere = await club.post('/club/fighters').type('form').send({ _csrf: await csrfOf(club, '/club/fighters/new'), back: 'https://evil.test/', first_name: 'Ola', last_name: 'Ng', gender: 'F', date_of_birth: '2012-05-01', belt_rank: '4' });
+  const elsewhere = await club.post('/club/fighters').type('form').send({ _csrf: await csrfOf(club, '/club/fighters/new'), back: 'https://evil.test/', first_name: 'Ola', last_name: 'Ng', gender: 'F', date_of_birth: '2012-05-01', belt_rank: '4', consent: '1' });
   assert.equal(elsewhere.headers.location, '/club');
 });

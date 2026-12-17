@@ -2930,5 +2930,20 @@
   "Change age groups, classes and belts": "연령대, 체급, 띠 변경",
   "When and where": "시간과 장소",
   "Times are estimates: come early and listen for calls.": "시간은 예상입니다. 일찍 와서 호출을 확인하세요.",
-  "Club and weight class": "클럽 및 체급"
+  "Club and weight class": "클럽 및 체급",
+  "Checked hourly. Athletes with results stay in them by name; their card and photo are deleted. The rest are deleted.": "매시간 확인합니다. 결과가 있는 선수는 이름으로 결과에 남고 카드와 사진은 삭제됩니다. 나머지는 삭제됩니다.",
+  "Data protection email": "개인정보 보호 이메일",
+  "Data protection officer": "개인정보 보호 책임자",
+  "I have consent from each of these athletes, or from a parent or guardian for those under 18, to add their details.": "각 선수(18세 미만은 부모 또는 보호자)에게 정보를 추가하는 데 동의를 받았습니다.",
+  "I have consent from this athlete, or from a parent or guardian if they are under 18, to add their details.": "이 선수(18세 미만이면 부모 또는 보호자)에게 정보를 추가하는 데 동의를 받았습니다.",
+  "Includes login records. Older entries are deleted hourly.": "로그인 기록을 포함합니다. 오래된 항목은 매시간 삭제됩니다.",
+  "Keep it": "보관",
+  "Keep the activity log for (months)": "활동 기록 보관 기간(개월)",
+  "Remove athletes not entered for (years)": "출전하지 않은 선수 삭제 기간(년)",
+  "The PDPA needs someone people can contact about their personal data. Shown on the Privacy page; blank uses the contact email.": "PDPA는 개인정보 문의를 받을 담당자를 요구합니다. 개인정보 페이지에 표시되며, 비워 두면 연락처 이메일을 사용합니다.",
+  "Tick the box to confirm you have consent to add this athlete.": "이 선수를 추가하는 데 동의를 받았음을 확인하려면 상자를 체크하세요.",
+  "Nothing was imported: tick the box to confirm you have consent for every athlete, then upload the sheet again.": "가져온 항목이 없습니다. 모든 선수의 동의를 받았음을 체크한 뒤 시트를 다시 올리세요.",
+  "Enter a valid email for the data protection officer, or leave it blank.": "개인정보 보호 책임자의 올바른 이메일을 입력하거나 비워 두세요.",
+  "Keep athletes from 1 to 20 years after their last competition, or leave it blank to keep them.": "마지막 대회 후 1~20년 보관하거나, 비워 두어 계속 보관하세요.",
+  "Keep the activity log from 1 to 120 months, or leave it blank to keep it.": "활동 기록을 1~120개월 보관하거나, 비워 두어 계속 보관하세요."
 }

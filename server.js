@@ -4,7 +4,7 @@ const { openDb } = require('./src/db');
 const { createApp } = require('./src/app');
 const { createMailer } = require('./src/mailer');
 const { createPush } = require('./src/push');
-const { ensureAdmin, cleanUpDocuments } = require('./src/services');
+const { ensureAdmin, cleanUpDocuments, cleanUpOldAthletes, cleanUpActivityLog } = require('./src/services');
 const { sendDeadlineReminders, sendClubAccountReminders } = require('./src/notifications');
 const { sendOffsite, offsiteConfig, encryptionKey } = require('./src/offsite');
 const { defaultBackupDir, runDailyBackup, restoreBackup, takeScheduledRestore, DEFAULT_KEEP } = require('./src/backups');
@@ -145,9 +145,15 @@ async function main() {
     sendDeadlineReminders({ db, mailer, publicUrl }).catch((error) => console.error('Deadline reminders failed:', error.message));
     sendClubAccountReminders({ db, mailer, publicUrl }).catch((error) => console.error('Club account reminders failed:', error.message));
     // Old athlete documents go once the Settings page sets how long to keep them.
-    const days = loadSettings(db).documentRetentionDays;
+    const site = loadSettings(db);
+    const days = site.documentRetentionDays;
     const removed = days ? cleanUpDocuments(db, days) : 0;
     if (removed > 0) console.log(`Deleted ${removed} athlete document(s) older than ${days} days.`);
+    // PDPA time limits from Settings: athletes nobody has entered for years, and old log entries.
+    const gone = site.athleteRetentionYears ? cleanUpOldAthletes(db, site.athleteRetentionYears) : 0;
+    if (gone > 0) console.log(`Archived or deleted ${gone} athlete(s) not entered for ${site.athleteRetentionYears} years.`);
+    const logs = site.logRetentionMonths ? cleanUpActivityLog(db, site.logRetentionMonths) : 0;
+    if (logs > 0) console.log(`Deleted ${logs} activity log entries older than ${site.logRetentionMonths} months.`);
     // Housekeeping: expired logins, old devices and wrong-password counts, and SQLite's own query planning statistics.
     cleanUpLogins(db);
     db.pragma('optimize');

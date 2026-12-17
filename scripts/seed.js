@@ -88,7 +88,7 @@ async function main() {
     club.fighters.forEach(([first, last, gender, dob, belt, weight]) => {
       const id = db
         .prepare('INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(clubId, first, last, gender, dob, belt).lastInsertRowid;
+        .run(clubId, first, last, gender, `${String(dob).slice(0, 4)}-01-01`, belt).lastInsertRowid;
       const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(id);
       saveFighterDocument(db, fighter, { data: DEMO_DOCUMENT, contentType: 'image/png' });
       const options = divisionOptions({ fighter, competition, ...loadDivisionSetup(db, compId) });

@@ -2,6 +2,7 @@
 <article class="card medium">
   <h1><%= t('Privacy notice') %></h1>
   <%- include('partials/news_body', { text: site.privacyNotice }) %>
-  <% if (site.contactEmail) { %><p><%= t('Contact') %>: <a href="mailto:<%= site.contactEmail %>"><%= site.contactEmail %></a></p><% } %>
+  <% const dpoEmail = site.dpoEmail || site.contactEmail; %>
+  <% if (dpoEmail) { %><p><%= t('Data protection officer') %>: <% if (site.dpoName) { %><%= site.dpoName %>, <% } %><a href="mailto:<%= dpoEmail %>"><%= dpoEmail %></a></p><% } %>
 </article>
 <%- include('partials/bottom') %>

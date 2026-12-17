@@ -1324,6 +1324,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 50) migrateOpenTo(db);
   if (db.pragma('user_version', { simple: true }) < 51) migrateInviteNotices(db);
   if (db.pragma('user_version', { simple: true }) < 52) migrateClassesChecked(db);
+  if (db.pragma('user_version', { simple: true }) < 53) migrateLessPersonalData(db);
 }
 
 // v50: which clubs may enter each competition. Existing ones stay open to every club.
@@ -1349,6 +1350,18 @@ function migrateClassesChecked(db) {
   db.transaction(() => {
     addColumnIfMissing(db, 'competitions', 'classes_checked_at', 'TEXT');
     db.pragma('user_version = 52');
+  })();
+}
+
+// v53 (PDPA): only the year of birth is kept, so older athletes' whole dates become 1 January
+// of their year (the same age under either age rule), and new athletes record
+// who confirmed the athlete's or a parent's consent, and when.
+function migrateLessPersonalData(db) {
+  db.transaction(() => {
+    db.prepare("UPDATE fighters SET date_of_birth = substr(date_of_birth, 1, 4) || '-01-01' WHERE date_of_birth != substr(date_of_birth, 1, 4) || '-01-01'").run();
+    addColumnIfMissing(db, 'fighters', 'consent_at', 'TEXT');
+    addColumnIfMissing(db, 'fighters', 'consent_by', 'INTEGER');
+    db.pragma('user_version = 53');
   })();
 }
 

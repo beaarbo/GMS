@@ -110,8 +110,12 @@ test('a coach imports athletes from a spreadsheet after a preview', async () => 
 
   const rows = htmlDecode(preview.text.match(/name="rows" value="([^"]*)"/)[1]);
   const _csrf = await csrfFrom(agent, '/club/fighters/import');
-  const done = await agent.post('/club/fighters/import/confirm').type('form').send({ _csrf, rows });
+  // Without the consent tick nothing is saved.
+  await agent.post('/club/fighters/import/confirm').type('form').send({ _csrf, rows });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fighters').get().n, 0);
+  const done = await agent.post('/club/fighters/import/confirm').type('form').send({ _csrf, rows, consent: '1' });
   assert.equal(done.status, 302);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fighters WHERE consent_at IS NOT NULL AND consent_by IS NOT NULL').get().n, 2);
   const saved = db.prepare('SELECT club_id, first_name, date_of_birth, belt_rank FROM fighters ORDER BY first_name').all();
   assert.deepEqual(saved, [
     { club_id: clubId, first_name: 'Ana', date_of_birth: '2012-01-01', belt_rank: 7 },
@@ -122,13 +126,13 @@ test('a coach imports athletes from a spreadsheet after a preview', async () => 
   assert.doesNotMatch(log.summary, /2012|2011/, 'no dates of birth in the activity log');
 
   // Submitting the same rows again adds nobody.
-  await agent.post('/club/fighters/import/confirm').type('form').send({ _csrf, rows });
+  await agent.post('/club/fighters/import/confirm').type('form').send({ _csrf, rows, consent: '1' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fighters').get().n, 2);
 
   // Tampered rows are checked again, and another club's import lands in its own club.
   const tampered = JSON.stringify([{ first_name: 'Hack', last_name: 'Er', gender: 'Q', date_of_birth: '2012-01-01', belt_rank: 9 }]);
   const otherCsrf = await csrfFrom(other.agent, '/club/fighters/import');
-  await other.agent.post('/club/fighters/import/confirm').type('form').send({ _csrf: otherCsrf, rows: tampered });
+  await other.agent.post('/club/fighters/import/confirm').type('form').send({ _csrf: otherCsrf, rows: tampered, consent: '1' });
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM fighters WHERE first_name = 'Hack'").get().n, 0);
 
   const csv = Buffer.from('Last name,First name,Gender,Date of birth,Belt\r\nReyes,Ana,F,2012-03-24,Black\r\n');

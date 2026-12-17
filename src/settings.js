@@ -21,6 +21,11 @@ const DEFAULTS = {
   public_names: 'full',
   public_club_icons: '0',
   document_retention_days: '',
+  // PDPA: who answers data protection questions, and how long old data is kept (blank: keep).
+  dpo_name: '',
+  dpo_email: '',
+  athlete_retention_years: '',
+  log_retention_months: '24',
   backup_keep_daily: '7',
   backup_frequency: 'daily',
   offsite_keep: '3',
@@ -51,7 +56,7 @@ const DEFAULT_PRIVACY_NOTICE = `This notice explains what personal data this sit
 What we collect
 - Coaches: name, email address, phone number, club, and login details. Passwords are stored only as secure hashes.
 - Clubs: club name, country, affiliate email address and WhatsApp number.
-- Athletes, entered by their coach: name, gender, date of birth, belt, the events and weight class entered, a photo, and a grading card or certificate.
+- Athletes, entered by their coach: name, gender, year of birth, belt, the events and weight class entered, a photo, and a grading card or certificate.
 - Logins: when an account logs in, failed tries, and the kind of browser and device used, to keep accounts safe.
 - On competition day: whether an athlete made weight (weights themselves are never stored), the kit inspection, and bout and poomsae results.
 
@@ -64,23 +69,25 @@ Who can see it
 - Anyone: athlete names (or shortened names, if the organiser chooses), clubs, bout lists, schedules and results, once published.
 - Coaches: their own club's athletes, and published bout lists and results.
 - Organisers and officials: what they need to run the competitions they work on. An organiser of one competition sees only the clubs and athletes entered in it.
-Dates of birth, photos, cards and weigh-in results are never shown on public pages.
+Years of birth, photos, cards and weigh-in results are never shown on public pages.
 
 Consent
-Coaches must have the consent of each athlete, or of a parent or guardian for an athlete under 18, before entering the athlete's details.
+Coaches must have the consent of each athlete, or of a parent or guardian for an athlete under 18, before entering the athlete's details. The site records which coach confirmed it, and when. We ask only for the year of birth, not the full date, and never for NRIC or passport numbers.
 
 Where it is stored
 The site and its database run on the organiser's own server in Singapore. Visitors reach it through Cloudflare, which passes the traffic on without keeping the site's data. Emails are sent through an email delivery service, and backup copies may be kept with a storage provider. Cloudflare and these services may handle data outside Singapore. We use them only for running this site, and choose providers that protect personal data to a standard comparable to the PDPA.
 
 How long we keep it
 - Athlete cards can be deleted automatically a set time after the athlete's last competition.
+- Athletes nobody has entered for a set number of years are removed: their card and photo are deleted, and only their name, club and results stay in past competitions.
+- The activity log, including login records, is kept for a limited time, then deleted.
 - In-app notices are kept for 90 days.
 - Results remain part of each competition's record.
 - Backups are kept for a limited number of copies, then deleted.
 - Coaches can delete their own account on My account. The club keeps its athletes and their entries.
 
 Your rights
-You may ask to see or correct the personal data held about you, or about an athlete you are responsible for, and you may withdraw consent. Coaches can correct their athletes' details themselves. For anything else, write to the contact address below.`;
+You may ask to see or correct the personal data held about you, or about an athlete you are responsible for, and you may withdraw consent. Coaches can correct their athletes' details themselves. For anything else, write to our data protection officer, named below.`;
 
 const BACKUP_FREQUENCIES = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
 const DOCUMENT_TYPES = { any: 'Pictures or PDF', images: 'Pictures only (JPG, PNG, WebP)', pdf: 'PDF only' };
@@ -120,6 +127,10 @@ function loadSettings(db) {
     publicNames: PUBLIC_NAMES[raw.public_names] ? raw.public_names : 'full',
     publicClubIcons: raw.public_club_icons === '1',
     documentRetentionDays: int(raw.document_retention_days),
+    dpoName: raw.dpo_name,
+    dpoEmail: raw.dpo_email,
+    athleteRetentionYears: int(raw.athlete_retention_years),
+    logRetentionMonths: int(raw.log_retention_months),
     backupKeep: { daily: int(raw.backup_keep_daily) || 7, manual: int(raw.backup_keep_manual) || 10, uploaded: 5 },
     backupFrequency: BACKUP_FREQUENCIES[raw.backup_frequency] ? raw.backup_frequency : 'daily',
     offsiteKeep: int(raw.offsite_keep) || 3,
@@ -240,6 +251,10 @@ function readSiteSettings(body) {
     public_names: PUBLIC_NAMES[body.public_names] ? body.public_names : 'full',
     public_club_icons: body.public_club_icons === '1' ? '1' : '0',
     document_retention_days: text('document_retention_days', 4),
+    dpo_name: text('dpo_name', 80),
+    dpo_email: text('dpo_email', 200).toLowerCase(),
+    athlete_retention_years: text('athlete_retention_years', 2),
+    log_retention_months: text('log_retention_months', 3),
     backup_keep_daily: text('backup_keep_daily', 3),
     backup_keep_manual: text('backup_keep_manual', 3),
     backup_frequency: BACKUP_FREQUENCIES[body.backup_frequency] ? body.backup_frequency : 'daily',
@@ -254,6 +269,9 @@ function readSiteSettings(body) {
   if (!validTimeZone(values.time_zone)) errors.push('That time zone is not recognised. Use a name like Asia/Singapore.');
   if (!whole(values.reminder_days, 1, 30)) errors.push('Send the deadline reminder from 1 to 30 days before.');
   if (values.document_retention_days && !whole(values.document_retention_days, 1, 3650)) errors.push('Keep documents from 1 to 3650 days after a competition, or leave it blank to keep them.');
+  if (values.dpo_email && !email.test(values.dpo_email)) errors.push('Enter a valid email for the data protection officer, or leave it blank.');
+  if (values.athlete_retention_years && !whole(values.athlete_retention_years, 1, 20)) errors.push('Keep athletes from 1 to 20 years after their last competition, or leave it blank to keep them.');
+  if (values.log_retention_months && !whole(values.log_retention_months, 1, 120)) errors.push('Keep the activity log from 1 to 120 months, or leave it blank to keep it.');
   if (!whole(values.backup_keep_daily, 1, 365)) errors.push('Keep from 1 to 365 daily backups.');
   if (!whole(values.backup_keep_manual, 1, 100)) errors.push('Keep from 1 to 100 manual backups.');
   if (!whole(values.offsite_keep, 1, 100)) errors.push('Keep from 1 to 100 backups in off-site storage.');
