@@ -11,9 +11,14 @@
     </div>
   </div>
   <div class="actions">
-    <a class="btn secondary" href="/club/fighters/import"><%= t('Import from spreadsheet') %></a>
-    <a class="btn secondary" href="/club/fighters/upload"><%= t('Upload documents and photos') %></a>
     <a class="btn" href="/club/fighters/new"><%= t('Add athlete') %></a>
+    <details class="menu">
+      <summary class="btn secondary"><%= t('More') %></summary>
+      <div class="menu-list">
+        <a href="/club/fighters/import"><%= t('Import from spreadsheet') %></a>
+        <a href="/club/fighters/upload"><%= t('Upload documents and photos') %></a>
+      </div>
+    </details>
   </div>
 </div>
 

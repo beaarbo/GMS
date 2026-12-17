@@ -55,6 +55,15 @@ function publishedProgramme(req, competition, { event = null, clubId = null } = 
   });
 }
 
+// Everyone on it with what's next for each, for searches; shared and kept the same way.
+function publishedCompetitors(req, competition) {
+  return sharedCopies(req.app, competition.id, SHARED_PAGE_MS).get('competitors', (keep) => {
+    const rows = clubCompetitors(req.app.locals.db, competition, null);
+    keep(rows);
+    return rows;
+  });
+}
+
 // Why a logged-in coach's club can't enter, or null.
 const barredFor = (req, competition) => (req.user && req.user.club_id ? clubBarred(req.app.locals.db, competition, req.user.club_id) : null);
 
@@ -199,12 +208,19 @@ router.get('/competitions/:id(\\d+)/bouts', sharedPage, (req, res) => {
   const { db } = req.app.locals;
   if (publishedProgramme(req, competition).length === 0) return notFound(res);
   const filters = programmeFilters(req, competition);
+  // A search answers first: when and where each match competes next.
+  const eventName = { kyorugi: 'Kyorugi', poomsae: 'Poomsae' }[filters.event];
+  const answers = filters.q
+    ? searched(forVisitor(req, filters.clubId ? clubCompetitors(db, competition, filters.clubId) : publishedCompetitors(req, competition)), filters.q)
+      .filter((c) => !eventName || c.event === eventName)
+    : null;
   return res.render('programme', {
     title: `${competition.name}: bout list`,
     ...programmeLocals(req, competition, filters, 'bouts'),
     parts: searched(forVisitor(req, publishedProgramme(req, competition, filters)), filters.q),
     // My club: the coach's own competitors, listed first.
-    competitors: filters.clubId ? clubCompetitors(db, competition, filters.clubId, { event: filters.event }) : null,
+    competitors: filters.clubId && !answers ? clubCompetitors(db, competition, filters.clubId, { event: filters.event }) : null,
+    answers,
   });
 });
 

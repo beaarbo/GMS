@@ -79,4 +79,56 @@ test('My club on the bout list lists only the coach\'s own competitors, kyorugi 
   const visitor = (await request(app).get(`/competitions/${id}/bouts?club=mine`)).text;
   assert.doesNotMatch(visitor, /Your athletes/);
   assert.match(visitor, /<h2>Running order<\/h2>/);
+
+  // A search answers first: their next bout, court and time, and nobody else's.
+  const found = (await request(app).get(`/competitions/${id}/bouts?q=dee`)).text;
+  const answers = found.slice(found.indexOf('id="answers"'), found.indexOf('</ul>', found.indexOf('id="answers"')));
+  assert.match(answers, /Lee Dee<\/strong>[\s\S]*Bout 1 · Court 1 · about \d\d:\d\d/);
+  assert.doesNotMatch(answers, /Ana/);
+  assert.doesNotMatch(found, /<h2>Running order<\/h2>/);
+  assert.doesNotMatch((await request(app).get(`/competitions/${id}/bouts?q=nobody`)).text, /id="answers"/);
+
+  // With initials only, a visitor can't find (or be shown) the full name.
+  saveSettings(db, { public_names: 'initials' });
+  app.locals.live.notify(id);
+  assert.doesNotMatch((await request(app).get(`/competitions/${id}/bouts?q=dee`)).text, /id="answers"/);
+  assert.match((await request(app).get(`/competitions/${id}/bouts?q=lee`)).text, /Lee D\.<\/strong>/);
+});
+
+test('the weigh-in shows one court at a time, a name search looks on every court, and Looks right ticks the classes', async () => {
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  saveSettings(db, { require_document: '0' });
+  const clubs = ['Tigers', 'Dragons'].map((name) => createClub(db, { name }));
+  const id = createCompetition(db, { name: 'Two Courts', event_date: `${YEAR}-12-01`, registration_deadline: `${YEAR}-11-01`, venue: 'Hall', status: 'open', events: 'kyorugi' });
+  const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
+  ['F', 'M'].forEach((gender) => clubs.forEach((club, i) => {
+    const fighter = db.prepare('SELECT * FROM fighters WHERE id = ?').get(
+      db.prepare('INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, ?, ?, ?, 7)').run(club, `${gender}${i}`, 'Lee', gender, `${YEAR - 16}-03-01`).lastInsertRowid
+    );
+    const { classes } = divisionOptions({ fighter, competition, ...loadDivisionSetup(db, id) });
+    assert.ok(enterFighter(db, competition, fighter, findWeightClass(classes, 50).id).ok);
+  }));
+  db.prepare("UPDATE registrations SET status = 'approved'").run();
+  db.prepare("UPDATE competitions SET status = 'closed', bout_courts = 2 WHERE id = ?").run(id);
+  generateBoutList(db, id);
+  const admin = request.agent(createApp({ db, sessionSecret: 'test-secret', mailer: { configured: true, send: async () => {} } }));
+  const token = async (path) => (await admin.get(path)).text.match(/name="_csrf" value="([^"]+)"/)[1];
+  const loginToken = await token('/login');
+  await admin.post('/login').type('form').send({ _csrf: loginToken, email: 'admin@test.test', password: PASSWORD });
+
+  const weighIn = `/admin/competitions/${id}/weigh-in`;
+  const shown = async (query) => ((await admin.get(`${weighIn}${query}`)).text.match(/class="weigh-bout"/g) || []).length;
+  assert.equal(await shown(''), 1, 'the first court');
+  assert.equal(await shown('?court=1-2'), 1);
+  assert.equal(await shown('?court=all'), 2);
+  assert.equal(await shown('?show=waiting'), 2, 'any other filter starts on every court');
+  assert.equal(await shown('?court=1-1&q=lee'), 2, 'a search looks on every court');
+  assert.match((await admin.get(weighIn)).text, /<input type="hidden" name="court" value="1-1">/, 'each step stays on its court');
+
+  const setup = `/admin/competitions/${id}/setup`;
+  const setupToken = await token(setup);
+  const checked = await admin.post(`${setup}/checked`).type('form').send({ _csrf: setupToken });
+  assert.equal(checked.headers.location, `/admin/competitions/${id}/edit#open-registration`);
+  assert.ok(db.prepare('SELECT classes_checked_at FROM competitions WHERE id = ?').get(id).classes_checked_at);
 });

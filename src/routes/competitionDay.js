@@ -17,7 +17,7 @@ const {
   weighInBouts,
   weighInCounts,
   recordWeighIn,
-  getEventDates,
+  getEventDates, today,
   listBouts,
   applyWalkovers,
   listPoomsaeEntries,
@@ -128,7 +128,9 @@ function weighInFilters(source) {
   const q = clean(source.q, 60);
   // After the draw: the bouts still to report (default) or those whose TA sheet has printed.
   const list = source.list === 'reported' ? 'reported' : '';
-  return { show, club, weight, q, list };
+  // After the draw: one court's bouts ("day-court"), or "all".
+  const court = /^(\d+-\d+|all)$/.test(source.court || '') ? source.court : '';
+  return { show, club, weight, q, list, court };
 }
 
 function weighInPath(competition, filters, registrationId = null) {
@@ -219,6 +221,7 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
   const drawn = hasBoutList(db, req.competition.id);
   let bouts = null;
   let tabs = null;
+  let courts = [];
   let listed = rows;
   if (drawn) {
     const byId = new Map(all.map((r) => [r.id, r]));
@@ -228,8 +231,20 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
     // A bout whose TA sheet has printed has been reported: it moves to the Reported tab.
     const printed = new Set(db.prepare('SELECT id FROM bouts WHERE competition_id = ? AND ta_printed_at IS NOT NULL').all(req.competition.id).map((b) => b.id));
     const shown = pairs.filter((p) => matching.has(p.blue) || matching.has(p.red));
-    tabs = { todo: shown.filter((p) => !printed.has(p.id)).length, reported: shown.filter((p) => printed.has(p.id)).length };
-    bouts = shown
+    // One court at a time, so the page stays short: the first of today's unless one is picked.
+    // A name search looks on every court, and any other filter starts on all of them.
+    const courtOf = (p) => `${p.day}-${p.court || 0}`;
+    const inList = (p) => (filters.list === 'reported') === printed.has(p.id);
+    courts = [...new Map(pairs.map((p) => [courtOf(p), p])).entries()].sort(([, a], [, b]) => a.day - b.day || (a.court || 0) - (b.court || 0))
+      .map(([key, { day, court }]) => ({ key, day, court, n: shown.filter((p) => courtOf(p) === key && inList(p)).length }));
+    if (filters.q || courts.length < 2) filters.court = '';
+    else if (!courts.some((c) => c.key === filters.court) && filters.court !== 'all') {
+      const day = getEventDates(db, req.competition.id).indexOf(today()) + 1;
+      filters.court = filters.show || filters.club || filters.weight ? 'all' : (courts.find((c) => c.day === day) || courts[0]).key;
+    }
+    const onCourt = shown.filter((p) => !filters.court || filters.court === 'all' || courtOf(p) === filters.court);
+    tabs = { todo: onCourt.filter((p) => !printed.has(p.id)).length, reported: onCourt.filter((p) => printed.has(p.id)).length, all: shown.filter(inList).length };
+    bouts = onCourt
       .filter((p) => (filters.list === 'reported') === printed.has(p.id))
       .map((p) => ({ ...p, blue: byId.get(p.blue) || null, red: byId.get(p.red) || null }));
     listed = rows.filter((r) => !inBouts.has(r.id));
@@ -241,6 +256,7 @@ router.get('/competitions/:id(\\d+)/weigh-in', (req, res) => {
     rows: listed,
     bouts,
     tabs,
+    courts,
     free: req.competition.court_mode === 'free',
     filters,
     query: new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString(),

@@ -377,7 +377,7 @@ function clubAthleteSummary(divisions, clubId) {
     const entrants = division.bouts
       .filter((b) => b.round === 1)
       .flatMap((b) => [b.blue, b.red])
-      .filter((fighter) => fighter && fighter.clubId === clubId);
+      .filter((fighter) => fighter && (clubId === null || fighter.clubId === clubId));
 
     entrants.forEach((fighter) => {
       const has = (bout) => [bout.blue, bout.red].some((s) => s && s.registrationId === fighter.registrationId);
@@ -397,6 +397,7 @@ function clubAthleteSummary(divisions, clubId) {
 
       rows.push({
         name: fighter.name,
+        club: fighter.club,
         title: division.title,
         day: division.day,
         dayLabel: division.dayLabel,

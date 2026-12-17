@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const request = require('supertest');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
-const { ensureAdmin } = require('../src/services');
+const { ensureAdmin, createCompetition } = require('../src/services');
 const { createMailer, explainMailError, maskUser } = require('../src/mailer');
 
 const PASSWORD = 'test-password-123';
@@ -92,7 +92,11 @@ test('the dashboard warns when email is not set up', async () => {
   await ensureAdmin(db, 'admin@test.test', PASSWORD);
   const app = createApp({ db, sessionSecret: 'test-secret', mailer: createMailer({ logger: { log() {}, warn() {}, error() {} } }), publicUrl: 'http://localhost:3000' });
   const admin = await adminAgent(app);
-  assert.match((await admin.get('/admin')).text, /Email is not set up[\s\S]*href="\/admin\/email"/);
+  assert.match((await admin.get('/admin')).text, /id="start"[\s\S]*href="\/admin\/email"/, 'a new site: the first step');
+  createCompetition(db, { name: 'Cup', event_date: '2099-12-01', registration_deadline: '2099-11-01', venue: 'Hall', status: 'open' });
+  const dashboard = (await admin.get('/admin')).text;
+  assert.match(dashboard, /Email is not set up[\s\S]*href="\/admin\/email"/);
+  assert.doesNotMatch(dashboard, /id="start"/, 'the steps go once registration has opened');
   const settings = (await admin.get('/admin/email')).text;
   assert.match(settings, /Email is not set up, so nothing is sent/);
   assert.match(settings, /PUBLIC_URL points at this computer/);

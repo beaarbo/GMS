@@ -11,7 +11,7 @@
         <li class="<%= registration.hasLogo ? 'done' : 'todo' %>"><%= t('A logo') %><% if (!registration.hasLogo) { %>: <a href="/admin/competitions/<%= competition.id %>/files"><%= t('add it') %></a><% } %></li>
         <li class="<%= registration.hasDescription ? 'done' : 'todo' %>"><%= t('A description') %><% if (!registration.hasDescription) { %><%= t(': add it below') %><% } %></li>
         <li class="<%= registration.deadlinePassed ? 'todo' : 'done' %>"><%= t('A registration deadline still ahead') %><% if (registration.deadlinePassed) { %><%= t(': set a later one below') %><% } %></li>
-        <li class="check"><%= t('Age and weight classes checked:') %> <a href="/admin/competitions/<%= competition.id %>/setup"><%= t('review them') %></a><%= t('. They lock once anyone enters.') %></li>
+        <li class="<%= registration.classesChecked ? 'done' : 'check' %>"><% if (registration.classesChecked) { %><%= t('Age and weight classes checked') %><% } else { %><%= t('Age and weight classes checked:') %> <a href="/admin/competitions/<%= competition.id %>/setup"><%= t('review them') %></a><%= t('. They lock once anyone enters.') %><% } %></li>
       </ul>
       <form method="post" action="/admin/competitions/<%= competition.id %>/status">
         <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="edit">
@@ -80,14 +80,7 @@
       <label for="venue"><%= t('Venue') %></label>
       <input id="venue" name="venue" value="<%= competition.venue || '' %>" required>
     </div>
-    <% if (!creating) { %>
-    <div class="field">
-      <label for="map_query"><%= t('Map location') %> <span class="hint"><%= t('(optional)') %></span></label>
-      <input id="map_query" name="map_query" maxlength="300" value="<%= competition.map_query || '' %>" placeholder="<%= t('For example: OCBC Arena, 5 Stadium Drive, Singapore') %>">
-      <p class="hint"><%= t('Type the address or place name as you would in Google Maps, or paste a full Google Maps link (open the place in Google Maps on a computer and copy the address bar). The competition page shows it on a small map.') %></p>
-      <% if (competition.map_query) { %><%- include('../partials/map', { query: competition.map_query, label: competition.venue }) %><% } %>
-    </div>
-    <% } %>
+    <% if (creating) { %>
     <div class="field">
       <label for="events"><%= t('Events') %></label>
       <select id="events" name="events" <%= locked ? 'disabled' : '' %>>
@@ -95,24 +88,6 @@
       </select>
       <p class="hint"><%= t('Poomsae has individual, pair and team events. Fixed once clubs have entered.') %></p>
     </div>
-    <% if (!creating && locked && !hasPoomsae(competition)) { %>
-    <%# Kyorugi only, fixed now: nothing to choose, so keep the saved values. %>
-    <input type="hidden" name="poomsae_format" value="<%= competition.poomsae_format || 'score' %>">
-    <input type="hidden" name="poomsae_cut" value="<%= competition.poomsae_cut ?? 16 %>">
-    <% } else if (!creating) { %>
-    <div class="form-row">
-      <div class="field">
-        <label for="poomsae_format"><%= t('Poomsae format') %></label>
-        <select id="poomsae_format" name="poomsae_format" <%= locals.formatLocked ? 'disabled' : '' %>>
-          <% Object.entries(POOMSAE_FORMATS).forEach(([value, label]) => { %><option value="<%= value %>" <%= (competition.poomsae_format || 'score') === value ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
-        </select>
-      </div>
-      <div class="field">
-        <label for="poomsae_cut"><%= t('Top entries into the bracket') %></label>
-        <input id="poomsae_cut" name="poomsae_cut" type="number" min="2" max="<%= MAX_CUT %>" step="1" inputmode="numeric" value="<%= competition.poomsae_cut ?? 16 %>" <%= locals.formatLocked ? 'disabled' : '' %>>
-      </div>
-    </div>
-    <p class="hint"><%= t('Only for poomsae.') %> <strong><%= t('Ranked by score') %></strong><%= t(': the highest scores win the medals.') %> <strong><%= t('Single elimination') %></strong><%= t(': entries face each other in a bracket, drawn at random with clubs kept apart.') %> <strong><%= t('Score round, then single elimination') %></strong><%= t(': a division with more entries than the number above is scored first, and the top ones go into a bracket seeded by their rank; smaller divisions go straight to the bracket. {value}', { value: (locals.formatLocked ? t('Fixed now that poomsae has scores or brackets.') : '') }) %></p>
     <% } %>
     <%# With JavaScript, public/app.js shows a calendar instead of these boxes (data-date-picker), and fills in the same event_dates fields. %>
     <fieldset class="date-list" data-date-picker data-max="14">
@@ -150,14 +125,14 @@
     </div>
     <p class="hint"><%= t('Registration closes by itself at this time. To reopen it, set a later deadline.') %></p>
     <div class="field">
-      <%# Athletes are added with a birth year only, so age is always counted by year (World
-          Taekwondo's rule). A competition saved with the old exact-age rule and entries keeps it. %>
-      <p><strong><%= t('How age is calculated:') %></strong> <%= tLabel(competition.age_basis === 'date' ? t('Exact age on the first event day (kept, as this competition already has entries)') : t('Competition year minus birth year, World Taekwondo’s rule')) %></p>
-      <% if (locals.ageRanges && ageRanges.length > 0 && competition.event_date) { %>
-        <p class="hint"><%= t('Who each age group takes with the first day in {value} (age groups are set on', { value: (competition.event_date.slice(0, 4)) }) %> <a href="/admin/competitions/<%= competition.id %>/setup"><%= t('Age and weight classes') %></a>):</p>
-        <%- include('../partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: [competition.age_basis || 'year'], basis: competition.age_basis || 'year' }) %>
-      <% } %>
+      <label for="description"><%= t('Description') %></label>
+      <textarea id="description" name="description" rows="14" maxlength="5000" required><%= competition.description || '' %></textarea>
+      <p class="hint"><%= t('Shown on the competition page. Write under each heading, and delete any heading you don\'t need. Plain text: leave a blank line between paragraphs, and web addresses become links.') %></p>
     </div>
+    <p class="hint"><%= t('To change the logo, photos or attached files, use') %> <a href="/admin/competitions/<%= competition.id %>/files"><%= t('Logo and files') %></a>.</p>
+    <%# What has a sensible default, folded, with the choices in force on its heading. Open when the form came back with errors. %>
+    <details class="fold form-options" id="more-options"<%= errors.length > 0 ? ' open' : '' %>>
+      <summary><div><h2><%= t('More options') %></h2><p class="hint"><%= [tLabel(EVENT_TYPES[competition.events || 'kyorugi']), tLabel(OPEN_TO[competition.open_to || 'international']), competition.entry_fee].filter(Boolean).join(' · ') %></p></div></summary>
     <%# public/app.js shows only the part that goes with the choice; without it, all of it shows. %>
     <div data-open-to>
       <div class="field">
@@ -195,11 +170,47 @@
       <p class="hint"><%= t('Shown on the competition page. How and when to pay can go in the description.') %></p>
     </div>
     <div class="field">
-      <label for="description"><%= t('Description') %></label>
-      <textarea id="description" name="description" rows="14" maxlength="5000" required><%= competition.description || '' %></textarea>
-      <p class="hint"><%= t('Shown on the competition page. Write under each heading, and delete any heading you don\'t need. Plain text: leave a blank line between paragraphs, and web addresses become links.') %></p>
+      <label for="events"><%= t('Events') %></label>
+      <select id="events" name="events" <%= locked ? 'disabled' : '' %>>
+        <% Object.entries(EVENT_TYPES).forEach(([value, label]) => { %><option value="<%= value %>" <%= (competition.events || 'kyorugi') === value ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
+      </select>
+      <p class="hint"><%= t('Poomsae has individual, pair and team events. Fixed once clubs have entered.') %></p>
     </div>
-    <p class="hint"><%= t('To change the logo, photos or attached files, use') %> <a href="/admin/competitions/<%= competition.id %>/files"><%= t('Logo and files') %></a>.</p>
+    <% if (locked && !hasPoomsae(competition)) { %>
+    <%# Kyorugi only, fixed now: nothing to choose, so keep the saved values. %>
+    <input type="hidden" name="poomsae_format" value="<%= competition.poomsae_format || 'score' %>">
+    <input type="hidden" name="poomsae_cut" value="<%= competition.poomsae_cut ?? 16 %>">
+    <% } else { %>
+    <div class="form-row">
+      <div class="field">
+        <label for="poomsae_format"><%= t('Poomsae format') %></label>
+        <select id="poomsae_format" name="poomsae_format" <%= locals.formatLocked ? 'disabled' : '' %>>
+          <% Object.entries(POOMSAE_FORMATS).forEach(([value, label]) => { %><option value="<%= value %>" <%= (competition.poomsae_format || 'score') === value ? 'selected' : '' %>><%= tLabel(label) %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="poomsae_cut"><%= t('Top entries into the bracket') %></label>
+        <input id="poomsae_cut" name="poomsae_cut" type="number" min="2" max="<%= MAX_CUT %>" step="1" inputmode="numeric" value="<%= competition.poomsae_cut ?? 16 %>" <%= locals.formatLocked ? 'disabled' : '' %>>
+      </div>
+    </div>
+    <p class="hint"><%= t('Only for poomsae.') %> <strong><%= t('Ranked by score') %></strong><%= t(': the highest scores win the medals.') %> <strong><%= t('Single elimination') %></strong><%= t(': entries face each other in a bracket, drawn at random with clubs kept apart.') %> <strong><%= t('Score round, then single elimination') %></strong><%= t(': a division with more entries than the number above is scored first, and the top ones go into a bracket seeded by their rank; smaller divisions go straight to the bracket. {value}', { value: (locals.formatLocked ? t('Fixed now that poomsae has scores or brackets.') : '') }) %></p>
+    <% } %>
+    <div class="field">
+      <label for="map_query"><%= t('Map location') %> <span class="hint"><%= t('(optional)') %></span></label>
+      <input id="map_query" name="map_query" maxlength="300" value="<%= competition.map_query || '' %>" placeholder="<%= t('For example: OCBC Arena, 5 Stadium Drive, Singapore') %>">
+      <p class="hint"><%= t('Type the address or place name as you would in Google Maps, or paste a full Google Maps link (open the place in Google Maps on a computer and copy the address bar). The competition page shows it on a small map.') %></p>
+      <% if (competition.map_query) { %><%- include('../partials/map', { query: competition.map_query, label: competition.venue }) %><% } %>
+    </div>
+    <div class="field">
+      <%# Athletes are added with a birth year only, so age is always counted by year (World
+          Taekwondo's rule). A competition saved with the old exact-age rule and entries keeps it. %>
+      <p><strong><%= t('How age is calculated:') %></strong> <%= tLabel(competition.age_basis === 'date' ? t('Exact age on the first event day (kept, as this competition already has entries)') : t('Competition year minus birth year, World Taekwondo’s rule')) %></p>
+      <% if (locals.ageRanges && ageRanges.length > 0 && competition.event_date) { %>
+        <p class="hint"><%= t('Who each age group takes with the first day in {value} (age groups are set on', { value: (competition.event_date.slice(0, 4)) }) %> <a href="/admin/competitions/<%= competition.id %>/setup"><%= t('Age and weight classes') %></a>):</p>
+        <%- include('../partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: [competition.age_basis || 'year'], basis: competition.age_basis || 'year' }) %>
+      <% } %>
+    </div>
+    </details>
     <% } %>
     <div class="actions">
       <button class="btn" type="submit"><%= t('Save') %></button>

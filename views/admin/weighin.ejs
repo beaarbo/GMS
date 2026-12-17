@@ -18,24 +18,22 @@
   <div class="notice info"><%= t('Close registration in') %> <a href="/admin/competitions/<%= competition.id %>/edit#open-registration"><%= t('Setup') %></a> <%= t('before the weigh-in. Only approved athletes are weighed.') %></div>
 <% } %>
 
+<%# Search, with printing beside it on a wide screen so the bouts start higher up. %>
+<div class="weigh-top">
 <section class="card" data-live-part="counts">
   <% const link = (show, label, n) => { const q = new URLSearchParams(Object.entries({ ...filters, show }).filter(([, v]) => v)).toString(); return `<a href="?${q}"${filters.show === show ? ' class="current-filter"' : ''}>${t(label)} <strong>${n}</strong></a>`; }; %>
-  <p class="stats">
-    <%- link('', 'All', counts.total) %>
-    <%- link('waiting', 'Not weighed', counts.waiting) %>
-    <%- link('done', 'Made weight', counts.passed) %>
-    <%- link('out', 'No-show or disqualified', counts.no_show + counts.disqualified) %>
-    <%- link('uninspected', 'Not inspected', counts.total - counts.inspected) %>
-  </p>
-  <% if (counts.moved > 0) { %><p class="hint"><%= counts.moved === 1 ? t('{moved} athlete was moved to another weight class.', { moved: counts.moved }) : t('{moved} athletes were moved to another weight class.', { moved: counts.moved }) %></p><% } %>
-
-  <form class="filters" method="get" action="/admin/competitions/<%= competition.id %>/weigh-in">
+  <form class="weigh-find" method="get" action="/admin/competitions/<%= competition.id %>/weigh-in">
     <% if (filters.show) { %><input type="hidden" name="show" value="<%= filters.show %>"><% } %>
     <% if (filters.list) { %><input type="hidden" name="list" value="<%= filters.list %>"><% } %>
-    <div>
-      <label for="w-q"><%= t('Athlete') %></label>
+    <div class="weigh-search">
+      <label for="w-q" class="visually-hidden"><%= t('Athlete') %></label>
       <input id="w-q" name="q" value="<%= filters.q %>" placeholder="<%= t('Search by name') %>" type="search">
+      <button class="btn secondary" type="submit"><%= t('Find') %></button>
+      <% if (filters.q || filters.club || filters.weight) { %><a href="?<%= filters.show ? `show=${filters.show}` : '' %>"><%= t('Clear') %></a><% } %>
     </div>
+    <details class="weigh-more"<%= filters.club || filters.weight ? ' open' : '' %>>
+    <summary><%= t('Club and weight class') %></summary>
+    <div class="filters">
     <div>
       <label for="w-club"><%= t('Club') %></label>
       <select id="w-club" name="club">
@@ -52,30 +50,37 @@
     </div>
     <div class="actions">
       <button class="btn secondary" type="submit"><%= t('Filter') %></button>
-      <% if (filters.q || filters.club || filters.weight) { %><a href="?<%= filters.show ? `show=${filters.show}` : '' %>"><%= t('Clear') %></a><% } %>
     </div>
+    </div>
+    </details>
   </form>
+  <p class="stats">
+    <%- link('', 'All', counts.total) %>
+    <%- link('waiting', 'Not weighed', counts.waiting) %>
+    <%- link('done', 'Made weight', counts.passed) %>
+    <%- link('out', 'No-show or disqualified', counts.no_show + counts.disqualified) %>
+    <%- link('uninspected', 'Not inspected', counts.total - counts.inspected) %>
+  </p>
+  <% if (counts.moved > 0) { %><p class="hint"><%= counts.moved === 1 ? t('{moved} athlete was moved to another weight class.', { moved: counts.moved }) : t('{moved} athletes were moved to another weight class.', { moved: counts.moved }) %></p><% } %>
+
 </section>
 
 <% if (drawn) { %>
   <%# Bouts whose TA sheet can be printed: both athletes made weight and passed inspection.
       Kept current live (data-live-part) as other desks weigh, tick and record results. %>
   <% const toPrint = taSheets.filter((b) => !b.ta_printed_at).length; %>
+  <%# Folded, so the athletes come first; its heading keeps the count current. %>
+  <details class="card fold" id="printing">
+  <summary><h2><%= t('TA sheets') %> <span data-live-part="ta-count"><span class="<%= toPrint > 0 ? 'badge pending' : 'hint' %>"><%= t('{toPrint} to print', { toPrint: toPrint }) %></span></span></h2></summary>
   <%# Shown by public/app.js: this computer prints new sheets by itself. Outside the live part,
       so an update never resets it. %>
-  <%# Bouts still to report, and those whose TA sheet has printed (reported). Kept with the other filters. %>
-  <% const tabLink = (list, label, n) => { const q = new URLSearchParams(Object.entries({ ...filters, list }).filter(([, v]) => v)).toString(); return `<a href="?${q}"${filters.list === list ? ' class="current-filter" aria-current="page"' : ''}>${t(label)} <strong>${n}</strong></a>`; }; %>
-  <nav class="card programme-nav" aria-label="<%= t('Bouts to report or reported') %>" data-live-part="bout-tabs">
-    <p class="stats"><%- tabLink('', 'To do', tabs.todo) %><%- tabLink('reported', 'Reported', tabs.reported) %></p>
-  </nav>
   <div class="auto-print" data-auto-print data-competition="<%= competition.id %>" hidden>
     <label><input type="checkbox"> <%= t('Auto-print on this computer') %></label>
     <span class="hint"><%= t('Prints each sheet as soon as it\'s ready. Turn it on at one desk only.') %></span>
     <p class="auto-print-status" aria-live="polite" data-auto-print-status></p>
   </div>
-  <section class="card ta-sheets" id="ta-sheets" data-live-part="ta-sheets">
+  <div class="ta-sheets" id="ta-sheets" data-live-part="ta-sheets">
     <div class="section-head">
-      <h2><%= t('TA sheets') %> <span class="hint"><%= t('{toPrint} to print', { toPrint: toPrint }) %></span></h2>
       <% if (toPrint > 0) { %>
         <form method="post" action="/admin/competitions/<%= competition.id %>/ta-sheets" target="_blank" data-print-pdf>
           <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -108,8 +113,11 @@
         </table>
       </div>
     <% } %>
-  </section>
+  </div>
+  </details>
 <% } %>
+
+</div>
 
 <% const canEdit = competition.status === 'closed'; %>
 <%# Keeps the official's filters across each step. Search text is escaped, as it's free text. %>
@@ -123,6 +131,14 @@
   <%# After the draw: each athlete's first bout, both athletes on one row (blue above red on a phone). %>
   <section class="card" id="bouts" data-live-part="bouts" data-stay-forms>
     <h2><%= tLabel(filters.list === 'reported' ? t('Reported bouts') : t('Bouts')) %> <span class="hint"><%= tLabel(filters.list === 'reported' ? t('TA sheet printed') : "each athlete's first bout, in running order") %></span></h2>
+  <%# Bouts still to report, and those whose TA sheet has printed (reported). Kept with the other filters. %>
+  <% const tabLink = (over, label, n) => { const [[key, value]] = Object.entries(over); const q = new URLSearchParams(Object.entries({ ...filters, ...over }).filter(([, v]) => v)).toString(); return `<a href="?${q}"${filters[key] === value ? ' class="current-filter" aria-current="page"' : ''}>${label} <strong>${n}</strong></a>`; }; %>
+    <nav aria-label="<%= t('Bouts to report or reported') %>">
+      <p class="stats"><%- tabLink({ list: '' }, t('To do'), tabs.todo) %><%- tabLink({ list: 'reported' }, t('Reported'), tabs.reported) %></p>
+      <% if (filters.court) { const many = new Set(courts.map((c) => c.day)).size > 1; %>
+        <p class="stats"><% courts.forEach((c) => { %><%- tabLink({ court: c.key }, [many || !c.court ? tLabel(`Day ${c.day}`) : '', c.court ? tLabel(`Court ${c.court}`) : ''].filter(Boolean).join(' · '), c.n) %><% }) %><%- tabLink({ court: 'all' }, t('All'), tabs.all) %></p>
+      <% } %>
+    </nav>
     <% if (bouts.length === 0) { %>
       <p class="empty"><%= tLabel(filters.list === 'reported' ? t('No bout here yet: a bout moves here once its TA sheet is printed.') : t('No bouts match these filters.')) %></p>
     <% } else { %>

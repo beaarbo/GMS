@@ -7,6 +7,24 @@
   <%- include('../partials/admin_search') %>
 </div>
 
+<% if (steps) { %>
+  <section class="card" id="start">
+    <h2><%= t('Get started') %></h2>
+    <p class="sub"><%= t('Four steps to your first competition. Each one ticks itself off.') %></p>
+    <% const nextStep = steps.find((step) => !step.done); %>
+    <ol class="start-steps">
+      <% steps.forEach((step) => { %>
+        <li class="<%= step.done ? 'done' : '' %>">
+          <div><strong><%= t(step.label) %></strong><% if (step.done) { %> <span class="badge approved"><%= t('Done') %></span><% } %><p class="hint"><%= t(step.detail) %></p></div>
+          <% if (!step.done && step.href) { %><a class="btn<%= step === nextStep ? '' : ' secondary' %> small" href="<%= step.href %>" aria-label="<%= t(step.label) %>"><%= t('Start') %></a><% } %>
+        </li>
+      <% }) %>
+    </ol>
+    <% if (user.owner) { %><p class="hint"><%= t('Want to look around first?') %> <a href="/admin/competitions#demo"><%= t('Create a demo competition') %></a>. <%= t('You can remove it afterwards.') %></p><% } %>
+  </section>
+<% } %>
+
+<% if (!steps || attention.length > 0) { %>
 <section class="card">
   <h2><%= t('Needs attention') %></h2>
   <% if (attention.length === 0) { %>
@@ -22,7 +40,9 @@
     </ul>
   <% } %>
 </section>
+<% } %>
 
+<% if (!steps) { %>
 <section class="section">
   <div class="stat-grid">
     <a class="stat-tile" href="/admin/competitions">
@@ -112,4 +132,5 @@
     <% } %>
   </section>
 </div>
+<% } %>
 <%- include('../partials/bottom') %>

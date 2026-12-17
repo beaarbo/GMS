@@ -98,8 +98,9 @@
       <% const played = d.bouts ? d.bouts.filter((b) => !b.isBye) : []; %>
       <% const hasList = d.mode === 'score' || d.mode === 'cut'; %>
       <% const headDay = hasList ? d.listDay : d.day; const headCourt = hasList ? d.listCourt : d.court; %>
-      <section class="card" id="division-<%= d.key %>">
-        <div class="division-head">
+      <details class="card fold" id="division-<%= d.key %>">
+        <summary class="division-head">
+          <div>
           <h2><%= tLabel(d.title) %></h2>
           <p class="stats">
             <% if (headCourt) { %><span><%= t('Day:') %> <strong><%= tLabel(dayLabel(headDay)) %></strong></span><span><%= t('Court:') %> <strong><%= tLabel(headCourt) %></strong></span><% } %>
@@ -107,7 +108,8 @@
             <span><%= t('Entries:') %> <strong><%= tLabel(d.approved) %></strong></span>
             <% if (played.length > 0) { %><span><%= t('Matches:') %> <strong><%= played.length %></strong></span><% } %>
           </p>
-        </div>
+          </div>
+        </summary>
 
         <%# The two poomsae for each stage, drawn at random from the age group's designated list. %>
         <% const pool = designatedFor.get(d.ageGroupId) || []; %>
@@ -212,7 +214,7 @@
             <% } %>
           </details>
         <% } %>
-      </section>
+      </details>
     <% }) %>
   <% } %>
 </section>

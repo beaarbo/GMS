@@ -559,6 +559,13 @@ document.addEventListener('change', (event) => {
   };
   unfold();
   window.addEventListener('hashchange', unfold);
+  // The same link again, after folding it by hand, changes no hash.
+  document.addEventListener('click', (event) => { if (event.target.closest('a[href^="#"]')) setTimeout(unfold); });
+  // A box the browser refuses inside a fold would stop the form without showing why.
+  document.addEventListener('invalid', (event) => {
+    const fold = event.target.closest('details');
+    if (fold) fold.open = true;
+  }, true);
 })();
 
 // Coaches and admins: keeps the unread notifications count current while a page

@@ -2,7 +2,7 @@
 <%- include('../partials/comp_nav', { page: 'setup' }) %>
 <div class="page-head">
   <div>
-    <h1><%= t('Division setup') %></h1>
+    <h1><%= tLabel(title) %></h1>
     <p class="sub"><%= tLabel(competition.name) %></p>
   </div>
 </div>
@@ -12,6 +12,49 @@
   <div class="notice info"><%= t('Clubs have registered, so divisions are locked to keep existing placements correct.') %></div>
 <% } %>
 
+<%# What's in force, to check at a glance; the boxes to change it are folded below. Left out when
+    the form came back with errors, as its rows aren't saved. %>
+<% const limitsText = (text) => String(text || '').split(/[\s,]+/).filter(Boolean).join('  '); %>
+<% const agesText = (g) => (g.max_age >= 99 ? `${g.min_age}+` : `${g.min_age}–${g.max_age}`); %>
+<% if (errors.length === 0) { %>
+<section class="card" id="in-force">
+  <h2><%= t('What clubs will enter') %></h2>
+  <p class="sub"><%= t('These are ready to use. Most competitions keep them as they are.') %></p>
+  <% if (hasKyorugi(competition)) { %>
+    <h3><%= t('Kyorugi') %></h3>
+    <div class="table-wrap">
+      <table class="in-force">
+        <thead><tr><th><%= t('Age group') %></th><th><%= t('Ages') %></th><th><%= t('Male limits (kg)') %></th><th><%= t('Female limits (kg)') %></th></tr></thead>
+        <tbody>
+          <% ageRows.forEach((g) => { %>
+            <tr><td><strong><%= g.name %></strong><% if (wtGroupFor(g)) { %><br><span class="hint">World Taekwondo</span><% } %></td><td class="nowrap"><%= agesText(g) %></td><td><%= limitsText(g.male) %></td><td><%= limitsText(g.female) %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+  <% if (hasPoomsae(competition)) { %>
+    <h3><%= t('Poomsae') %></h3>
+    <% Object.entries(AGE_FAMILIES).forEach(([family, label]) => { const groups = poomsaeRows.filter((g) => (g.family || 'individual') === family); %>
+      <% if (groups.length > 0) { %><p><strong><%= tLabel(label) %>:</strong> <%= groups.map((g) => `${g.name} (${agesText(g)})`).join(', ') %></p><% } %>
+    <% }) %>
+  <% } %>
+  <h3><%= t('Belts') %></h3>
+  <% [['kyorugi', 'Kyorugi', hasKyorugi(competition)], ['poomsae', 'Poomsae', hasPoomsae(competition)]].filter(([, , held]) => held).forEach(([key, label]) => { %>
+    <p><strong><%= t(label) %>:</strong> <%= beltRows.filter((g) => !g[`no_${key}`]).map((g) => tLabel(g.name)).join(', ') %></p>
+  <% }) %>
+  <% if (!locked) { %>
+    <div class="actions">
+      <form method="post" action="/admin/competitions/<%= competition.id %>/setup/checked">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn" type="submit"><%= t('Looks right') %></button>
+      </form>
+      <a class="btn secondary" href="#change"><%= t('Change') %></a>
+    </div>
+  <% } %>
+</section>
+<% } %>
+
 <% if (ageRanges.length > 0) { %>
   <details class="card fold" id="born">
     <summary><h2><%= t('Who each age group takes') %></h2></summary>
@@ -19,6 +62,8 @@
     <%- include('../partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: [competition.age_basis], basis: competition.age_basis }) %>
   </details>
 <% } %>
+<details class="card fold" id="change"<%= errors.length > 0 ? ' open' : '' %>>
+<summary><h2><%= t('Change age groups, classes and belts') %></h2></summary>
 <form method="post" action="/admin/competitions/<%= competition.id %>/setup">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <% if (hasPoomsae(competition)) { %>
@@ -63,10 +108,11 @@
     </div>
   <% } %>
 </form>
+</details>
 
 <% if (pss.length > 0) { %>
-<section class="card" id="pss">
-  <h2><%= t('TA sheet: hit level and PSS size') %></h2>
+<details class="card fold" id="pss">
+  <summary><h2><%= t('TA sheet: hit level and PSS size') %></h2></summary>
   <p class="sub"><%= t('Each weight class\'s PSS hit level and trunk protector (PSS) size, printed on its TA sheets; a blank prints blank. They depend on your scoring system, so check them against its table. These stay editable after clubs enter.') %></p>
   <form method="post" action="/admin/competitions/<%= competition.id %>/pss">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -94,6 +140,6 @@
     </div>
     <p class="hint"><%= t('WT reference: {pssSource}, for senior classes with the same limit. It\'s the only chart World Taekwondo has published, and today\'s scoring systems use their own scales, so treat it as a starting point.', { pssSource: pssSource }) %></p>
   </form>
-</section>
+</details>
 <% } %>
 <%- include('../partials/bottom') %>

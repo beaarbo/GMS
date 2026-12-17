@@ -1942,11 +1942,12 @@ function calledBouts(db, competition, call) {
 // view: one row per kyorugi athlete or poomsae entry with its division, day,
 // court, what's next (a bout, or a place in the performance order), the drawn
 // poomsae and how they stand. Only published stages appear, as on the bout list.
+// clubId null gives every club's, for a search by name.
 function clubCompetitors(db, competition, clubId, { event = null } = {}) {
   const rows = [];
   if (event !== 'poomsae' && hasKyorugi(competition) && competition.bouts_published_at) {
     clubAthleteSummary(loadBoutList(db, competition.id), clubId).forEach((a) => rows.push({
-      name: a.name, event: 'Kyorugi', division: a.title, day: a.day, dayLabel: a.dayLabel,
+      name: a.name, club: a.club, event: 'Kyorugi', division: a.title, day: a.day, dayLabel: a.dayLabel,
       court: a.court ? `Court ${a.court}` : '–', next: a.nextNumber ? `Bout ${a.nextNumber}` : '–', time: a.nextTime || '', poomsae: null, status: a.status,
     }));
   }
@@ -1957,18 +1958,18 @@ function clubCompetitors(db, competition, clubId, { event = null } = {}) {
     const dates = getEventDates(db, competition.id);
     const dayLabel = (day) => (day && dates[day - 1] ? `${day} (${formatDay(dates[day - 1])})` : '–');
     poomsaeDivisions(entries, competition, loadPoomsaeBrackets(db, competition.id, entries), loadPoomsaeSettings(db, competition.id)).forEach((d) => {
-      d.entries.filter((e) => e.club_id === clubId && e.status === 'approved').forEach((e) => {
+      d.entries.filter((e) => (clubId === null || e.club_id === clubId) && e.status === 'approved').forEach((e) => {
         const inBracket = brackets && d.bouts && d.bouts.some((b) => [b.blue, b.red].some((side) => side && side.registrationId === e.id));
         const status = entryResult(e, d) || 'Waiting';
         if (inBracket) {
           const next = d.bouts.find((b) => !b.isBye && !b.winner && [b.blue, b.red].some((side) => side && side.registrationId === e.id));
           rows.push({
-            name: e.names, event: 'Poomsae', division: d.title, day: d.day, dayLabel: dayLabel(d.day),
+            name: e.names, club: e.club_label, event: 'Poomsae', division: d.title, day: d.day, dayLabel: dayLabel(d.day),
             court: d.court ? `Court ${d.court}` : '–', next: next ? `Bout ${next.number}` : '–', time: next ? next.time : '', poomsae: d.bracketPoomsae, status,
           });
         } else if (lists && e.perform_order !== null) {
           rows.push({
-            name: e.names, event: 'Poomsae', division: d.title, day: d.listDay, dayLabel: dayLabel(d.listDay),
+            name: e.names, club: e.club_label, event: 'Poomsae', division: d.title, day: d.listDay, dayLabel: dayLabel(d.listDay),
             court: d.listCourt ? `Court ${d.listCourt}` : '–', next: e.score === null ? `Performs ${e.perform_order} of ${d.order.length}` : '–',
             time: e.score === null ? e.perform_time || '' : '', poomsae: d.listPoomsae, status,
           });
@@ -2592,7 +2593,8 @@ function weighInBouts(db, competitionId) {
       fresh.forEach((s) => seen.add(s.registrationId));
       const next = b.isBye ? division.bouts.find((n) => n.round === b.round + 1 && n.position === Math.ceil(b.position / 2)) : null;
       pairs.push({
-        id: b.id, number: b.number, time: b.time, court: b.court, day: division.day, bye: b.isBye, next: next ? next.number : null,
+        // A bye goes by the court of the bout it leads to.
+        id: b.id, number: b.number, time: b.time, court: (next || b).court, day: division.day, bye: b.isBye, next: next ? next.number : null,
         blue: b.blue ? b.blue.registrationId : null, red: b.red ? b.red.registrationId : null,
       });
     });

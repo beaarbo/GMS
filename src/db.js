@@ -1323,6 +1323,7 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 49) migrateOrganiserRole(db);
   if (db.pragma('user_version', { simple: true }) < 50) migrateOpenTo(db);
   if (db.pragma('user_version', { simple: true }) < 51) migrateInviteNotices(db);
+  if (db.pragma('user_version', { simple: true }) < 52) migrateClassesChecked(db);
 }
 
 // v50: which clubs may enter each competition. Existing ones stay open to every club.
@@ -1340,6 +1341,14 @@ function migrateInviteNotices(db) {
   db.transaction(() => {
     addColumnIfMissing(db, 'competition_invites', 'notified_at', 'TEXT');
     db.pragma('user_version = 51');
+  })();
+}
+
+// v52: when the organiser said the age and weight classes are right.
+function migrateClassesChecked(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'competitions', 'classes_checked_at', 'TEXT');
+    db.pragma('user_version = 52');
   })();
 }
 

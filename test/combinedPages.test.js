@@ -41,8 +41,8 @@ test('one Review registrations page and one Bout list page cover kyorugi and poo
   const list = (await admin.get('/admin/competitions')).text;
   assert.ok((list.match(/>Review registrations</g) || []).length <= 1, 'at most one Review registrations button');
   assert.doesNotMatch(list, /Review poomsae/);
-  // Each card has one View more into the competition, with its next step as plain text.
-  assert.match(list, new RegExp(`href="/admin/competitions/${id}" aria-label="View more about [^"]+">View more<`));
+  // Each card has one Manage into the competition, with its next step as plain text.
+  assert.match(list, new RegExp(`href="/admin/competitions/${id}" aria-label="Manage [^"]+">Manage<`));
   assert.doesNotMatch(list, /Open the competition/);
 
   const review = (await admin.get(`/admin/competitions/${id}/registrations`)).text;

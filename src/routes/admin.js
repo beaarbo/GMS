@@ -254,9 +254,20 @@ router.get('/', (req, res) => {
   const { db, notify, backups } = req.app.locals;
   const competitions = competitionsWithCounts(db);
   const count = (sql) => db.prepare(sql).get().n;
+  const emailConfigured = Boolean(notify.mailer.configured);
+  // Until a first competition has opened registration: the steps to get there, instead of totals of nothing.
+  const starting = competitions.every((c) => c.status === 'draft');
+  const [draft] = competitions;
   res.render('admin/dashboard', {
     title: 'Admin dashboard',
-    attention: attentionItems(db, competitions, { emailConfigured: Boolean(notify.mailer.configured), backupsDir: backups && backups.dir, t: req.t }),
+    attention: attentionItems(db, competitions, { emailConfigured, backupsDir: backups && backups.dir, t: req.t })
+      .filter((item) => !starting || item.href !== '/admin/email'),
+    steps: starting ? [
+      { done: emailConfigured, label: 'Set up email', detail: 'So coaches get their passwords, approvals and reminders.', href: '/admin/email' },
+      { done: count('SELECT COUNT(*) AS n FROM clubs') > 0, label: 'Add your clubs', detail: 'Each club gets its own login, and its coaches enter its athletes.', href: '/admin/clubs' },
+      { done: Boolean(draft), label: 'Create a competition', detail: 'Just its name, venue and dates. Only you see it until you open it.', href: '/admin/competitions/new' },
+      { done: false, label: 'Open registration', detail: 'Add a logo and description, then let clubs enter.', href: draft ? `/admin/competitions/${draft.id}/edit#open-registration` : null },
+    ] : null,
     totals: {
       open: competitions.filter((c) => c.status === 'open').length,
       closed: competitions.filter((c) => c.status === 'closed').length,
@@ -495,7 +506,7 @@ router.get('/competitions/:id(\\d+)/downloads', (req, res) => {
 
 router.get('/competitions/:id(\\d+)/edit', (req, res) => {
   res.render('admin/comp_form', {
-    title: 'Edit competition',
+    title: 'Details',
     // An empty description starts as the headings to fill in.
     competition: { ...req.competition, event_dates: getEventDates(req.app.locals.db, req.competition.id), description: req.competition.description || DESCRIPTION_TEMPLATE },
     errors: [],
@@ -589,7 +600,7 @@ function registrationReadiness(db, competition) {
   const hasLogo = hasCompetitionLogo(db, competition.id);
   const hasDescription = describedCompetition(competition.description);
   const passed = deadlinePassed(competition);
-  return { hasLogo, hasDescription, deadlinePassed: passed, ready: hasLogo && hasDescription && !passed, drawn: hasBoutList(db, competition.id) };
+  return { hasLogo, hasDescription, classesChecked: Boolean(competition.classes_checked_at), deadlinePassed: passed, ready: hasLogo && hasDescription && !passed, drawn: hasBoutList(db, competition.id) };
 }
 
 router.post('/competitions/:id(\\d+)', (req, res) => {
@@ -622,7 +633,7 @@ router.post('/competitions/:id(\\d+)', (req, res) => {
   });
   if (errors.length > 0) {
     return res.status(400).render('admin/comp_form', {
-      title: 'Edit competition',
+      title: 'Details',
       competition: { ...req.competition, ...values },
       errors,
       action: `/admin/competitions/${req.competition.id}`,
@@ -916,7 +927,7 @@ function pssRows(db, competitionId) {
 function setupPage(res, competition, { status = 200, ageRows, poomsaeRows, beltRows, errors = [], locked = false }) {
   const { db } = res.app.locals;
   return res.status(status).render('admin/setup', {
-    title: 'Division setup', competition, ageRows, poomsaeRows, beltRows, errors, locked, ageRanges: bornGroups(db, competition),
+    title: hasKyorugi(competition) ? 'Age and weight classes' : 'Age groups', competition, ageRows, poomsaeRows, beltRows, errors, locked, ageRanges: bornGroups(db, competition),
     pss: hasKyorugi(competition) ? pssRows(db, competition.id) : [], pssSource: WT_PSS_REFERENCE.source,
   });
 }
@@ -967,6 +978,16 @@ router.get('/competitions/:id(\\d+)/setup', (req, res) => {
   });
 });
 
+// Ticks "Age and weight classes checked" on the Registration card: by Looks right, or by saving changes.
+const markClassesChecked = (db, id) => db.prepare("UPDATE competitions SET classes_checked_at = datetime('now') WHERE id = ?").run(id);
+
+router.post('/competitions/:id(\\d+)/setup/checked', (req, res) => {
+  markClassesChecked(req.app.locals.db, req.competition.id);
+  req.logActivity('competition.divisions', `Checked the age and weight classes for ${req.competition.name}`, req.competition.id);
+  req.flash('success', 'Age and weight classes checked.');
+  return res.redirect(`/admin/competitions/${req.competition.id}/edit#open-registration`);
+});
+
 // Each event's part is read and saved only when the competition holds that event.
 router.post('/competitions/:id(\\d+)/setup', (req, res) => {
   const { db } = req.app.locals;
@@ -998,6 +1019,7 @@ router.post('/competitions/:id(\\d+)/setup', (req, res) => {
     if (setup) saveDivisionSetup(db, competition.id, setup);
     saveBeltEvents(db, competition.id, belts);
     if (poomsaeAges) savePoomsaeAgeGroups(db, competition.id, poomsaeAges);
+    markClassesChecked(db, competition.id);
   })();
   req.logActivity('competition.divisions', `Changed the division setup for ${competition.name}`, competition.id);
   req.flash('success', 'Divisions saved.');

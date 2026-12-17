@@ -50,7 +50,7 @@
         <span><strong><%= tLabel(c.poomsae_approved) %></strong> <%= t('approved') %></span>
       </p>
     <% } %>
-    <%# One button, View more, into the competition (its tabs reach every page inside, and its
+    <%# One button, Manage, into the competition (its tabs reach every page inside, and its
         next-step bar names what to do). The card names that next step (competitionStage) as text,
         and its menu only adds what the tabs don't: status changes, athlete cards and delete. %>
     <% const base = `/admin/competitions/${c.id}`; %>
@@ -58,7 +58,7 @@
     <% const entries = (c.pending || 0) + (c.approved || 0) + (c.rejected || 0) + c.poomsae_count; %>
     <% if (stage.next) { %><p class="hint"><%= t('Next: {label}', { label: stage.next.label }) %></p><% } %>
     <div class="actions">
-      <a class="btn small" href="<%= base %>" aria-label="<%= t('View more about {name}', { name: c.name }) %>"><%= t('View more') %></a>
+      <a class="btn small" href="<%= base %>" aria-label="<%= t('Manage {name}', { name: c.name }) %>"><%= t('Manage') %></a>
       <details class="menu">
         <summary class="btn secondary small" aria-label="<%= t('More for {name}', { name: c.name }) %>">⋯</summary>
         <div class="menu-list">

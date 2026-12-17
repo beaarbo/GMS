@@ -221,8 +221,9 @@
 <% divisions.forEach((division) => { %>
   <% const athletes = division.bouts.filter((b) => b.round === 1).flatMap((b) => [b.blue, b.red]).filter(Boolean); %>
   <% const divisionHasResults = division.bouts.some((b) => b.winner); %>
-  <section class="card" id="division-<%= division.key %>">
-    <div class="division-head">
+  <details class="card fold" id="division-<%= division.key %>">
+    <summary class="division-head">
+      <div>
       <h2><%= tLabel(division.title) %></h2>
       <p class="stats">
         <span><%= t('Day:') %> <strong><%= tLabel(division.dayLabel) %></strong></span>
@@ -230,7 +231,8 @@
         <span><%= t('Participants:') %> <strong><%= tLabel(division.participants) %></strong></span>
         <span><%= t('Matches:') %> <strong><%= tLabel(division.matches) %></strong></span>
       </p>
-    </div>
+      </div>
+    </summary>
     <%- include('../partials/bracket', { division, highlightClubId: null }) %>
     <details class="division-edit">
       <summary><%= t('Change this division') %></summary>
@@ -274,7 +276,7 @@
         <% if (competition.bouts_published_at) { %><p class="hint"><%= t('The bout list is published, so everyone sees changes straight away.') %></p><% } %>
       <% } %>
     </details>
-  </section>
+  </details>
 <% }) %>
 </section>
 <% } %>
