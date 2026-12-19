@@ -12,7 +12,7 @@ test('v53 keeps only the year of birth', () => {
   db.pragma('user_version = 52');
   migrate(db);
   assert.equal(db.prepare('SELECT date_of_birth FROM fighters').get().date_of_birth, '2012-01-01');
-  assert.equal(db.pragma('user_version', { simple: true }), 55);
+  assert.equal(db.pragma('user_version', { simple: true }), 56);
 });
 
 test('time limits remove athletes nobody entered and old log entries', () => {

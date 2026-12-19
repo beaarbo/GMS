@@ -222,8 +222,10 @@ document.addEventListener('keydown', (event) => {
 });
 
 document.addEventListener('change', (event) => {
+  // Tick all: the boxes named by data-check-all (the review list's "ids" when it's blank).
   if (event.target.matches('[data-check-all]')) {
-    document.querySelectorAll('input[name="ids"]').forEach((box) => {
+    const name = event.target.dataset.checkAll || 'ids';
+    document.querySelectorAll(`input[name="${name}"]`).forEach((box) => {
       box.checked = event.target.checked;
     });
   }

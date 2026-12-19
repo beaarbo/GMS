@@ -31,14 +31,14 @@ const {
   savePoomsaeDivision,
   saveDesignatedPoomsae,
   savePoomsaeDays,
-  recordBoutCall,
-  recordPoomsaeCall,
   callablePoomsae,
   calledDivision,
   numberedBouts,
   callTime,
   callText,
-  listBoutCalls,
+  listCallBatches,
+  recordCalls,
+  calledCategories,
   calledBouts,
   drawDivisionPoomsae,
   generatePoomsaeOrder,
@@ -500,22 +500,37 @@ router.get('/competitions/:id(\\d+)/calls', (req, res) => {
   const asked = Number(req.query.day);
   // The chosen day, else the first with a bout still to fight.
   const day = dayNumbers.includes(asked) ? asked : (bouts.find((b) => !b.winner && !b.noContest) || bouts[0] || {}).day || dayNumbers[0] || null;
-  const calls = (day ? listBoutCalls(db, req.competition.id, day) : []).map((call) => ({ ...call, at: callTime(call), text: callText(call) }));
-  const current = calls[0] || null;
+  // Each press of Call next, newest first: a bout range and poomsae categories called together.
+  const batches = (day ? listCallBatches(db, req.competition.id, day) : [])
+    .map((batch) => batch.map((call) => ({ ...call, at: callTime(call), text: callText(call) })));
+  const current = batches[0] || null;
   // After the last call, else from the day's first bout number (poomsae may come first on the courts).
-  const lastBoutCall = calls.find((call) => !call.division_key);
+  const lastBoutCall = batches.flat().find((call) => !call.division_key);
   const next = lastBoutCall ? lastBoutCall.to_number + 1 : Math.min(...bouts.filter((b) => b.day === day && b.number).map((b) => b.number), Infinity) || 1;
+  // Poomsae categories to tick, split into those still to call and those called today.
+  const options = day ? callablePoomsae(db, req.competition, day) : [];
+  const called = day ? calledCategories(db, req.competition.id, day) : new Set();
+  const isCalled = (o) => called.has(`${o.key}|${o.stage}`);
   res.render('admin/calls', {
     title: 'Bout calling',
     competition: req.competition,
     day,
     days: dayNumbers.map((n) => ({ value: n, label: dates[n - 1] ? `Day ${n} (${formatDay(dates[n - 1])})` : `Day ${n}` })),
     courts: [...new Set(bouts.filter((b) => b.day === day).map((b) => b.court))].sort((a, b) => a - b),
-    current,
-    currentBouts: current ? calledBouts(db, req.competition, current) : [],
-    currentDivision: current && current.division_key ? calledDivision(db, req.competition, current) : null,
-    poomsaeOptions: day ? callablePoomsae(db, req.competition, day) : [],
-    earlier: calls.slice(1),
+    current: current && {
+      at: current[0].at,
+      text: current.map((call) => call.text).join('; '),
+      calls: current.map((call) => ({
+        ...call,
+        bouts: calledBouts(db, req.competition, call),
+        division: call.division_key ? calledDivision(db, req.competition, call) : null,
+      })),
+    },
+    poomsaeOptions: options,
+    poomsaeTab: req.query.tab === 'called' ? 'called' : 'to-call',
+    toCall: options.filter((o) => !isCalled(o)),
+    calledOptions: options.filter(isCalled),
+    earlier: batches.slice(1).map((batch) => ({ at: batch[0].at, text: batch.map((call) => call.text).join('; ') })),
     suggest: { from: next, to: next + 4, court: lastBoutCall ? lastBoutCall.court : 0 },
     lastNumber: Math.max(0, ...bouts.filter((b) => b.day === day).map((b) => b.number || 0)),
   });
@@ -530,30 +545,25 @@ router.post('/competitions/:id(\\d+)/calls', (req, res) => {
   const { db } = req.app.locals;
   const number = (value) => (/^\d{1,4}$/.test(String(value || '').trim()) ? Number(String(value).trim()) : NaN);
   const day = number(req.body.day);
-  // A poomsae division: poomsae = "<division key>|list" or "|bracket".
-  if (req.body.poomsae) {
-    const [key, stage] = String(req.body.poomsae).split('|');
-    const called = recordPoomsaeCall(db, req.competition, { day, key: clean(key, 60), stage, userId: req.user.id });
-    if (!called.ok) req.flash('error', called.error);
-    else {
-      const text = callText({ division_key: key, label: called.label, court: called.court });
-      req.logActivity('bouts.called', `Called ${text}, day ${day}: ${req.competition.name}`, req.competition.id);
-      tellCoaches(req, { day, division_key: clean(key, 60), stage, court: called.court });
-      req.flash('success', req.t('Called {text}.', { text: (text) }));
-    }
-    return res.redirect(callsPath(req.competition, Number.isInteger(day) ? day : null));
-  }
-  const result = recordBoutCall(db, req.competition, {
-    day, court: number(req.body.court || 0), fromNumber: number(req.body.from), toNumber: number(req.body.to), userId: req.user.id,
+  // Poomsae categories ticked: poomsae = "<division key>|list" or "|bracket", one or many.
+  const divisions = [].concat(req.body.poomsae || []).slice(0, 100).map((value) => {
+    const [key, stage] = String(value).split('|');
+    return { key: clean(key, 60), stage };
   });
+  // Call next sends next=1 and calls the bout range only when its box is ticked;
+  // the "Call these bouts" form (and older forms) call the range they send.
+  const wantsRange = req.body.next ? req.body.bouts === '1' : req.body.from !== undefined;
+  const range = wantsRange ? { court: number(req.body.court || 0), fromNumber: number(req.body.from), toNumber: number(req.body.to) } : null;
+  const result = recordCalls(db, req.competition, { day, range, divisions, userId: req.user.id });
   if (!result.ok) req.flash('error', result.error);
   else {
-    const call = { from_number: number(req.body.from), to_number: number(req.body.to), court: number(req.body.court || 0) };
-    req.logActivity('bouts.called', `Called ${callText(call)}, day ${day}: ${req.competition.name}`, req.competition.id);
-    tellCoaches(req, { ...call, day });
-    req.flash('success', req.t('Called {value}.', { value: (callText(call)) }));
+    const text = result.calls.map(callText).join('; ');
+    req.logActivity('bouts.called', `Called ${text}, day ${day}: ${req.competition.name}`, req.competition.id);
+    tellCoaches(req, result.calls);
+    req.flash('success', req.t('Called {value}.', { value: text }));
   }
-  return res.redirect(callsPath(req.competition, Number.isInteger(day) ? day : null));
+  const back = req.body.tab === 'called' ? '&tab=called' : '';
+  return res.redirect(`${callsPath(req.competition, Number.isInteger(day) ? day : null)}${Number.isInteger(day) ? back : ''}`);
 });
 
 // Names the bout by its place in the schedule, plus who's in it.

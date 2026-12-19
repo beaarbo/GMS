@@ -1836,18 +1836,57 @@ function competitionProgramme(db, competition, { published = false, event = null
 // "6 to 10" on every court calls Court 1's 6 to 10, Court 2's 6 to 10 and so on.
 const MAX_CALLED = 50;
 
-function recordBoutCall(db, competition, { day, court = 0, fromNumber, toNumber, userId = null }) {
+// Why a bout range can't be called, or null.
+function rangeProblem(db, competition, { day, court = 0, fromNumber, toNumber }) {
   if (![day, court, fromNumber, toNumber].every(Number.isInteger) || fromNumber < 1 || toNumber < fromNumber) {
-    return { ok: false, error: 'Enter the first and last bout numbers to call, the last no lower than the first.' };
+    return 'Enter the first and last bout numbers to call, the last no lower than the first.';
   }
-  if (toNumber - fromNumber + 1 > MAX_CALLED) return { ok: false, error: `Call at most ${MAX_CALLED} bout numbers at once.` };
-  const call = { day, court, from_number: fromNumber, to_number: toNumber };
-  if (calledBouts(db, competition, call).length === 0) {
-    return { ok: false, error: `There are no bouts numbered ${fromNumber} to ${toNumber} on day ${day}${court ? `, court ${court}` : ''}.` };
+  if (toNumber - fromNumber + 1 > MAX_CALLED) return `Call at most ${MAX_CALLED} bout numbers at once.`;
+  if (calledBouts(db, competition, { day, court, from_number: fromNumber, to_number: toNumber }).length === 0) {
+    return `There are no bouts numbered ${fromNumber} to ${toNumber} on day ${day}${court ? `, court ${court}` : ''}.`;
   }
-  db.prepare('INSERT INTO bout_calls (competition_id, day, court, from_number, to_number, called_by) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(competition.id, day, court, fromNumber, toNumber, userId);
-  return { ok: true };
+  return null;
+}
+
+// One press of Call next: a bout range (range: { court, fromNumber, toNumber }), any number of
+// poomsae categories (divisions: [{ key, stage }]), or both. Everything is checked first, so it's
+// all called or nothing; the calls share one batch (the first call's id), shown as one call.
+function recordCalls(db, competition, { day, range = null, divisions = [], userId = null }) {
+  if (!range && divisions.length === 0) return { ok: false, error: 'Tick the bouts or at least one poomsae category to call.' };
+  if (range) {
+    const problem = rangeProblem(db, competition, { day, ...range });
+    if (problem) return { ok: false, error: problem };
+  }
+  const options = divisions.length > 0 ? callablePoomsae(db, competition, day) : [];
+  const chosen = [];
+  for (const { key, stage } of divisions) {
+    const option = options.find((o) => o.key === key && o.stage === stage);
+    if (!option) return { ok: false, error: 'Choose a poomsae division on this day.' };
+    if (!chosen.includes(option)) chosen.push(option);
+  }
+  const insert = db.prepare(
+    'INSERT INTO bout_calls (competition_id, day, court, from_number, to_number, called_by, division_key, stage, label, batch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  );
+  const calls = [];
+  db.transaction(() => {
+    let batch = null;
+    const add = (court, from, to, key = null, stage = null, label = null) => {
+      const id = Number(insert.run(competition.id, day, court, from, to, userId, key, stage, label, batch).lastInsertRowid);
+      if (batch === null) {
+        batch = id;
+        db.prepare('UPDATE bout_calls SET batch_id = ? WHERE id = ?').run(id, id);
+      }
+      calls.push(db.prepare('SELECT * FROM bout_calls WHERE id = ?').get(id));
+    };
+    if (range) add(range.court || 0, range.fromNumber, range.toNumber);
+    chosen.forEach((o) => add(o.court, 0, 0, o.key, o.stage, o.label));
+  })();
+  return { ok: true, calls };
+}
+
+function recordBoutCall(db, competition, { day, court = 0, fromNumber, toNumber, userId = null }) {
+  const result = recordCalls(db, competition, { day, range: { court, fromNumber, toNumber }, userId });
+  return result.ok ? { ok: true } : result;
 }
 
 // called_at is UTC, as SQLite's datetime('now') gives; shown in the site's time zone.
@@ -1889,11 +1928,14 @@ function callablePoomsae(db, competition, day) {
 
 // Calls one poomsae division's list or bracket to the warm-up area.
 function recordPoomsaeCall(db, competition, { day, key, stage, userId = null }) {
-  const option = callablePoomsae(db, competition, day).find((o) => o.key === key && o.stage === stage);
-  if (!option) return { ok: false, error: 'Choose a poomsae division on this day.' };
-  db.prepare('INSERT INTO bout_calls (competition_id, day, court, from_number, to_number, called_by, division_key, stage, label) VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?)')
-    .run(competition.id, day, option.court, userId, key, stage, option.label);
-  return { ok: true, label: option.label, court: option.court };
+  const result = recordCalls(db, competition, { day, divisions: [{ key, stage }], userId });
+  return result.ok ? { ok: true, label: result.calls[0].label, court: result.calls[0].court } : result;
+}
+
+// The poomsae categories already called on a day, as "key|stage".
+function calledCategories(db, competitionId, day) {
+  return new Set(db.prepare('SELECT DISTINCT division_key, stage FROM bout_calls WHERE competition_id = ? AND day = ? AND division_key IS NOT NULL')
+    .all(competitionId, day).map((c) => `${c.division_key}|${c.stage}`));
 }
 
 // Who a poomsae division call names: its performers in order with their times,
@@ -1938,6 +1980,17 @@ function calledByClub(db, competition, call) {
 // The latest calls of one day, newest first.
 function listBoutCalls(db, competitionId, day, limit = 10) {
   return db.prepare('SELECT * FROM bout_calls WHERE competition_id = ? AND day = ? ORDER BY id DESC LIMIT ?').all(competitionId, day, limit);
+}
+
+// The latest presses of Call next on one day, newest first: each a list of the calls made
+// together (a bout range first, then poomsae categories). A call without a batch stands alone.
+function listCallBatches(db, competitionId, day, limit = 10) {
+  const keys = db.prepare('SELECT COALESCE(batch_id, id) AS k FROM bout_calls WHERE competition_id = ? AND day = ? GROUP BY k ORDER BY k DESC LIMIT ?')
+    .all(competitionId, day, limit).map((r) => r.k);
+  if (keys.length === 0) return [];
+  const rows = db.prepare(`SELECT * FROM bout_calls WHERE competition_id = ? AND day = ? AND COALESCE(batch_id, id) IN (${keys.map(() => '?').join(', ')}) ORDER BY id`)
+    .all(competitionId, day, ...keys);
+  return keys.map((k) => rows.filter((r) => (r.batch_id || r.id) === k));
 }
 
 // The bouts a call names, kyorugi and poomsae, by court then number (byes have
@@ -3825,6 +3878,9 @@ module.exports = {
   callTime,
   callText,
   listBoutCalls,
+  listCallBatches,
+  recordCalls,
+  calledCategories,
   calledBouts,
   getEventDates,
   saveEventDates,

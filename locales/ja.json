@@ -2957,5 +2957,18 @@
   "Division redrawn with {athletes} athletes.": "選手 {athletes} 人で部門を再抽選しました。",
   "Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.": "Poomsae は Kyorugi と第1コート以降を共用します{value}。審判が5人以上なら最高点と最低点を除きます。",
   "{dayLabel}, court {court}": "{dayLabel}、第{court}コート",
-  "· {place} of {of} · {title}": " · {of} 人中 {place} 番目 · {title}"
+  "· {place} of {of} · {title}": " · {of} 人中 {place} 番目 · {title}",
+  "Call next": "次を呼び出す",
+  "Tick the bouts, the poomsae categories or both, then press Call next. Everything ticked is called together.": "試合、品勢の種目、または両方にチェックを入れ、「次を呼び出す」を押してください。チェックしたものはまとめて呼び出されます。",
+  "Bouts {range}": "試合 {range}",
+  "Poomsae categories": "品勢の種目",
+  "Poomsae categories to call or called": "呼び出す品勢の種目と呼び出し済みの種目",
+  "To call": "呼び出し待ち",
+  "Called": "呼び出し済み",
+  "No poomsae category has been called today. Categories move here once called.": "今日はまだ品勢の種目を呼び出していません。呼び出した種目はここに移ります。",
+  "Every poomsae category of this day has been called: see Called.": "この日の品勢の種目はすべて呼び出し済みです。「呼び出し済み」をご覧ください。",
+  "Tick one to call it again.": "もう一度呼び出すにはチェックを入れてください。",
+  "Call other bouts": "ほかの試合を呼び出す",
+  "Athletes called, please report to the warm-up area.": "呼び出された選手はウォームアップエリアにお越しください。",
+  "Tick the bouts or at least one poomsae category to call.": "呼び出す試合か、品勢の種目を1つ以上選んでください。"
 }

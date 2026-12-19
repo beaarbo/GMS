@@ -2957,5 +2957,18 @@
   "Division redrawn with {athletes} athletes.": "선수 {athletes}명으로 부문을 다시 추첨했습니다.",
   "Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.": "품새는 겨루기와 1코트부터 함께 씁니다{value}. 심판이 5명 이상이면 최고점과 최저점을 뺍니다.",
   "{dayLabel}, court {court}": "{dayLabel}, {court}코트",
-  "· {place} of {of} · {title}": " · {of}명 중 {place}번째 · {title}"
+  "· {place} of {of} · {title}": " · {of}명 중 {place}번째 · {title}",
+  "Call next": "다음 호출",
+  "Tick the bouts, the poomsae categories or both, then press Call next. Everything ticked is called together.": "경기, 품새 종목 또는 둘 다 선택한 뒤 다음 호출을 누르세요. 선택한 항목은 함께 호출됩니다.",
+  "Bouts {range}": "{range}번 경기",
+  "Poomsae categories": "품새 종목",
+  "Poomsae categories to call or called": "호출할 품새 종목 또는 호출된 종목",
+  "To call": "호출 대기",
+  "Called": "호출됨",
+  "No poomsae category has been called today. Categories move here once called.": "오늘 호출된 품새 종목이 없습니다. 호출된 종목은 여기로 옮겨집니다.",
+  "Every poomsae category of this day has been called: see Called.": "이날의 모든 품새 종목이 호출되었습니다. 호출됨을 보세요.",
+  "Tick one to call it again.": "다시 호출하려면 선택하세요.",
+  "Call other bouts": "다른 경기 호출",
+  "Athletes called, please report to the warm-up area.": "호출된 선수는 워밍업 구역으로 와 주세요.",
+  "Tick the bouts or at least one poomsae category to call.": "호출할 경기나 품새 종목을 하나 이상 선택하세요."
 }

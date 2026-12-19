@@ -24,22 +24,55 @@
     </nav>
   <% } %>
 
-  <% if (lastNumber > 0) { %>
+  <% if (lastNumber > 0 || poomsaeOptions.length > 0) { %>
   <section class="card">
-    <h2><%= t('Call bouts') %></h2>
+    <h2><%= t('Call next') %></h2>
+    <p class="sub"><%= t('Tick the bouts, the poomsae categories or both, then press Call next. Everything ticked is called together.') %></p>
+    <% const range = Math.min(suggest.to, lastNumber) > suggest.from ? `${suggest.from}–${Math.min(suggest.to, lastNumber)}` : `${suggest.from}`; %>
+    <% const shown = poomsaeTab === 'called' ? calledOptions : toCall; %>
+    <form method="post" action="/admin/competitions/<%= competition.id %>/calls">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="day" value="<%= day %>">
+      <input type="hidden" name="next" value="1">
+      <input type="hidden" name="tab" value="<%= poomsaeTab %>">
+      <% if (lastNumber > 0) { %>
+        <h3><%= t('Bouts') %></h3>
+        <% if (suggest.from <= lastNumber) { %>
+          <input type="hidden" name="court" value="<%= suggest.court %>">
+          <input type="hidden" name="from" value="<%= suggest.from %>">
+          <input type="hidden" name="to" value="<%= Math.min(suggest.to, lastNumber) %>">
+          <label class="check"><input type="checkbox" name="bouts" value="1" checked> <span><strong><%= t('Bouts {range}', { range }) %></strong> · <%= suggest.court ? t('Court {c}', { c: suggest.court }) : t('Every court') %></span></label>
+        <% } else { %>
+          <p class="hint"><%= t('Every bout of this day has been called.') %></p>
+        <% } %>
+      <% } %>
+      <% if (poomsaeOptions.length > 0) { %>
+        <h3 id="poomsae-categories"><%= t('Poomsae categories') %></h3>
+        <nav aria-label="<%= t('Poomsae categories to call or called') %>">
+          <p class="stats">
+            <a href="/admin/competitions/<%= competition.id %>/calls?day=<%= day %>#poomsae-categories"<%- poomsaeTab === 'to-call' ? ' class="current-filter" aria-current="page"' : '' %>><%= t('To call') %> <strong><%= toCall.length %></strong></a>
+            <a href="/admin/competitions/<%= competition.id %>/calls?day=<%= day %>&amp;tab=called#poomsae-categories"<%- poomsaeTab === 'called' ? ' class="current-filter" aria-current="page"' : '' %>><%= t('Called') %> <strong><%= calledOptions.length %></strong></a>
+          </p>
+        </nav>
+        <% if (shown.length === 0) { %>
+          <p class="empty"><%= poomsaeTab === 'called' ? t('No poomsae category has been called today. Categories move here once called.') : t('Every poomsae category of this day has been called: see Called.') %></p>
+        <% } else { %>
+          <% if (shown.length > 1) { %><label class="check"><input type="checkbox" data-check-all="poomsae"> <%= t('Tick all') %></label><% } %>
+          <% shown.forEach((o) => { %>
+            <label class="check"><input type="checkbox" name="poomsae" value="<%= o.key %>|<%= o.stage %>"> <span><%= t('Court {c}', { c: o.court }) %> · <%= tLabel(o.label) %></span></label>
+          <% }) %>
+          <% if (poomsaeTab === 'called') { %><p class="hint"><%= t('Tick one to call it again.') %></p><% } %>
+        <% } %>
+      <% } %>
+      <div class="actions"><button class="btn approve" type="submit"><%= t('Call next') %></button></div>
+    </form>
+  </section>
+  <% } %>
+
+  <% if (lastNumber > 0) { %>
+  <details class="card fold">
+    <summary><h2><%= t('Call other bouts') %></h2></summary>
     <p class="sub"><%= t('Bout numbers start again on each court every day, so calling “6-10” on every court calls bouts 6 to 10 of each court.') %></p>
-    <% if (suggest.from <= lastNumber) { %>
-      <form method="post" action="/admin/competitions/<%= competition.id %>/calls" class="actions">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <input type="hidden" name="day" value="<%= day %>">
-        <input type="hidden" name="court" value="<%= suggest.court %>">
-        <input type="hidden" name="from" value="<%= suggest.from %>">
-        <input type="hidden" name="to" value="<%= Math.min(suggest.to, lastNumber) %>">
-        <button class="btn approve" type="submit"><%= t('Call next: bouts {from}{value}{value2}', { from: suggest.from, value: (Math.min(suggest.to, lastNumber) > suggest.from ? `–${Math.min(suggest.to, lastNumber)}` : ''), value2: (suggest.court ? ` on court ${suggest.court}` : '') }) %></button>
-      </form>
-    <% } else { %>
-      <p class="hint"><%= t('Every bout of this day has been called.') %></p>
-    <% } %>
     <form method="post" action="/admin/competitions/<%= competition.id %>/calls" class="filters">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="day" value="<%= day %>">
@@ -55,25 +88,7 @@
       <div class="actions"><button class="btn secondary" type="submit"><%= t('Call these bouts') %></button></div>
     </form>
     <% if (poomsaeOptions.length > 0) { %><p class="hint"><%= t('Poomsae bracket bouts share the numbering on their court, so a range calls them too.') %></p><% } %>
-  </section>
-  <% } %>
-
-  <% if (poomsaeOptions.length > 0) { %>
-    <section class="card">
-      <h2><%= t('Call a poomsae division') %></h2>
-      <p class="sub"><%= t('Calls everyone in one division’s performance list or bracket to the warm-up area.') %></p>
-      <form method="post" action="/admin/competitions/<%= competition.id %>/calls" class="filters">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <input type="hidden" name="day" value="<%= day %>">
-        <div>
-          <label for="call-poomsae"><%= t('Division') %></label>
-          <select id="call-poomsae" name="poomsae" required>
-            <% poomsaeOptions.forEach((o) => { %><option value="<%= o.key %>|<%= o.stage %>"><%= t('Court {court}{value} · {label}', { court: o.court, value: '', label: o.label }) %></option><% }) %>
-          </select>
-        </div>
-        <div class="actions"><button class="btn secondary" type="submit"><%= t('Call this division') %></button></div>
-      </form>
-    </section>
+  </details>
   <% } %>
 
   <section class="card">
@@ -84,42 +99,44 @@
     <% if (!current) { %>
       <p class="empty"><%= t('Nothing has been called today yet.') %></p>
     <% } else { %>
-      <p class="stats"><span><strong><%= tLabel(current.text[0].toUpperCase() + current.text.slice(1)) %></strong></span></p>
-      <% if (current.division_key) { %>
-        <% if (!currentDivision) { %>
-          <p class="empty"><%= t('That division is no longer on the bout list.') %></p>
+      <% current.calls.forEach((call) => { %>
+        <p class="stats"><span><strong><%= tLabel(call.text[0].toUpperCase() + call.text.slice(1)) %></strong></span></p>
+        <% if (call.division_key) { %>
+          <% if (!call.division) { %>
+            <p class="empty"><%= t('That division is no longer on the bout list.') %></p>
+          <% } else { %>
+            <% if (call.division.poomsae) { %><p class="stats"><span><%= t('Poomsae:') %> <strong><%= tLabel(call.division.poomsae.join(' · ')) %></strong></span></p><% } %>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>#</th><th><%= t('Athletes') %></th><th><%= t('Club') %></th><th><%= t('Status') %></th></tr></thead>
+                <tbody>
+                  <% call.division.people.forEach((p) => { %>
+                    <tr class="<%= p.done ? 'result-row-done' : '' %>"><td class="num"><%= tLabel(p.order || '') %></td><td><strong><%= tLabel(p.name) %></strong></td><td><%= tLabel(p.club) %></td><td><%= tLabel(p.done ? t('Scored') : t('To perform')) %></td></tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
         <% } else { %>
-          <% if (currentDivision.poomsae) { %><p class="stats"><span><%= t('Poomsae:') %> <strong><%= tLabel(currentDivision.poomsae.join(' · ')) %></strong></span></p><% } %>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>#</th><th><%= t('Athletes') %></th><th><%= t('Club') %></th><th><%= t('Status') %></th></tr></thead>
-              <tbody>
-                <% currentDivision.people.forEach((p) => { %>
-                  <tr class="<%= p.done ? 'result-row-done' : '' %>"><td class="num"><%= tLabel(p.order || '') %></td><td><strong><%= tLabel(p.name) %></strong></td><td><%= tLabel(p.club) %></td><td><%= tLabel(p.done ? t('Scored') : t('To perform')) %></td></tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th><%= t('Court') %></th><th><%= t('Bout') %></th><th><%= t('Division') %></th><th><%= t('Blue') %></th><th><%= t('Red') %></th><th><%= t('Status') %></th></tr></thead>
+            <tbody>
+              <% call.bouts.forEach((b) => { %>
+                <tr class="<%= b.winner || b.noContest ? 'result-row-done' : '' %>">
+                  <td class="num"><%= tLabel(b.court) %></td>
+                  <td class="num"><strong><%= tLabel(b.number) %></strong></td>
+                  <td><%= tLabel(b.title) %></td>
+                  <td><%= tLabel(side(b, 'blue')) %></td>
+                  <td><%= tLabel(side(b, 'red')) %></td>
+                  <td><%= tLabel(b.winner ? t('Finished') : b.noContest ? t('No contest') : t('To fight')) %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
         <% } %>
-      <% } else { %>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th><%= t('Court') %></th><th><%= t('Bout') %></th><th><%= t('Division') %></th><th><%= t('Blue') %></th><th><%= t('Red') %></th><th><%= t('Status') %></th></tr></thead>
-          <tbody>
-            <% currentBouts.forEach((b) => { %>
-              <tr class="<%= b.winner || b.noContest ? 'result-row-done' : '' %>">
-                <td class="num"><%= tLabel(b.court) %></td>
-                <td class="num"><strong><%= tLabel(b.number) %></strong></td>
-                <td><%= tLabel(b.title) %></td>
-                <td><%= tLabel(side(b, 'blue')) %></td>
-                <td><%= tLabel(side(b, 'red')) %></td>
-                <td><%= tLabel(b.winner ? t('Finished') : b.noContest ? t('No contest') : t('To fight')) %></td>
-              </tr>
-            <% }) %>
-          </tbody>
-        </table>
-      </div>
-      <% } %>
+      <% }) %>
     <% } %>
     <% if (earlier.length > 0) { %>
       <h3><%= t('Earlier calls') %></h3>

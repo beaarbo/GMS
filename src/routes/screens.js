@@ -5,7 +5,7 @@
 // names when the organiser chose them, and photos are for staff only. The scores
 // screen (judges' sheets per poomsae court) is for admins and officials only.
 const express = require('express');
-const { listBouts, getEventDates, poomsaeCourtItems, poomsaeCourtQueue, listBoutCalls, calledBouts, calledDivision, callTime, callText, courtList, itemPerformances, performanceState, freePoomsaeDays, poomsaeCourtCount } = require('../services');
+const { listBouts, getEventDates, poomsaeCourtItems, poomsaeCourtQueue, listCallBatches, calledBouts, calledDivision, callTime, callText, courtList, itemPerformances, performanceState, freePoomsaeDays, poomsaeCourtCount } = require('../services');
 const { formatDay } = require('../divisions');
 const { hasPoomsae, sheetTotals } = require('../poomsae');
 const { forVisitor } = require('../settings');
@@ -99,6 +99,23 @@ function callForScreen(req, call) {
   return shown;
 }
 
+// One press of Call next as screens show it: every call made together, as one. Its bouts
+// (by court, then number) and each poomsae category with the people it names.
+function batchForScreen(req, batch) {
+  if (!batch || batch.length === 0) return null;
+  const calls = batch.map((call) => callForScreen(req, call));
+  const bouts = calls.flatMap((call) => call.bouts).sort((a, b) => a.court - b.court || a.number - b.number);
+  return {
+    at: calls[0].at,
+    texts: calls.map((call) => call.text),
+    text: calls.map((call) => call.text).join('; '),
+    division_key: calls.some((call) => call.division_key) ? calls.find((call) => call.division_key).division_key : null,
+    hasBouts: calls.some((call) => !call.division_key),
+    bouts,
+    divisions: calls.filter((call) => call.division).map((call) => ({ ...call.division, court: call.court })),
+  };
+}
+
 const dayLabelOf = (dates, day) => (dates[day - 1] ? `Day ${day} · ${formatDay(dates[day - 1])}` : `Day ${day}`);
 const updatedAt = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -176,7 +193,7 @@ router.get('/:id(\\d+)/main/:day(\\d+)', screenCompetition('any'), visitorCache,
   const courts = dayCourts(req, day).map((c) => ({ ...c, ...courtState(c.items) }));
   if (courts.length === 0) return notFound(res);
   const queue = dayQueue(req, day);
-  const [current] = listBoutCalls(db, competition.id, day, 1);
+  const [current] = listCallBatches(db, competition.id, day, 1);
   res.render('screens/main', forVisitor(req, {
     title: 'Bout screen',
     competition,
@@ -185,7 +202,7 @@ router.get('/:id(\\d+)/main/:day(\\d+)', screenCompetition('any'), visitorCache,
     courts,
     queue: queue.slice(0, 6),
     free: req.competition.court_mode === 'free',
-    call: callForScreen(req, current),
+    call: batchForScreen(req, current),
     refreshSeconds: REFRESH_SECONDS,
     updatedAt: updatedAt(),
   }));
@@ -197,9 +214,9 @@ router.get('/:id(\\d+)/calls/:day(\\d+)', screenCompetition('any'), visitorCache
   const { db } = req.app.locals;
   const day = Number(req.params.day);
   if (day < 1 || day > getEventDates(db, req.competition.id).length) return notFound(res);
-  const [first, second] = listBoutCalls(db, req.competition.id, day, 2);
-  const current = callForScreen(req, first);
-  const previous = callForScreen(req, second);
+  const [first, second] = listCallBatches(db, req.competition.id, day, 2);
+  const current = batchForScreen(req, first);
+  const previous = batchForScreen(req, second);
   const bouts = current ? current.bouts : [];
   res.render('screens/calls', forVisitor(req, {
     title: 'Now calling',

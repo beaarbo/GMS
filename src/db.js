@@ -530,7 +530,9 @@ CREATE TABLE IF NOT EXISTS bout_calls (
   -- A poomsae division called instead: its key, 'list' or 'bracket', and its title then.
   division_key TEXT,
   stage TEXT,
-  label TEXT
+  label TEXT,
+  -- Calls made with one press share a batch (the first call's id); NULL is a call on its own.
+  batch_id INTEGER
 );
 
 -- In-app notices for coaches and admins, shown on /notifications.
@@ -1328,6 +1330,16 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 53) migrateLessPersonalData(db);
   if (db.pragma('user_version', { simple: true }) < 54) migrateTotpLastStep(db);
   if (db.pragma('user_version', { simple: true }) < 55) migrateNoRest(db);
+  if (db.pragma('user_version', { simple: true }) < 56) migrateCallBatches(db);
+}
+
+// v56: one press of Call next can call a bout range and several poomsae categories together;
+// they share `bout_calls.batch_id`, so the screens show them as one call. Older calls stand alone.
+function migrateCallBatches(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'bout_calls', 'batch_id', 'INTEGER');
+    db.pragma('user_version = 56');
+  })();
 }
 
 // v55: bout times are no longer shown or asked for, so the minimum rest between bouts goes.

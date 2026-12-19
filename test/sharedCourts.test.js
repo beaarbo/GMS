@@ -219,13 +219,23 @@ test('bout calling covers poomsae: ranges include its bracket bouts, and a whole
     assert.ok(enterFighter(db, competition, f, weight).ok);
     assert.ok(enterPoomsae(db, competition, clubId, 'individual', [f]).ok);
   });
+  // Two boys in poomsae only: a second category to call.
+  const boy = (first) => db.prepare('SELECT * FROM fighters WHERE id = ?').get(
+    db.prepare("INSERT INTO fighters (club_id, first_name, last_name, gender, date_of_birth, belt_rank) VALUES (?, ?, 'Tan', 'M', ?, 7)").run(clubId, first, `${YEAR - 16}-03-01`).lastInsertRowid
+  );
+  [boy('Cal'), boy('Dan')].forEach((f) => assert.ok(enterPoomsae(db, competition, clubId, 'individual', [f]).ok));
   db.prepare("UPDATE registrations SET status = 'approved'").run();
   db.prepare("UPDATE poomsae_entries SET status = 'approved'").run();
   db.prepare("UPDATE competitions SET status = 'closed', bouts_published_at = datetime('now') WHERE id = ?").run(id);
-  const entry = db.prepare('SELECT * FROM poomsae_entries').get();
-  const key = [entry.event, entry.gender, entry.age_group_id, entry.belt_group_id].join('-');
+  const keyOf = (gender) => {
+    const entry = db.prepare('SELECT * FROM poomsae_entries WHERE gender = ?').get(gender);
+    return [entry.event, entry.gender, entry.age_group_id, entry.belt_group_id].join('-');
+  };
+  const key = keyOf('F');
+  const boys = keyOf('M');
   generateBoutList(db, id);
   assert.ok(drawPoomsaeBracket(db, db.prepare('SELECT * FROM competitions WHERE id = ?').get(id), key).ok);
+  assert.ok(drawPoomsaeBracket(db, db.prepare('SELECT * FROM competitions WHERE id = ?').get(id), boys).ok);
 
   const app = createApp({ db, sessionSecret: 'test-secret', mailer: { configured: true, send: async () => {} } });
   const admin = request.agent(app);
@@ -242,10 +252,11 @@ test('bout calling covers poomsae: ranges include its bracket bouts, and a whole
   const screen = (await admin.get(`/screens/${id}/calls/1`)).text;
   assert.equal((screen.match(/class="screen-number">/g) || []).length, 2, 'both bouts');
 
-  // A whole poomsae division: its bracket, with both entrants.
+  // A whole poomsae division: its bracket, with both entrants. Categories wait under To call, ticked one by one.
   const page = (await admin.get(calls)).text;
-  assert.match(page, new RegExp(`<option value="${key}\|bracket">Court 1`));
-  assert.equal((await call({ poomsae: `${key}|bracket` })).headers.location, `${calls}?day=1`);
+  assert.match(page, new RegExp(`name="poomsae" value="${key}\\|bracket"> <span>Court 1 · `));
+  assert.match(page, /To call <strong>2<\/strong>[\s\S]*Called <strong>0<\/strong>/);
+  assert.equal((await call({ next: '1', poomsae: `${key}|bracket` })).headers.location, `${calls}?day=1`);
   const divisionCall = (await admin.get(`/screens/${id}/calls/1`)).text;
   assert.match(divisionCall, /Poomsae: Individual[^<]*bracket on court 1/);
   assert.match(divisionCall, /Ana Lee/);
@@ -256,6 +267,37 @@ test('bout calling covers poomsae: ranges include its bracket bouts, and a whole
   const visitor = (await request(app).get(`/screens/${id}/calls/1`)).text;
   assert.match(visitor, /Poomsae: Individual/);
   assert.doesNotMatch(visitor, /Bea Lee/);
+
+  // Once called, a category moves to the Called tab, where it can be ticked again.
+  const afterCall = (await admin.get(calls)).text;
+  assert.match(afterCall, /To call <strong>1<\/strong>[\s\S]*Called <strong>1<\/strong>/);
+  assert.doesNotMatch(afterCall, new RegExp(`value="${key}\\|bracket"`), 'not under To call any more');
+  assert.match((await admin.get(`${calls}?day=1&tab=called`)).text, new RegExp(`name="poomsae" value="${key}\\|bracket"`));
+
+  // Nothing ticked calls nothing.
+  const before = db.prepare('SELECT COUNT(*) AS n FROM bout_calls').get().n;
+  await call({ next: '1', court: 0, from: 1, to: 1 });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bout_calls').get().n, before, 'the bouts box was not ticked');
+
+  // One press calls bout 1 and both categories together: the screens show them as one call.
+  assert.equal((await call({ next: '1', bouts: '1', court: 0, from: 1, to: 1, poomsae: [`${key}|bracket`, `${boys}|bracket`], tab: 'called' })).headers.location, `${calls}?day=1&tab=called`);
+  const batch = db.prepare('SELECT * FROM bout_calls ORDER BY id DESC LIMIT 3').all();
+  assert.equal(new Set(batch.map((c) => c.batch_id)).size, 1, 'one batch');
+  assert.deepEqual(batch.map((c) => c.division_key).reverse(), [null, key, boys]);
+  const together = (await admin.get(`/screens/${id}/calls/1`)).text;
+  assert.match(together, /<p class="screen-call">Bout 1<\/p><p class="screen-call">Poomsae: [^<]*<\/p><p class="screen-call">Poomsae: /);
+  ['Ana Lee', 'Bea Lee', 'Cal Tan', 'Dan Tan'].forEach((name) => assert.match(together, new RegExp(name)));
+  assert.match(together, /Athletes called, please report/);
+  assert.match(together, /Called before: poomsae: Individual/, 'the press before is the one call before');
+  const called = (await admin.get(calls)).text;
+  assert.match(called, /To call <strong>0<\/strong>[\s\S]*Called <strong>2<\/strong>/);
+  assert.match(called, /Every poomsae category of this day has been called/);
+  assert.match((await admin.get(`/screens/${id}/main/1`)).text, /Cal Tan/, 'the bout screen\'s band too');
+
+  // A bad category spoils the whole press: nothing is called.
+  const count = db.prepare('SELECT COUNT(*) AS n FROM bout_calls').get().n;
+  await call({ next: '1', bouts: '1', court: 0, from: 2, to: 2, poomsae: ['nope|bracket'] });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bout_calls').get().n, count);
 });
 
 test('the admin puts kyorugi and poomsae divisions on chosen courts', async () => {

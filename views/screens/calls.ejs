@@ -29,25 +29,12 @@
       <p class="screen-empty"><%= t('No bouts have been called yet.') %></p>
     <% } else { %>
       <h1 class="screen-label"><%= t('Called at {time}', { time: current.at }) %></h1>
-      <p class="screen-call"><%= current.text[0].toUpperCase() + current.text.slice(1) %></p>
-      <p class="screen-sub"><%= current.division_key ? t('Athletes in this division, please report to the warm-up area.') : t('Athletes in these bouts, please report to the warm-up area.') %></p>
-      <% if (current.division && current.division.poomsae) { %><p class="screen-poomsae"><%= t('Poomsae') %>: <strong><%= current.division.poomsae.join(' · ') %></strong></p><% } %>
+      <% current.texts.forEach((text) => { %><p class="screen-call"><%= text[0].toUpperCase() + text.slice(1) %></p><% }) %>
+      <p class="screen-sub"><%= current.texts.length > 1 ? t('Athletes called, please report to the warm-up area.') : current.division_key ? t('Athletes in this division, please report to the warm-up area.') : t('Athletes in these bouts, please report to the warm-up area.') %></p>
     <% } %>
   </section>
 
-  <% if (current && current.division) { %>
-    <section>
-      <h2 class="screen-label"><%= t('Court {n}', { n: current.court }) %></h2>
-      <ol class="screen-list">
-        <% current.division.people.forEach((p, i) => { %>
-          <li class="<%= p.done ? 'screen-done' : '' %>">
-            <span class="screen-number"><%= p.order || i + 1 %></span>
-            <div><strong><%= p.name %></strong><br><span class="screen-sub"><%= p.club || '' %><%= p.done ? ` · ${t('finished')}` : '' %></span></div>
-          </li>
-        <% }) %>
-      </ol>
-    </section>
-  <% } else if (current) { %>
+  <% if (current && current.bouts.length > 0) { %>
     <div class="screen-columns screen-call-courts">
       <% courts.forEach((c) => { %>
         <section>
@@ -68,6 +55,21 @@
       <% }) %>
     </div>
   <% } %>
+
+  <% if (current) { current.divisions.forEach((division) => { %>
+    <section>
+      <h2 class="screen-label"><%= t('Court {n}', { n: division.court }) %> · <%= division.title %></h2>
+      <% if (division.poomsae) { %><p class="screen-poomsae"><%= t('Poomsae') %>: <strong><%= division.poomsae.join(' · ') %></strong></p><% } %>
+      <ol class="screen-list">
+        <% division.people.forEach((p, i) => { %>
+          <li class="<%= p.done ? 'screen-done' : '' %>">
+            <span class="screen-number"><%= p.order || i + 1 %></span>
+            <div><strong><%= p.name %></strong><br><span class="screen-sub"><%= p.club || '' %><%= p.done ? ` · ${t('finished')}` : '' %></span></div>
+          </li>
+        <% }) %>
+      </ol>
+    </section>
+  <% }) } %>
 
   <% if (previous) { %><p class="screen-sub screen-previous"><%= t('Called before: {call} ({time})', { call: previous.text, time: previous.at }) %></p><% } %>
 </main>

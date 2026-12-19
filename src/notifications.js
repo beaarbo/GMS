@@ -43,14 +43,19 @@ const personByEmail = (db, email) => db.prepare('SELECT email, language FROM use
 // Every coach of the club, for in-app notices (email choices don't apply).
 const clubCoachIds = (db, clubId) => db.prepare("SELECT id FROM users WHERE role = 'coach' AND club_id = ?").all(clubId).map((u) => u.id);
 
-// Bouts (or a poomsae division) were called to the warm-up area: each club with an
-// athlete in the call gets one notice for its coaches, listing them, and a push to every
-// device they turned notifications on for. No email: calls come minutes apart.
-function notifyCalled(ctx, competition, call) {
+// Bouts and poomsae categories were called to the warm-up area (one call, or the calls of
+// one press of Call next): each club with an athlete in them gets one notice for its coaches,
+// listing them, and a push to every device they turned notifications on for. No email: calls
+// come minutes apart.
+function notifyCalled(ctx, competition, calls) {
   const { db } = ctx;
   const link = `/competitions/${competition.id}/bouts?club=mine`;
   const jobs = [];
-  calledByClub(db, competition, call).forEach((items, clubId) => {
+  const byClub = new Map();
+  [].concat(calls).forEach((call) => calledByClub(db, competition, call).forEach((items, clubId) => {
+    byClub.set(clubId, [...(byClub.get(clubId) || []), ...items]);
+  }));
+  byClub.forEach((items, clubId) => {
     const ids = clubCoachIds(db, clubId);
     if (ids.length === 0) return;
     const list = (t) => items.map((i) => {

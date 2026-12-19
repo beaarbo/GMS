@@ -74,7 +74,7 @@
         <p class="main-call-text<%= call.division_key ? ' long' : '' %>"><%= call.text[0].toUpperCase() + call.text.slice(1) %></p>
       </div>
       <%# The band holds at most 12, so a big call never pushes the courts off a TV; the call screen lists them all. %>
-      <% const people = call.division ? call.division.people : []; const shownPeople = people.slice(0, 12); const shownBouts = call.bouts.slice(0, 12 - shownPeople.length); const more = people.length + call.bouts.length - shownPeople.length - shownBouts.length; %>
+      <% const people = (call.divisions || (call.division ? [call.division] : [])).flatMap((d) => d.people); const shownPeople = people.slice(0, 12); const shownBouts = call.bouts.slice(0, 12 - shownPeople.length); const more = people.length + call.bouts.length - shownPeople.length - shownBouts.length; %>
       <ol class="main-call-list">
         <% shownPeople.forEach((p, i) => { %>
           <li class="<%= p.done ? 'screen-done' : '' %>"><span class="screen-number"><%= p.order || i + 1 %></span><span><strong><%= p.name %></strong></span></li>

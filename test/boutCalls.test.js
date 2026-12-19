@@ -47,7 +47,7 @@ test('staff call bout numbers, and the call screen shows the called bouts live',
   const calls = `/admin/competitions/${id}/calls`;
   const screen = `/screens/${id}/calls/1`;
   assert.match((await admin.get(screen)).text, /No bouts have been called yet/);
-  assert.match((await admin.get(calls)).text, /Call next: bouts 1–4/, 'the next five, capped at the last bout');
+  assert.match((await admin.get(calls)).text, /name="bouts" value="1" checked> <span><strong>Bouts 1–4<\/strong> · Every court/, 'the next five, capped at the last bout');
 
   const call = async (agent, fields) => {
     const _csrf = await csrfOf(agent, calls);
@@ -57,7 +57,7 @@ test('staff call bout numbers, and the call screen shows the called bouts live',
   const shown = (await admin.get(screen)).text;
   assert.match(shown, /Bouts 1-2</);
   assert.equal((shown.match(/class="screen-number">/g) || []).length, 2, 'bouts 1 and 2 only');
-  assert.match((await admin.get(calls)).text, /Call next: bouts 3–4/, 'carries on from the last call');
+  assert.match((await admin.get(calls)).text, /<strong>Bouts 3–4<\/strong>/, 'carries on from the last call');
 
   await call(admin, { from: 9, to: 12 });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bout_calls').get().n, 1, 'no bouts numbered 9 to 12');

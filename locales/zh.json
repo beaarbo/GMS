@@ -2957,5 +2957,18 @@
   "Division redrawn with {athletes} athletes.": "已用 {athletes} 名运动员重新抽签该组别。",
   "Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.": "Poomsae 与 Kyorugi 共用第 1 场地及以后的场地{value}。五名或以上裁判时，去掉最高分和最低分。",
   "{dayLabel}, court {court}": "{dayLabel}，第 {court} 场地",
-  "· {place} of {of} · {title}": " · 第 {place} 位（共 {of} 位）· {title}"
+  "· {place} of {of} · {title}": " · 第 {place} 位（共 {of} 位）· {title}",
+  "Call next": "呼叫下一批",
+  "Tick the bouts, the poomsae categories or both, then press Call next. Everything ticked is called together.": "勾选对打场次、品势组别或两者，然后按“呼叫下一批”。所有勾选的项目会一起呼叫。",
+  "Bouts {range}": "第 {range} 场",
+  "Poomsae categories": "品势组别",
+  "Poomsae categories to call or called": "待呼叫或已呼叫的品势组别",
+  "To call": "待呼叫",
+  "Called": "已呼叫",
+  "No poomsae category has been called today. Categories move here once called.": "今天还没有呼叫任何品势组别。组别呼叫后会移到这里。",
+  "Every poomsae category of this day has been called: see Called.": "这一天的所有品势组别都已呼叫：见“已呼叫”。",
+  "Tick one to call it again.": "勾选一个即可再次呼叫。",
+  "Call other bouts": "呼叫其他场次",
+  "Athletes called, please report to the warm-up area.": "被呼叫的运动员请到热身区报到。",
+  "Tick the bouts or at least one poomsae category to call.": "请勾选要呼叫的场次或至少一个品势组别。"
 }

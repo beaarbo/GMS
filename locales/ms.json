@@ -2957,5 +2957,18 @@
   "Division redrawn with {athletes} athletes.": "Kategori dicabut semula dengan {athletes} atlet.",
   "Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.": "Poomsae berkongsi Gelanggang 1 dan ke atas dengan kyorugi{value}. Dengan lima hakim atau lebih, markah tertinggi dan terendah dibuang.",
   "{dayLabel}, court {court}": "{dayLabel}, gelanggang {court}",
-  "· {place} of {of} · {title}": " · ke-{place} daripada {of} · {title}"
+  "· {place} of {of} · {title}": " · ke-{place} daripada {of} · {title}",
+  "Call next": "Panggil seterusnya",
+  "Tick the bouts, the poomsae categories or both, then press Call next. Everything ticked is called together.": "Tandakan pertarungan, kategori poomsae atau kedua-duanya, kemudian tekan Panggil seterusnya. Semua yang ditandakan dipanggil bersama.",
+  "Bouts {range}": "Pertarungan {range}",
+  "Poomsae categories": "Kategori poomsae",
+  "Poomsae categories to call or called": "Kategori poomsae untuk dipanggil atau sudah dipanggil",
+  "To call": "Untuk dipanggil",
+  "Called": "Sudah dipanggil",
+  "No poomsae category has been called today. Categories move here once called.": "Tiada kategori poomsae dipanggil hari ini. Kategori berpindah ke sini selepas dipanggil.",
+  "Every poomsae category of this day has been called: see Called.": "Semua kategori poomsae hari ini sudah dipanggil: lihat Sudah dipanggil.",
+  "Tick one to call it again.": "Tandakan satu untuk memanggilnya semula.",
+  "Call other bouts": "Panggil pertarungan lain",
+  "Athletes called, please report to the warm-up area.": "Atlet yang dipanggil, sila lapor ke kawasan memanaskan badan.",
+  "Tick the bouts or at least one poomsae category to call.": "Tandakan pertarungan atau sekurang-kurangnya satu kategori poomsae untuk dipanggil."
 }
