@@ -70,8 +70,6 @@ function drawBracket(doc, division) {
   layout.labels.forEach((label) => {
     doc.font('Helvetica').fontSize(10);
     doc.text(String(label.number), label.x - 26, label.y - 4, { width: 22, align: 'right', lineBreak: false });
-    doc.fontSize(6.5);
-    doc.text(label.time, label.x - 56, label.y - 2, { width: 28, align: 'right', lineBreak: false });
   });
 
   layout.winners.forEach((winner) => {
@@ -85,11 +83,11 @@ function drawBracket(doc, division) {
   }
 }
 
-// A poomsae performance order: number, name and club in a ruled table, with each
-// performer's start time. `division.performers` are { name, club, time } in order.
+// A poomsae performance order: number, name and club in a ruled table.
+// `division.performers` are { name, club } in order.
 function drawPerformers(doc, division) {
   const left = 60;
-  const widths = [26, 250, 190, 50];
+  const widths = [26, 280, 210];
   const rowHeight = 18;
   let y = 120;
   doc.lineWidth(0.8).strokeColor('#000000').fillColor(INK);
@@ -102,13 +100,13 @@ function drawPerformers(doc, division) {
     cells.forEach((cell, i) => {
       doc.rect(x, y, widths[i], rowHeight).stroke();
       doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10);
-      oneLine(doc, String(cell), x + 4, y + 5, widths[i] - 8, { align: i === 0 || i === 3 ? 'right' : i === 2 ? 'center' : 'left' });
+      oneLine(doc, String(cell), x + 4, y + 5, widths[i] - 8, { align: i === 0 ? 'right' : i === 2 ? 'center' : 'left' });
       x += widths[i];
     });
     y += rowHeight;
   };
-  row(['#', 'Name', 'Club', 'Time'], true);
-  division.performers.forEach((p, i) => row([i + 1, p.name, p.club, p.time || ''], false));
+  row(['#', 'Name', 'Club'], true);
+  division.performers.forEach((p, i) => row([i + 1, p.name, p.club], false));
 }
 
 // Pipes an A4 bout list into `stream`, with one page per division. A division

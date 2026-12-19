@@ -99,7 +99,7 @@
           <tbody>
             <% tabSheets.forEach((b) => { %>
               <tr class="<%= b.ta_printed_at ? '' : 'ta-to-print' %>" data-ta-label="Bout <%= b.bout_number %>, Court <%= b.court %>">
-                <td class="nowrap"><strong><%= t('Bout {bout_number}', { bout_number: b.bout_number }) %></strong><br><span class="hint"><%= t('Court {court} · Day {day}{value}', { court: b.court, day: b.day, value: (b.start_time ? ` · ${b.start_time}` : '') }) %></span></td>
+                <td class="nowrap"><strong><%= t('Bout {bout_number}', { bout_number: b.bout_number }) %></strong><br><span class="hint"><%= t('Court {court} · Day {day}{value}', { court: b.court, day: b.day, value: '' }) %></span></td>
                 <td><%= tLabel(b.blue) %><br><span class="hint"><%= tLabel(b.blue_club) %></span></td>
                 <td><%= tLabel(b.red) %><br><span class="hint"><%= tLabel(b.red_club) %></span></td>
                 <td class="wide-only"><%= tLabel(b.weight_class) %><br><span class="hint"><%= tLabel(b.division) %></span></td>
@@ -147,7 +147,7 @@
           <li class="weigh-bout">
             <div class="weigh-bout-number">
               <% if (p.bye) { %><strong><%= t('Bye') %></strong><% } else { %><span><%= t('Bout') %></span><strong><%= tLabel(p.number) %></strong><% } %>
-              <span class="hint"><%= tLabel(p.bye ? (p.next ? `then bout ${p.next}` : '') : [p.time ? (free ? `about ${p.time}` : p.time) : '', !free && p.court ? `Court ${p.court}` : ''].filter(Boolean).join(' · ')) %></span>
+              <span class="hint"><%= tLabel(p.bye ? (p.next ? `then bout ${p.next}` : '') : [!free && p.court ? `Court ${p.court}` : ''].filter(Boolean).join(' · ')) %></span>
               <% if (ready.has(p.id)) { %><span class="badge approved"><%= t('TA sheet ready') %></span><% } %>
             </div>
             <% [['blue', 'Blue'], ['red', 'Red']].forEach(([side, corner]) => { const r = p[side]; %>

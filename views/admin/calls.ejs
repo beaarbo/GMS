@@ -68,7 +68,7 @@
         <div>
           <label for="call-poomsae"><%= t('Division') %></label>
           <select id="call-poomsae" name="poomsae" required>
-            <% poomsaeOptions.forEach((o) => { %><option value="<%= o.key %>|<%= o.stage %>"><%= t('Court {court}{value} · {label}', { court: o.court, value: (o.time ? `, ${o.time}` : ''), label: o.label }) %></option><% }) %>
+            <% poomsaeOptions.forEach((o) => { %><option value="<%= o.key %>|<%= o.stage %>"><%= t('Court {court}{value} · {label}', { court: o.court, value: '', label: o.label }) %></option><% }) %>
           </select>
         </div>
         <div class="actions"><button class="btn secondary" type="submit"><%= t('Call this division') %></button></div>
@@ -92,10 +92,10 @@
           <% if (currentDivision.poomsae) { %><p class="stats"><span><%= t('Poomsae:') %> <strong><%= tLabel(currentDivision.poomsae.join(' · ')) %></strong></span></p><% } %>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>#</th><th><%= t('Athletes') %></th><th><%= t('Club') %></th><th><%= t('Time') %></th><th><%= t('Status') %></th></tr></thead>
+              <thead><tr><th>#</th><th><%= t('Athletes') %></th><th><%= t('Club') %></th><th><%= t('Status') %></th></tr></thead>
               <tbody>
                 <% currentDivision.people.forEach((p) => { %>
-                  <tr class="<%= p.done ? 'result-row-done' : '' %>"><td class="num"><%= tLabel(p.order || '') %></td><td><strong><%= tLabel(p.name) %></strong></td><td><%= tLabel(p.club) %></td><td class="nowrap"><%= tLabel(p.time || '–') %></td><td><%= tLabel(p.done ? t('Scored') : t('To perform')) %></td></tr>
+                  <tr class="<%= p.done ? 'result-row-done' : '' %>"><td class="num"><%= tLabel(p.order || '') %></td><td><strong><%= tLabel(p.name) %></strong></td><td><%= tLabel(p.club) %></td><td><%= tLabel(p.done ? t('Scored') : t('To perform')) %></td></tr>
                 <% }) %>
               </tbody>
             </table>
@@ -104,13 +104,12 @@
       <% } else { %>
       <div class="table-wrap">
         <table>
-          <thead><tr><th><%= t('Court') %></th><th><%= t('Bout') %></th><th><%= t('Time') %></th><th><%= t('Division') %></th><th><%= t('Blue') %></th><th><%= t('Red') %></th><th><%= t('Status') %></th></tr></thead>
+          <thead><tr><th><%= t('Court') %></th><th><%= t('Bout') %></th><th><%= t('Division') %></th><th><%= t('Blue') %></th><th><%= t('Red') %></th><th><%= t('Status') %></th></tr></thead>
           <tbody>
             <% currentBouts.forEach((b) => { %>
               <tr class="<%= b.winner || b.noContest ? 'result-row-done' : '' %>">
                 <td class="num"><%= tLabel(b.court) %></td>
                 <td class="num"><strong><%= tLabel(b.number) %></strong></td>
-                <td class="nowrap"><%= tLabel(b.time) %></td>
                 <td><%= tLabel(b.title) %></td>
                 <td><%= tLabel(side(b, 'blue')) %></td>
                 <td><%= tLabel(side(b, 'red')) %></td>

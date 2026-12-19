@@ -60,9 +60,6 @@
               <option value="free"<%= competition.court_mode === 'free' ? ' selected' : '' %>><%= t('As courts free up') %></option>
             </select>
           </div>
-          <div class="field"><label for="p-start"><%= t('Start time each day') %></label><input id="p-start" name="start" type="time" value="<%= competition.poomsae_start %>" required></div>
-          <div class="field"><label for="p-minutes"><%= t('Minutes per bout') %></label><input id="p-minutes" name="minutes" type="number" min="1" max="60" value="<%= competition.poomsae_minutes %>" required></div>
-          <div class="field"><label for="p-rest"><%= t('Minimum rest between bouts (minutes)') %></label><input id="p-rest" name="rest" type="number" min="0" max="120" value="<%= competition.poomsae_rest_minutes %>" required></div>
           <div class="field">
             <label for="p-judges"><%= t('Judges') %></label>
             <select id="p-judges" name="judges">
@@ -71,7 +68,7 @@
           </div>
           <% if (dayOptions.length > 1) { %><%- include('event_day', { event: 'poomsae', id: 'p-day', choice: wholeDays.poomsae }) %><% } %>
         </div>
-        <p class="hint"><%= t('Poomsae shares Court 1 and up with kyorugi{value}. Lists and brackets are timed when they\'re made, so times already given out stay put; saving here times every bracket again. With five or more judges, the highest and lowest scores are dropped.', { value: (hasKyorugi(competition) ? t(': on each court, the event that goes second starts once the first has finished there, and its bout numbers carry on') : '') }) %><% if (dayOptions.length > 1) { %> <%= t('Poomsae day puts every division on one day, or spreads them across the days; to give a division its own day, use') %> <a href="#poomsae-days"><%= t('Division days') %></a><%= t(', and this then shows Custom.') %><% } %></p>
+        <p class="hint"><%= t('Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.', { value: (hasKyorugi(competition) ? t(': on each court, the event that goes second follows the first, and its bout numbers carry on') : '') }) %><% if (dayOptions.length > 1) { %> <%= t('Poomsae day puts every division on one day, or spreads them across the days; to give a division its own day, use') %> <a href="#poomsae-days"><%= t('Division days') %></a><%= t(', and this then shows Custom.') %><% } %></p>
         <div class="actions"><button class="btn secondary" type="submit"><%= t('Save schedule') %></button></div>
       </form>
       <% if (poomsae.orderable > 0 || poomsae.drawable > 0) { %>
@@ -148,9 +145,9 @@
           <% if (d.order.length > 0) { %>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>#</th><th><%= t('Athletes') %></th><th><%= t('Club') %></th><th><%= t('Time') %></th></tr></thead>
+                <thead><tr><th>#</th><th><%= t('Athletes') %></th><th><%= t('Club') %></th></tr></thead>
                 <tbody>
-                  <% d.order.forEach((e) => { %><tr><td class="num"><%= tLabel(e.perform_order) %></td><td><strong><%= tLabel(e.names) %></strong></td><td><%= tLabel(e.club_label || e.club_name) %></td><td class="nowrap"><%= tLabel(e.perform_time || '') %></td></tr><% }) %>
+                  <% d.order.forEach((e) => { %><tr><td class="num"><%= tLabel(e.perform_order) %></td><td><strong><%= tLabel(e.names) %></strong></td><td><%= tLabel(e.club_label || e.club_name) %></td></tr><% }) %>
                 </tbody>
               </table>
             </div>

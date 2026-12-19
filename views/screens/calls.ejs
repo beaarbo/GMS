@@ -42,7 +42,7 @@
         <% current.division.people.forEach((p, i) => { %>
           <li class="<%= p.done ? 'screen-done' : '' %>">
             <span class="screen-number"><%= p.order || i + 1 %></span>
-            <div><strong><%= p.name %></strong><br><span class="screen-sub"><%= [p.time, p.club].filter(Boolean).join(' · ') %><%= p.done ? ` · ${t('finished')}` : '' %></span></div>
+            <div><strong><%= p.name %></strong><br><span class="screen-sub"><%= p.club || '' %><%= p.done ? ` · ${t('finished')}` : '' %></span></div>
           </li>
         <% }) %>
       </ol>
@@ -57,7 +57,7 @@
               <li class="screen-call-bout<%= done ? ' screen-done' : '' %>">
                 <span class="screen-number"><%= b.number %></span>
                 <div class="screen-call-sides">
-                  <p class="screen-call-time"><%= b.time %><%= done ? ` · ${t('finished')}` : '' %></p>
+                  <% if (done) { %><p class="screen-call-time"><%= t('finished') %></p><% } %>
                   <p><strong class="blue-text"><%= blue.name %></strong><% if (blue.club) { %> <span class="screen-sub"><%= blue.club %></span><% } %></p>
                   <p><strong class="red-text"><%= red.name %></strong><% if (red.club) { %> <span class="screen-sub"><%= red.club %></span><% } %></p>
                 </div>

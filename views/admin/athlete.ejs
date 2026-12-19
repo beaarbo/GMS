@@ -29,7 +29,7 @@
             <% bouts.forEach((b) => { %>
               <tr>
                 <td class="nowrap"><strong><%= tLabel(b.number) %></strong></td>
-                <td class="nowrap"><%= t('{dayLabel}, court {court}, {time}', { dayLabel: b.dayLabel, court: b.court, time: b.time }) %></td>
+                <td class="nowrap"><%= t('{dayLabel}, court {court}', { dayLabel: b.dayLabel, court: b.court }) %></td>
                 <td><%= tLabel(b.own === 'blue' ? t('Blue (chung)') : t('Red (hong)')) %></td>
                 <td><%= tLabel(b.opponent ? `${b.opponent.name} (${b.opponent.club})` : (b.own === 'blue' ? b.redPlaceholder : b.bluePlaceholder) || t('To be decided')) %></td>
                 <td>
@@ -61,7 +61,7 @@
               <td><%= tLabel(poomsaeTitle(e)) %></td>
               <td><%= tLabel(e.names) %></td>
               <td><%= tLabel(statusLabel(e.status)) %></td>
-              <td class="nowrap"><%= tLabel(e.perform_time ? `${e.perform_order}. at ${e.perform_time}` : '–') %></td>
+              <td class="nowrap"><%= tLabel(e.perform_order ? String(e.perform_order) : '–') %></td>
               <td><%= tLabel(e.score === null ? '–' : formatScore(e.score)) %></td>
             </tr>
           <% }) %>

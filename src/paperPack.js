@@ -119,8 +119,7 @@ function drawTable(doc, { columns, rows, top, heading }) {
 
 const ORDER_COLUMNS = [
   { label: 'No.', key: 'number', width: 32, bold: true },
-  { label: 'Time', key: 'time', width: 38 },
-  { label: 'Division', key: 'division', width: 170, muted: true },
+  { label: 'Division', key: 'division', width: 208, muted: true },
   { label: 'Blue / athlete', key: 'blueText', width: 140 },
   { label: 'Red', key: 'redText', width: 140 },
   { label: 'Winner / score (write in)', key: 'result', width: 155, box: true },

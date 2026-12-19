@@ -7,9 +7,7 @@
       <text class="club" x="16" y="<%= f.y + 8 %>"><%= f.club %></text>
     <% }) %>
     <% division.layout.labels.forEach((l) => { %>
-      <text class="number" x="<%= l.x - 4 %>" y="<%= l.y + 4 %>" text-anchor="end"><%= l.number %></text>
-      <text class="time" x="<%= l.x - 24 %>" y="<%= l.y + 3 %>" text-anchor="end"><%= l.time %></text>
-    <% }) %>
+      <text class="number" x="<%= l.x - 4 %>" y="<%= l.y + 4 %>" text-anchor="end"><%= l.number %></text>    <% }) %>
     <% division.layout.winners.forEach((w) => { const fits = Math.floor((w.endX - w.x - 6) / 4.4); %>
       <text class="winner <%= highlightClubId && w.clubId === highlightClubId ? 'own' : '' %>" x="<%= w.x + 3 %>" y="<%= w.y - 3 %>"><%= w.name.length > fits ? `${w.name.slice(0, fits - 1)}…` : w.name %></text>
     <% }) %>

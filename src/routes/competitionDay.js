@@ -901,14 +901,16 @@ function poomsaeOverview(db, competition) {
   };
 }
 
-// The poomsae courts, timings and judges from a form; prefix names the fields ("p_" on the Both events card).
+// The poomsae courts and judges from a form; prefix names the fields ("p_" on the Both events card).
+// The forms no longer ask for times: start, minutes and rest keep the competition's saved
+// values, which only decide the running order on each court and are never shown.
 function readPoomsaeSchedule(db, competition, body, prefix = '') {
   const number = (value) => (/^\d{1,3}$/.test(clean(value, 3)) ? Number(clean(value, 3)) : NaN);
   const values = {
     courts: number(body[prefix + 'courts']),
-    start: clean(body[prefix + 'start'], 5),
-    minutes: number(body[prefix + 'minutes']),
-    rest: number(body[prefix + 'rest']),
+    start: competition.poomsae_start,
+    minutes: competition.poomsae_minutes,
+    rest: competition.poomsae_rest_minutes,
     // Left out of the form: keep the current number of judges.
     judges: body.judges === undefined ? competition.poomsae_judges : number(body.judges),
   };
@@ -918,9 +920,6 @@ function readPoomsaeSchedule(db, competition, body, prefix = '') {
     errors.push('Poomsae already has scores, so the number of judges stays as it is. Clear the scores to change it.');
   }
   if (!(values.courts >= 1 && values.courts <= 20)) errors.push('Enter from 1 to 20 courts for poomsae.');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.start)) errors.push('Enter a valid poomsae start time.');
-  if (!(values.minutes >= 1 && values.minutes <= 60)) errors.push('Enter from 1 to 60 minutes per poomsae bout.');
-  if (!(values.rest >= 0 && values.rest <= 120)) errors.push('Enter a poomsae rest from 0 to 120 minutes.');
   return { values, errors };
 }
 
@@ -965,10 +964,10 @@ router.post('/competitions/:id(\\d+)/poomsae/schedule', manager, (req, res) => {
     savePoomsaeSchedule(db, req.competition.id, values);
     req.logActivity(
       'poomsae.schedule',
-      `Set the poomsae schedule for ${req.competition.name}: ${values.courts} court${values.courts === 1 ? '' : 's'} from ${values.start}, ${values.minutes} minutes a bout, ${values.rest} minutes rest, ${values.judges} judge${values.judges === 1 ? '' : 's'}`,
+      `Set the poomsae schedule for ${req.competition.name}: ${values.courts} court${values.courts === 1 ? '' : 's'}, ${values.judges} judge${values.judges === 1 ? '' : 's'}`,
       req.competition.id
     );
-    req.flash('success', 'Poomsae schedule saved. Every bracket has been timed again.');
+    req.flash('success', 'Poomsae schedule saved.');
   }
   return res.redirect(sharedPageReturn(req));
 });

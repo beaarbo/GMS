@@ -2949,5 +2949,13 @@
   "You already have an account": "이미 계정이 있습니다",
   "Someone tried to make a new account with this email, but you already have one. Log in at {login}, or choose a new password at {reset}.": "누군가 이 이메일로 새 계정을 만들려고 했지만, 이미 계정이 있습니다. {login}에서 로그인하거나 {reset}에서 새 비밀번호를 설정하세요.",
   "We sent an email to {email}. Open the link in it to finish signing up.": "{email}(으)로 이메일을 보냈습니다. 이메일의 링크를 열어 가입을 완료하세요.",
-  "Only the club's main account can change the affiliate email.": "클럽의 기본 계정만 가맹 이메일을 변경할 수 있습니다."
+  "Only the club's main account can change the affiliate email.": "클럽의 기본 계정만 가맹 이메일을 변경할 수 있습니다.",
+  ": on each court, the event that goes second follows the first, and its bout numbers carry on": ": 각 코트에서 두 번째 종목은 첫 종목에 이어 진행되고 경기 번호가 이어집니다",
+  "As courts free up: bouts wait in one running order per day, numbered from 1, and each court's mat loads the next by scanning its TA sheet or tapping Load next ready bout.": "코트가 비는 대로: 경기는 날마다 하나의 순서로 대기하며 1번부터 번호가 매겨지고, 각 코트 매트는 TA 시트를 스캔하거나 다음 준비 경기 불러오기를 눌러 다음 경기를 불러옵니다.",
+  "Both events share Court 1 and up. On each court, the event that goes second follows the first, and its bout numbers carry on. Draw both events draws what isn't drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.": "두 종목은 1코트부터 함께 씁니다. 각 코트에서 두 번째 종목은 첫 종목에 이어 진행되며 경기 번호가 이어집니다. 두 종목 추첨은 아직 추첨하지 않은 것을 추첨합니다: 겨루기 대진표(같은 도장 선수는 반대쪽)와 준비된 모든 품새 연기 순서 및 대진표. 다시 추첨하려면 겨루기 또는 품새 탭을 쓰세요.",
+  "Division redrawn with {athletes} athlete.": "선수 {athletes}명으로 부문을 다시 추첨했습니다.",
+  "Division redrawn with {athletes} athletes.": "선수 {athletes}명으로 부문을 다시 추첨했습니다.",
+  "Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.": "품새는 겨루기와 1코트부터 함께 씁니다{value}. 심판이 5명 이상이면 최고점과 최저점을 뺍니다.",
+  "{dayLabel}, court {court}": "{dayLabel}, {court}코트",
+  "· {place} of {of} · {title}": " · {of}명 중 {place}번째 · {title}"
 }

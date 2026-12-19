@@ -1404,24 +1404,19 @@ function boutListPath(competition, event) {
   return `/admin/competitions/${competition.id}/bouts${eventQuery(event)}`;
 }
 
-// Missing fields keep the competition's saved values.
+// Missing fields keep the competition's saved values. The forms no longer ask for times:
+// start, minutes and rest stay as saved, only decide the running order on each court,
+// and are never shown.
 function readSchedule(body, competition) {
   const values = {
     bout_courts: Number(body.courts ?? competition.bout_courts),
-    bout_start: clean(body.start ?? competition.bout_start, 5),
-    bout_minutes: Number(body.minutes ?? competition.bout_minutes),
-    bout_rest_minutes: Number(body.rest ?? competition.bout_rest_minutes),
+    bout_start: competition.bout_start,
+    bout_minutes: competition.bout_minutes,
+    bout_rest_minutes: competition.bout_rest_minutes,
   };
   const errors = [];
-  if (!Number.isInteger(values.bout_rest_minutes) || values.bout_rest_minutes < 0 || values.bout_rest_minutes > 240) {
-    errors.push('Enter between 0 and 240 minutes of rest between bouts.');
-  }
   if (!Number.isInteger(values.bout_courts) || values.bout_courts < 1 || values.bout_courts > 20) {
     errors.push('Enter between 1 and 20 courts.');
-  }
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.bout_start)) errors.push('Enter a valid start time.');
-  if (!Number.isInteger(values.bout_minutes) || values.bout_minutes < 1 || values.bout_minutes > 120) {
-    errors.push('Enter between 1 and 120 minutes per bout.');
   }
   return { values, errors };
 }
@@ -1599,23 +1594,17 @@ router.post('/competitions/:id(\\d+)/bouts/redraw-division', (req, res) => {
   if (!result.ok) req.flash('error', result.error);
   else {
     req.logActivity('bouts.division_redrawn', `Redrew ${title} (${result.athletes} athletes)`, req.competition.id);
-    req.flash('success', result.athletes === 1 ? req.t('Division redrawn with {athletes} athlete. Bout times were updated.', { athletes: (result.athletes) }) : req.t('Division redrawn with {athletes} athletes. Bout times were updated.', { athletes: (result.athletes) }));
+    req.flash('success', result.athletes === 1 ? req.t('Division redrawn with {athletes} athlete.', { athletes: (result.athletes) }) : req.t('Division redrawn with {athletes} athletes.', { athletes: (result.athletes) }));
   }
   return res.redirect(divisionAnchor(req.competition, key, req.body.event));
 });
 
-// Changes courts and times only. The draw stays the same.
+// Changes courts (and the court mode and day) only. The draw stays the same.
 router.post('/competitions/:id(\\d+)/bouts/schedule', (req, res) => {
   if (saveSchedule(req, res)) {
     applyAllSchedules(req.app.locals.db, req.competition.id);
-    const { bout_courts: courts, bout_start: start, bout_minutes: minutes, bout_rest_minutes: rest } = req.app.locals.db
-      .prepare('SELECT bout_courts, bout_start, bout_minutes, bout_rest_minutes FROM competitions WHERE id = ?')
-      .get(req.competition.id);
-    req.logActivity(
-      'bouts.scheduled',
-      `Updated the schedule for ${req.competition.name}: ${courts} courts, starting ${start}, ${minutes} minutes per bout, ${rest} minutes rest`,
-      req.competition.id
-    );
+    const { bout_courts: courts } = req.app.locals.db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(req.competition.id);
+    req.logActivity('bouts.scheduled', `Updated the schedule for ${req.competition.name}: ${courts} courts`, req.competition.id);
     req.flash('success', 'Schedule updated. The draw has not changed.');
   }
   return res.redirect(boutListPath(req.competition, req.body.event));
@@ -1628,9 +1617,7 @@ router.post('/competitions/:id(\\d+)/bouts/both', (req, res) => {
   const { db } = req.app.locals;
   const back = `/admin/competitions/${req.competition.id}/bouts#draw-both`;
   const kyorugi = readSchedule(req.body, req.competition);
-  // One start time on this card, the first event's: both events get it, and the second
-  // still waits on each court for the first to finish there.
-  const poomsae = readPoomsaeSchedule(db, req.competition, { ...req.body, p_start: req.body.start }, 'p_');
+  const poomsae = readPoomsaeSchedule(db, req.competition, req.body, 'p_');
   const poomsaeDay = readEventDay(db, req.competition, req.body.poomsae_day);
   const errors = [...kyorugi.errors, ...poomsae.errors, ...(poomsaeDay.error ? [poomsaeDay.error] : [])];
   if (!['kyorugi', 'poomsae'].includes(req.body.court_order)) errors.push('Choose which event goes first.');
@@ -1646,7 +1633,7 @@ router.post('/competitions/:id(\\d+)/bouts/both', (req, res) => {
   savePoomsaeSchedule(db, req.competition.id, { ...poomsae.values, courtOrder: req.body.court_order });
   req.logActivity('schedule.both', `Set the schedule for both events of ${req.competition.name}: ${req.body.court_order} first on each court`, req.competition.id);
   if (!drawing) {
-    req.flash('success', 'Schedule saved for both events. Everything drawn has been timed again.');
+    req.flash('success', 'Schedule saved for both events.');
     return res.redirect(back);
   }
   let fighters = 0;

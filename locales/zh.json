@@ -2949,5 +2949,13 @@
   "You already have an account": "您已有账户",
   "Someone tried to make a new account with this email, but you already have one. Log in at {login}, or choose a new password at {reset}.": "有人尝试用此电子邮件创建新账户，但您已有账户。请在 {login} 登录，或在 {reset} 设置新密码。",
   "We sent an email to {email}. Open the link in it to finish signing up.": "我们已向 {email} 发送了一封邮件。打开其中的链接以完成注册。",
-  "Only the club's main account can change the affiliate email.": "只有俱乐部的主账户可以更改附属电子邮件。"
+  "Only the club's main account can change the affiliate email.": "只有俱乐部的主账户可以更改附属电子邮件。",
+  ": on each court, the event that goes second follows the first, and its bout numbers carry on": "：在每个场地，第二个项目接在第一个项目之后进行，场次编号接续",
+  "As courts free up: bouts wait in one running order per day, numbered from 1, and each court's mat loads the next by scanning its TA sheet or tapping Load next ready bout.": "场地空出即上：每天的比赛按一个顺序排队，从 1 开始编号，每个场地的赛垫通过扫描 TA 表或点击“加载下一场就绪比赛”来加载下一场。",
+  "Both events share Court 1 and up. On each court, the event that goes second follows the first, and its bout numbers carry on. Draw both events draws what isn't drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.": "两个项目共用第 1 场地及以后的场地。在每个场地，第二个项目接在第一个项目之后进行，场次编号接续。“抽签两个项目”会抽签尚未抽签的内容：Kyorugi 对阵表（同道馆运动员分在两个半区）以及所有已就绪的 Poomsae 出场名单和对阵图。要重新抽签，请使用 Kyorugi 或 Poomsae 标签页。",
+  "Division redrawn with {athletes} athlete.": "已用 {athletes} 名运动员重新抽签该组别。",
+  "Division redrawn with {athletes} athletes.": "已用 {athletes} 名运动员重新抽签该组别。",
+  "Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.": "Poomsae 与 Kyorugi 共用第 1 场地及以后的场地{value}。五名或以上裁判时，去掉最高分和最低分。",
+  "{dayLabel}, court {court}": "{dayLabel}，第 {court} 场地",
+  "· {place} of {of} · {title}": " · 第 {place} 位（共 {of} 位）· {title}"
 }

@@ -31,13 +31,13 @@
   <section class="screen-now">
     <% if (now && now.kind === 'perform') { %>
       <h1 class="screen-label"><%= t('Now performing') %></h1>
-      <p class="screen-bout"><span class="screen-bout-number"><%= t('{n} of {total}', { n: now.place, total: now.of }) %></span><span><%= now.time %></span></p>
+      <p class="screen-bout"><span class="screen-bout-number"><%= t('{n} of {total}', { n: now.place, total: now.of }) %></span></p>
       <p class="screen-category"><%= category(now) %></p>
       <% if (now.poomsae) { %><p class="screen-poomsae"><%= t('Poomsae') %>: <strong><%= now.poomsae.join(' · ') %></strong></p><% } %>
       <div class="screen-corner screen-performer"><%- pics(photos && photos.performer) %><strong><%= now.name %></strong><span class="screen-club"><%- icon({ clubId: now.clubId, club: now.club }) %><%= now.club %></span></div>
     <% } else if (now) { const blue = side(now, 'blue'); const red = side(now, 'red'); %>
       <h1 class="screen-label"><%= now.kind ? t('Now competing') : t('Now fighting') %></h1>
-      <p class="screen-bout"><span class="screen-bout-number"><%= t('Bout {n}', { n: now.number }) %></span><span><%= now.time %></span></p>
+      <p class="screen-bout"><span class="screen-bout-number"><%= t('Bout {n}', { n: now.number }) %></span></p>
       <p class="screen-category"><%= category(now) %></p>
       <% if (now.poomsae) { %><p class="screen-poomsae"><%= t('Poomsae') %>: <strong><%= now.poomsae.join(' · ') %></strong></p><% } %>
       <div class="screen-versus">
@@ -60,10 +60,10 @@
           <li>
             <% if (i.kind === 'perform') { %>
               <span class="screen-number"><%= i.place %></span>
-              <div><span class="screen-sub screen-time"><%= i.time %></span> <strong><%= i.name %></strong><br><span class="screen-sub"><%= category(i) %></span></div>
+              <div><strong><%= i.name %></strong><br><span class="screen-sub"><%= category(i) %></span></div>
             <% } else { %>
               <span class="screen-number"><%= i.number %></span>
-              <div><span class="screen-sub screen-time"><%= i.time %></span> <strong><span class="blue-text"><%= side(i, 'blue').name %></span> <%= t('vs') %> <span class="red-text"><%= side(i, 'red').name %></span></strong><br><span class="screen-sub"><%= category(i) %></span></div>
+              <div><strong><span class="blue-text"><%= side(i, 'blue').name %></span> <%= t('vs') %> <span class="red-text"><%= side(i, 'red').name %></span></strong><br><span class="screen-sub"><%= category(i) %></span></div>
             <% } %>
           </li>
         <% }) %>

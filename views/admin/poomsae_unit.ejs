@@ -3,7 +3,7 @@
 <div class="page-head">
   <div>
     <h1><%= tLabel(unit.title) %></h1>
-    <p class="sub"><%= t('Poomsae {value} · Day {value2}{value3}{value4}', { value: (unit.stage === 'list' ? t('performance list') : 'bracket'), value2: (unit.day || '-'), value3: (unit.time ? ` · about ${unit.time}` : ''), value4: (unit.poomsae ? ` · ${unit.poomsae.join(' · ')}` : '') }) %></p>
+    <p class="sub"><%= t('Poomsae {value} · Day {value2}{value3}{value4}', { value: (unit.stage === 'list' ? t('performance list') : 'bracket'), value2: (unit.day || '-'), value3: '', value4: (unit.poomsae ? ` · ${unit.poomsae.join(' · ')}` : '') }) %></p>
   </div>
 </div>
 <section class="card medium">
@@ -27,7 +27,7 @@
     </div>
   <% } %>
   <ol class="overview-list">
-    <% if (unit.order) { unit.order.forEach((e) => { %><li><strong><%= tLabel(e.names) %></strong> · <%= tLabel(e.perform_time || '') %><br><span class="hint"><%= tLabel(e.club_label || e.club_name) %></span></li><% }) } %>
+    <% if (unit.order) { unit.order.forEach((e) => { %><li><strong><%= tLabel(e.names) %></strong><br><span class="hint"><%= tLabel(e.club_label || e.club_name) %></span></li><% }) } %>
     <% if (unit.bouts) { unit.bouts.forEach((b) => { %><li><strong><%= t('Bout {number}', { number: b.number }) %></strong> <%= t('· {value} vs {value2}', { value: (b.blue ? b.blue.name : b.bluePlaceholder), value2: (b.red ? b.red.name : b.redPlaceholder) }) %></li><% }) } %>
   </ol>
 </section>

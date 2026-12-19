@@ -35,12 +35,12 @@
         <% if (!c.now) { %>
           <p class="screen-empty"><%= free && queue.length > 0 ? t('Free: taking the next bout.') : c.next ? t('Waiting for earlier results.') : t('All finished.') %></p>
         <% } else if (c.now.kind === 'perform') { %>
-          <p class="main-now"><span class="screen-number"><%= c.now.place %></span><span class="screen-sub"><%= c.now.time %> · <%= t('performing') %></span></p>
+          <p class="main-now"><span class="screen-number"><%= c.now.place %></span><span class="screen-sub"><%= t('performing') %></span></p>
           <p class="main-category"><%= category(c.now) %></p>
           <p class="main-name"><%= c.now.name %></p>
           <p class="screen-sub"><%= c.now.club %></p>
         <% } else { const blue = side(c.now, 'blue'); const red = side(c.now, 'red'); %>
-          <p class="main-now"><span class="screen-number"><%= c.now.number %></span><span class="screen-sub"><%= c.now.time %> · <%= t('Bout {n}', { n: c.now.number }) %></span></p>
+          <p class="main-now"><span class="screen-number"><%= c.now.number %></span><span class="screen-sub"><%= t('Bout {n}', { n: c.now.number }) %></span></p>
           <p class="main-category"><%= category(c.now) %></p>
           <p class="main-name blue-text"><%= blue.name %></p>
           <p class="screen-sub"><%= blue.club %></p>
@@ -48,7 +48,7 @@
           <p class="screen-sub"><%= red.club %></p>
         <% } %>
         <% if (c.next) { %>
-          <p class="main-next"><%= t('Next') %>: <%= c.next.kind === 'perform' ? `${c.next.name} (${c.next.time})` : `${t('Bout {n}', { n: c.next.number })} · ${side(c.next, 'blue').name} ${t('vs')} ${side(c.next, 'red').name}` %></p>
+          <p class="main-next"><%= t('Next') %>: <%= c.next.kind === 'perform' ? c.next.name : `${t('Bout {n}', { n: c.next.number })} · ${side(c.next, 'blue').name} ${t('vs')} ${side(c.next, 'red').name}` %></p>
         <% } %>
       </section>
     <% }) %>
@@ -59,7 +59,7 @@
     <section class="main-queue">
       <p class="screen-label"><%= t('Next, any court') %></p>
       <ol class="main-call-list">
-        <% queue.forEach((b) => { %><li><span class="screen-number"><%= b.number %></span><span><%= t('about {time}', { time: b.time }) %><br><span class="blue-text"><%= side(b, 'blue').name %></span> <%= t('vs') %> <span class="red-text"><%= side(b, 'red').name %></span></span></li><% }) %>
+        <% queue.forEach((b) => { %><li><span class="screen-number"><%= b.number %></span><span><span class="blue-text"><%= side(b, 'blue').name %></span> <%= t('vs') %> <span class="red-text"><%= side(b, 'red').name %></span></span></li><% }) %>
       </ol>
     </section>
   <% } %>
@@ -77,10 +77,10 @@
       <% const people = call.division ? call.division.people : []; const shownPeople = people.slice(0, 12); const shownBouts = call.bouts.slice(0, 12 - shownPeople.length); const more = people.length + call.bouts.length - shownPeople.length - shownBouts.length; %>
       <ol class="main-call-list">
         <% shownPeople.forEach((p, i) => { %>
-          <li class="<%= p.done ? 'screen-done' : '' %>"><span class="screen-number"><%= p.order || i + 1 %></span><span><%= p.time || '' %><br><strong><%= p.name %></strong></span></li>
+          <li class="<%= p.done ? 'screen-done' : '' %>"><span class="screen-number"><%= p.order || i + 1 %></span><span><strong><%= p.name %></strong></span></li>
         <% }) %>
         <% shownBouts.forEach((b) => { %>
-          <li class="<%= b.winner || b.noContest ? 'screen-done' : '' %>"><span class="screen-number"><%= b.number %></span><span><%= t('Court {n}', { n: b.court }) %> · <%= b.time %><br><span class="main-call-category"><%= category(b) %></span><br><span class="blue-text"><%= side(b, 'blue').name %></span> <%= t('vs') %> <span class="red-text"><%= side(b, 'red').name %></span></span></li>
+          <li class="<%= b.winner || b.noContest ? 'screen-done' : '' %>"><span class="screen-number"><%= b.number %></span><span><%= t('Court {n}', { n: b.court }) %><br><span class="main-call-category"><%= category(b) %></span><br><span class="blue-text"><%= side(b, 'blue').name %></span> <%= t('vs') %> <span class="red-text"><%= side(b, 'red').name %></span></span></li>
         <% }) %>
         <% if (more > 0) { %><li class="main-call-more"><%= t('+{n} more on the call screen', { n: more }) %></li><% } %>
       </ol>

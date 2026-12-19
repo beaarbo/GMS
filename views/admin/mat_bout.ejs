@@ -3,7 +3,7 @@
 <div class="page-head">
   <div>
     <h1><%= t('Bout {number}', { number: bout.number }) %></h1>
-    <p class="sub"><%= t('{title} · Day {day}{value}', { title: bout.title, day: bout.day, value: (bout.time ? ` · ${free ? 'about ' : ''}${bout.time}` : '') }) %></p>
+    <p class="sub"><%= t('{title} · Day {day}{value}', { title: bout.title, day: bout.day, value: '' }) %></p>
   </div>
 </div>
 <section class="card medium">

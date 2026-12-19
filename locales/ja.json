@@ -2949,5 +2949,13 @@
   "You already have an account": "すでにアカウントをお持ちです",
   "Someone tried to make a new account with this email, but you already have one. Log in at {login}, or choose a new password at {reset}.": "このメールアドレスで新しいアカウントを作成しようとした人がいますが、すでにアカウントをお持ちです。{login} でログインするか、{reset} で新しいパスワードを設定してください。",
   "We sent an email to {email}. Open the link in it to finish signing up.": "{email} にメールを送信しました。メール内のリンクを開いて登録を完了してください。",
-  "Only the club's main account can change the affiliate email.": "加盟メールアドレスを変更できるのはクラブのメインアカウントだけです。"
+  "Only the club's main account can change the affiliate email.": "加盟メールアドレスを変更できるのはクラブのメインアカウントだけです。",
+  ": on each court, the event that goes second follows the first, and its bout numbers carry on": "：各コートで、2番目の種目は1番目に続いて行われ、試合番号は続き番号になります",
+  "As courts free up: bouts wait in one running order per day, numbered from 1, and each court's mat loads the next by scanning its TA sheet or tapping Load next ready bout.": "空いたコートから：試合は1日ごとに1つの順番で待機し、1から番号が振られます。各コートのマットは TA シートをスキャンするか「次の準備済み試合を読み込む」で次の試合を読み込みます。",
+  "Both events share Court 1 and up. On each court, the event that goes second follows the first, and its bout numbers carry on. Draw both events draws what isn't drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.": "両種目は第1コート以降を共用します。各コートで2番目の種目は最初の種目に続いて行われ、試合番号は続き番号になります。「両種目を抽選」はまだ抽選していないものを抽選します：Kyorugi の対戦表（同じ道場の選手は反対の山）と、準備のできた Poomsae の演技順とトーナメント表すべて。再抽選は Kyorugi または Poomsae タブで行います。",
+  "Division redrawn with {athletes} athlete.": "選手 {athletes} 人で部門を再抽選しました。",
+  "Division redrawn with {athletes} athletes.": "選手 {athletes} 人で部門を再抽選しました。",
+  "Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.": "Poomsae は Kyorugi と第1コート以降を共用します{value}。審判が5人以上なら最高点と最低点を除きます。",
+  "{dayLabel}, court {court}": "{dayLabel}、第{court}コート",
+  "· {place} of {of} · {title}": " · {of} 人中 {place} 番目 · {title}"
 }

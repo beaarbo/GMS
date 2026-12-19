@@ -586,30 +586,35 @@ test('the weigh-in checks weight classes, moves athletes and leaves no-shows out
   assert.ok(log.every((summary) => !/47\.5|51\.2|30/.test(summary)), 'weights stay out of the activity log');
 });
 
-test('schedule settings set courts and times without changing the draw', async () => {
+test('schedule settings set courts without changing the draw, and bout times are neither asked for nor shown', async () => {
   const { db, app } = await setup();
   const { compId, admin } = await closedCompetitionWithFighters(db, app, [
     ['T', 'Alpha'], ['T', 'Bravo'], ['D', 'Charlie'], ['D', 'Delta'],
   ]);
   const path = `/admin/competitions/${compId}/bouts`;
-  await post(admin, `${path}/generate`, { courts: '1', days: '1', start: '10:30', minutes: '15' }, path);
+  const timing = () => db.prepare('SELECT bout_courts, bout_start, bout_minutes, bout_rest_minutes FROM competitions WHERE id = ?').get(compId);
+  const saved = timing();
+  // Times sent anyway are ignored: they stay as saved and only order each court.
+  await post(admin, `${path}/generate`, { courts: '2', start: '10:30', minutes: '15', rest: '20' }, path);
+  assert.deepEqual(timing(), { ...saved, bout_courts: 2 });
 
   const pairs = () => db.prepare('SELECT blue_registration_id, red_registration_id FROM bouts ORDER BY id').all();
   const before = pairs();
-  assert.deepEqual(
-    db.prepare('SELECT start_time FROM bouts WHERE is_bye = 0 ORDER BY bout_number').all().map((b) => b.start_time),
-    ['10:30', '10:45', '11:00']
-  );
-
-  await post(admin, `${path}/schedule`, { courts: '1', days: '1', start: '08:00', minutes: '20' }, path);
+  await post(admin, `${path}/schedule`, { courts: '1', start: '08:00', minutes: '20' }, path);
   assert.deepEqual(pairs(), before);
-  assert.deepEqual(
-    db.prepare('SELECT start_time FROM bouts WHERE is_bye = 0 ORDER BY bout_number').all().map((b) => b.start_time),
-    ['08:00', '08:20', '08:40']
-  );
+  assert.deepEqual(timing(), { ...saved, bout_courts: 1 });
+  assert.deepEqual([...new Set(db.prepare('SELECT court FROM bouts').all().map((b) => b.court))], [1]);
 
-  await post(admin, `${path}/schedule`, { courts: '0', days: '1', start: '25:00', minutes: '20' }, path);
-  assert.equal(db.prepare('SELECT bout_start FROM competitions WHERE id = ?').get(compId).bout_start, '08:00');
+  await post(admin, `${path}/schedule`, { courts: '0' }, path);
+  assert.equal(timing().bout_courts, 1, 'out-of-range courts are refused');
+
+  const page = (await admin.get(path)).text;
+  assert.doesNotMatch(page, /name="(start|minutes|rest|p_minutes|p_rest)"/, 'the form asks for no times');
+  const times = db.prepare('SELECT start_time FROM bouts WHERE start_time IS NOT NULL').all().map((b) => b.start_time);
+  assert.ok(times.length > 0);
+  await post(admin, `${path}/publish`, {}, path);
+  const shown = [page, (await admin.get(`/competitions/${compId}/bouts`)).text];
+  times.forEach((time) => shown.forEach((text) => assert.ok(!text.includes(`>${time}<`), `${time} is not shown`)));
 });
 
 test('rest time delays a fighter\'s next bout and divisions can be pinned to a day', async () => {
@@ -619,14 +624,16 @@ test('rest time delays a fighter\'s next bout and divisions can be pinned to a d
   ]);
   saveEventDates(db, compId, [`${EVENT_YEAR}-12-01`, `${EVENT_YEAR}-12-02`]);
   const path = `/admin/competitions/${compId}/bouts`;
-  await post(admin, `${path}/generate`, { courts: '1', start: '10:00', minutes: '15', rest: '30' }, path);
+  // Rest is no longer on any form; a competition drawn before keeps its own.
+  db.prepare("UPDATE competitions SET bout_start = '10:00', bout_minutes = 15, bout_rest_minutes = 30 WHERE id = ?").run(compId);
+  await post(admin, `${path}/generate`, { courts: '1' }, path);
 
   const times = () => db.prepare('SELECT start_time FROM bouts WHERE is_bye = 0 ORDER BY bout_number').all().map((b) => b.start_time);
   // The final waits for 30 minutes after the second semifinal ends at 10:30.
   assert.deepEqual(times(), ['10:00', '10:15', '11:00']);
 
-  await post(admin, `${path}/schedule`, { courts: '1', start: '10:00', minutes: '15', rest: '500' }, path);
-  assert.equal(db.prepare('SELECT bout_rest_minutes FROM competitions WHERE id = ?').get(compId).bout_rest_minutes, 30, 'out-of-range rest is refused');
+  await post(admin, `${path}/schedule`, { courts: '1', rest: '0' }, path);
+  assert.equal(db.prepare('SELECT bout_rest_minutes FROM competitions WHERE id = ?').get(compId).bout_rest_minutes, 30, 'rest can no longer be changed from a form');
 
   const page = await admin.get(path);
   const key = page.text.match(/name="day_([MF]-\d+-\d+-\d+)"/)[1];
@@ -637,7 +644,7 @@ test('rest time delays a fighter\'s next bout and divisions can be pinned to a d
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM division_days').get().n, 1, 'unknown divisions are ignored');
 
   // A redraw keeps the chosen day.
-  await post(admin, `${path}/generate`, { courts: '1', start: '10:00', minutes: '15', rest: '30' }, path);
+  await post(admin, `${path}/generate`, { courts: '1' }, path);
   assert.deepEqual([...new Set(db.prepare('SELECT day FROM bouts').all().map((b) => b.day))], [2]);
 
   await post(admin, `${path}/days`, { [`day_${key}`]: '' }, path);
@@ -663,7 +670,7 @@ test('schedule migration clears old draws and keeps competitions', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM bouts').get().n, 0);
   assert.equal(db.prepare('SELECT bout_courts FROM competitions WHERE id = ?').get(compId).bout_courts, 2);
-  assert.equal(db.pragma('user_version', { simple: true }), 54);
+  assert.equal(db.pragma('user_version', { simple: true }), 55);
 });
 
 test('admin creates a club, a coach applies, and only approval unlocks athlete registration', async () => {
@@ -828,7 +835,7 @@ test('migrating old club accounts keeps logins and fighters and approves each co
   const clubColumns = db.pragma('table_info(clubs)').map((c) => c.name);
   assert.ok(!clubColumns.includes('coach_name'));
   assert.equal(db.pragma('foreign_key_check').length, 0);
-  assert.equal(db.pragma('user_version', { simple: true }), 54);
+  assert.equal(db.pragma('user_version', { simple: true }), 55);
 });
 
 test('a fighter alone in a division has no bout number', async () => {
@@ -1006,7 +1013,7 @@ test('migration turns a day count into consecutive dates', () => {
   const { id } = db.prepare('SELECT id FROM competitions').get();
   assert.deepEqual(getEventDates(db, id), ['2030-01-30', '2030-01-31', '2030-02-01']);
   assert.ok(!db.pragma('table_info(competitions)').some((c) => c.name === 'bout_days'));
-  assert.equal(db.pragma('user_version', { simple: true }), 54);
+  assert.equal(db.pragma('user_version', { simple: true }), 55);
 });
 
 const tokenIn = (message) => message.text.match(/reset-password\/([0-9a-f]{64})/)[1];
@@ -1303,7 +1310,8 @@ test('coaches see a bout list only once published, limited to their divisions', 
   assert.equal(page.status, 200);
   assert.match(page.text, /Your athletes/);
   assert.match(page.text, /Reyes|Alpha/);
-  assert.match(page.text, /<td class="nowrap">Bout \d+<\/td>\s*<td class="nowrap">\d\d:\d\d<\/td>/);
+  assert.match(page.text, /<td class="nowrap">Bout \d+<\/td>/);
+  assert.doesNotMatch(page.text, /<td class="nowrap">\d\d:\d\d<\/td>/, 'no bout times');
   assert.equal((await club.get(`${coachPage}.pdf`)).headers['content-type'], 'application/pdf');
   assert.match((await club.get(`/club/competitions/${compId}`)).text, new RegExp(`href="/competitions/${compId}/bouts\\?club=mine">Our bouts`));
 
@@ -1346,7 +1354,7 @@ test('the results migration removes declared weights and keeps registrations', (
   db.pragma('user_version = 4');
   migrate(db);
   assert.ok(!db.pragma('table_info(registrations)').some((c) => c.name === 'declared_weight_kg'));
-  assert.equal(db.pragma('user_version', { simple: true }), 54);
+  assert.equal(db.pragma('user_version', { simple: true }), 55);
 });
 
 test('athletes need the right document before they can enter', async () => {
@@ -2038,7 +2046,7 @@ test('rebuilding the users table for officials keeps every linked row', async ()
   db.close();
 
   db = openDb(file);
-  assert.equal(db.pragma('user_version', { simple: true }), 54);
+  assert.equal(db.pragma('user_version', { simple: true }), 55);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_applications').get().n, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM password_resets').get().n, 1);
   assert.equal(db.prepare('SELECT author_id FROM news_posts').get().author_id, coachId);
@@ -2540,7 +2548,7 @@ test('migrating to version 13 moves poomsae entries onto poomsae age groups', ()
   db.pragma('user_version = 12');
 
   migrate(db);
-  assert.equal(db.pragma('user_version', { simple: true }), 54);
+  assert.equal(db.pragma('user_version', { simple: true }), 55);
   const moved = db.prepare('SELECT a.name, e.status FROM poomsae_entries e JOIN poomsae_age_groups a ON a.id = e.age_group_id WHERE e.id = ?').get(entry);
   assert.deepEqual(moved, { name: 'U40', status: 'approved' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_members').get().n, 1);
@@ -2661,7 +2669,9 @@ test('poomsae divisions choose their own format and day, and brackets get courts
   const [female, male] = [keyOf('F'), keyOf('M')];
 
   // The competition ranks by score; the girls' division switches to single elimination on day 2.
-  await post(admin, `${review}/schedule`, { courts: '2', start: '13:00', minutes: '6', rest: '0' }, review);
+  // Times aren't on the form any more; they stay as saved and only order each court.
+  await post(admin, `${review}/schedule`, { courts: '2' }, review);
+  db.prepare("UPDATE competitions SET poomsae_start = '13:00', poomsae_minutes = 6 WHERE id = ?").run(compId);
   await post(admin, `${review}/division`, { division: female, format: 'elimination', cut: '', day: '2' }, review);
   const text = (await admin.get(review.replace(/poomsae$/, 'divisions'))).text;
   assert.match(text, new RegExp(`id="division-${female}".*?Format: <strong>Single elimination`, 's'));
@@ -2672,7 +2682,8 @@ test('poomsae divisions choose their own format and day, and brackets get courts
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM poomsae_bouts WHERE division_key = ?').get(male).n, 0, 'the boys stay ranked by score');
 
   // Schedule changes retime the bracket; the format is fixed once drawn, the day isn't.
-  await post(admin, `${review}/schedule`, { courts: '2', start: '09:30', minutes: '5', rest: '0' }, review);
+  db.prepare("UPDATE competitions SET poomsae_start = '09:30', poomsae_minutes = 5 WHERE id = ?").run(compId);
+  await post(admin, `${review}/schedule`, { courts: '2' }, review);
   assert.equal(db.prepare('SELECT start_time FROM poomsae_bouts WHERE competition_id = ? AND bout_number = 1').get(compId).start_time, '09:30');
   await post(admin, `${review}/division`, { division: female, format: 'score', day: '1' }, review);
   assert.deepEqual(db.prepare('SELECT format, day FROM poomsae_divisions WHERE division_key = ?').get(female), { format: 'elimination', day: 1 });
@@ -2680,7 +2691,7 @@ test('poomsae divisions choose their own format and day, and brackets get courts
   await post(admin, `${review}/publish`, { stage: 'brackets' }, review);
   const mine = (await club.get(page)).text;
   assert.match(mine, /Day: <strong>1 \([^)]+\)<\/strong><\/span><span>Court: <strong>1<\/strong>/);
-  assert.match(mine, /09:30/);
+  assert.doesNotMatch(mine, /09:30/, 'times are not shown');
 
   // Officials can't change the schedule.
   assert.ok(await createOfficialAccount(db, { full_name: 'Olive', email: 'olive@test.test', password: PASSWORD }));
@@ -3303,7 +3314,7 @@ test('Overview shows the competition as a whole, and Downloads has every file in
   await post(admin, `${base}/bouts/generate`, { courts: '1', start: '09:00', minutes: '10', rest: '0' }, `${base}/bouts`);
   overview = (await admin.get(base)).text;
   assert.equal(row(overview, 'Kyorugi bouts finished')[1], '0/1');
-  assert.match(overview, /Court 1<\/a><\/th>\s*<td class="nowrap">Bout 1 · 09:00<\/td>\s*<td class="num nowrap">0\/1</);
+  assert.match(overview, /Court 1<\/a><\/th>\s*<td class="nowrap">Bout 1<\/td>\s*<td class="num nowrap">0\/1</);
   assert.match(overview, /Kyorugi bout list<\/th><td><span class="badge draft">Hidden/);
   db.prepare("UPDATE registrations SET weigh_status = 'passed'").run();
   const bout = db.prepare('SELECT id FROM bouts WHERE competition_id = ? AND is_bye = 0').get(compId).id;

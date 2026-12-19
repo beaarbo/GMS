@@ -117,8 +117,8 @@
       <h2><%= t('Up next') %></h2>
       <ol class="overview-list">
         <% next.forEach((i) => { %>
-          <% if (i.kind === 'perform') { %><li><strong><%= tLabel(i.name) %></strong> · <%= tLabel(i.time) %><br><span class="hint"><%= tLabel(i.club) %> · <%= tLabel(i.title) %></span></li>
-          <% } else { %><li><strong><%= t('Bout {number}', { number: i.number }) %></strong> · <%= tLabel(i.time) %><br><span class="hint"><%= t('{value} vs {value2} · {title}', { value: (i.blue ? i.blue.name : i.bluePlaceholder), value2: (i.red ? i.red.name : i.redPlaceholder), title: i.title }) %></span></li><% } %>
+          <% if (i.kind === 'perform') { %><li><strong><%= tLabel(i.name) %></strong><br><span class="hint"><%= tLabel(i.club) %> · <%= tLabel(i.title) %></span></li>
+          <% } else { %><li><strong><%= t('Bout {number}', { number: i.number }) %></strong><br><span class="hint"><%= t('{value} vs {value2} · {title}', { value: (i.blue ? i.blue.name : i.bluePlaceholder), value2: (i.red ? i.red.name : i.redPlaceholder), title: i.title }) %></span></li><% } %>
         <% }) %>
       </ol>
     </section>

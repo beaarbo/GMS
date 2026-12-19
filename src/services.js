@@ -342,7 +342,8 @@ function savePssSettings(db, competitionId, values) {
 }
 
 // What a new draft takes from a past competition besides its form: the schedule settings.
-const COPIED_SETTINGS = ['bout_courts', 'bout_start', 'bout_minutes', 'bout_rest_minutes', 'poomsae_courts', 'poomsae_start', 'poomsae_minutes', 'poomsae_rest_minutes', 'poomsae_judges', 'court_order', 'court_mode'];
+// Rest isn't copied: times aren't shown or asked for any more, so new competitions keep none.
+const COPIED_SETTINGS = ['bout_courts', 'bout_start', 'bout_minutes', 'poomsae_courts', 'poomsae_start', 'poomsae_minutes', 'poomsae_judges', 'court_order', 'court_mode'];
 
 // Starts a new draft from a past competition: its age groups and weight classes, belt
 // groups, poomsae age groups (with their designated poomsae), schedule settings and,
@@ -1733,7 +1734,7 @@ function poomsaeBoutList(db, competition, { clubId = null, published = false } =
       if (d.order.length > 0) {
         pages.push({
           kind: 'list', key: d.key, title: boutListTitle(d), day: d.listDay, court: d.listCourt, start: d.order[0].perform_time || '',
-          meta: [`Day: ${dayLabel(d.listDay)}`, `Court: ${d.listCourt || '-'}`, `Entries: ${d.order.length}`, `Starts: ${d.order[0].perform_time || '-'}`, ...(d.listPoomsae ? [`Poomsae: ${d.listPoomsae.join(' · ')}`] : [])],
+          meta: [`Day: ${dayLabel(d.listDay)}`, `Court: ${d.listCourt || '-'}`, `Entries: ${d.order.length}`,...(d.listPoomsae ? [`Poomsae: ${d.listPoomsae.join(' · ')}`] : [])],
           performers: d.order.map((e) => ({ id: e.id, name: e.names, club: e.club_label, clubId: e.club_id, time: e.perform_time })),
           dayLabel: dayLabel(d.listDay),
         });
@@ -1814,7 +1815,7 @@ function competitionProgramme(db, competition, { published = false, event = null
         const times = d.bouts.map((b) => b.time).filter(Boolean).sort();
         parts.push({
           ...d, kind: 'kyorugi', event: 'Kyorugi', anchor: `kyorugi-${d.key}`, courtOrder: 0,
-          courtLabel: competition.court_mode === 'free' ? 'Any court (times are estimates)' : d.court ? `Court ${d.court}` : 'No court', start: times[0] || '',
+          courtLabel: competition.court_mode === 'free' ? 'Any court' : d.court ? `Court ${d.court}` : 'No court', start: times[0] || '',
           layout: layoutBracket(d.bouts, { slotHeight: 30, top: 4 }),
         });
       });

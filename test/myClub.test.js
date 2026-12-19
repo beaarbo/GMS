@@ -80,10 +80,11 @@ test('My club on the bout list lists only the coach\'s own competitors, kyorugi 
   assert.doesNotMatch(visitor, /Your athletes/);
   assert.match(visitor, /<h2>Running order<\/h2>/);
 
-  // A search answers first: their next bout, court and time, and nobody else's.
+  // A search answers first: their next bout and court (no time), and nobody else's.
   const found = (await request(app).get(`/competitions/${id}/bouts?q=dee`)).text;
   const answers = found.slice(found.indexOf('id="answers"'), found.indexOf('</ul>', found.indexOf('id="answers"')));
-  assert.match(answers, /Lee Dee<\/strong>[\s\S]*Bout 1 · Court 1 · about \d\d:\d\d/);
+  assert.match(answers, /Lee Dee<\/strong>[\s\S]*Bout 1 · Court 1</);
+  assert.doesNotMatch(answers, /\d\d:\d\d/);
   assert.doesNotMatch(answers, /Ana/);
   assert.doesNotMatch(found, /<h2>Running order<\/h2>/);
   assert.doesNotMatch((await request(app).get(`/competitions/${id}/bouts?q=nobody`)).text, /id="answers"/);

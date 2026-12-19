@@ -82,7 +82,7 @@
               <% const done = parts.reduce((n, c) => n + c.done, 0); const total = parts.reduce((n, c) => n + c.total, 0); const next = parts.map((c) => c.next).find(Boolean); %>
               <tr>
                 <th scope="row"><a href="/screens/<%= competition.id %>/court/<%= d.day %>/<%= court %>"><%= t('Court {n}', { n: court }) %></a></th>
-                <td<%- next && next.number ? ' class="nowrap"' : '' %>><%= next ? `${next.number ? tLabel(`Bout ${next.number}`) : next.name}${next.time ? ` · ${next.time}` : ''}` : total > 0 ? t('Finished') : '–' %></td>
+                <td<%- next && next.number ? ' class="nowrap"' : '' %>><%= next ? `${next.number ? tLabel(`Bout ${next.number}`) : next.name}` : total > 0 ? t('Finished') : '–' %></td>
                 <td class="num nowrap"><%= done %>/<%= total %></td>
                 <td class="stat-bar-cell"><%- bar(done, total) %></td>
               </tr>

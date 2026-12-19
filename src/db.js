@@ -1327,6 +1327,22 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 52) migrateClassesChecked(db);
   if (db.pragma('user_version', { simple: true }) < 53) migrateLessPersonalData(db);
   if (db.pragma('user_version', { simple: true }) < 54) migrateTotpLastStep(db);
+  if (db.pragma('user_version', { simple: true }) < 55) migrateNoRest(db);
+}
+
+// v55: bout times are no longer shown or asked for, so the minimum rest between bouts goes.
+// Competitions with nothing drawn yet drop to no rest; drawn ones keep theirs, so their running
+// order can't move during an event. The stored Settings defaults go too.
+function migrateNoRest(db) {
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE competitions SET bout_rest_minutes = 0, poomsae_rest_minutes = 0
+       WHERE id NOT IN (SELECT competition_id FROM bouts) AND id NOT IN (SELECT competition_id FROM poomsae_bouts)
+         AND id NOT IN (SELECT competition_id FROM poomsae_entries WHERE perform_order IS NOT NULL)`
+    ).run();
+    db.prepare("DELETE FROM site_settings WHERE key IN ('default_bout_rest', 'default_poomsae_rest')").run();
+    db.pragma('user_version = 55');
+  })();
 }
 
 // v54: the last two-step code step each account used, so a code works only once.

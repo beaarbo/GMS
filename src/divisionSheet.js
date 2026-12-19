@@ -29,11 +29,11 @@ function writeDivisionSheet(stream, { competition, unit, url, dateLabel }) {
     doc.moveTo(48, y - 6).lineTo(doc.page.width - 48, y - 6).strokeColor('#cccccc').lineWidth(0.5).stroke();
   };
   if (unit.stage === 'list') {
-    row([['#', 48, 30], ['Time', 80, 50], ['Athlete', 135, 230], ['Club', 370, 177]], true);
-    unit.order.forEach((e) => row([[e.perform_order, 48, 30], [e.perform_time || '', 80, 50], [e.names, 135, 230], [e.club_label || e.club_name, 370, 177]]));
+    row([['#', 48, 30], ['Athlete', 85, 280], ['Club', 370, 177]], true);
+    unit.order.forEach((e) => row([[e.perform_order, 48, 30], [e.names, 85, 280], [e.club_label || e.club_name, 370, 177]]));
   } else {
-    row([['Bout', 48, 40], ['Time', 92, 50], ['Blue', 146, 200], ['Red', 350, 197]], true);
-    unit.bouts.forEach((b) => row([[b.number, 48, 40], [b.time || '', 92, 50], [b.blue ? b.blue.name : b.bluePlaceholder, 146, 200], [b.red ? b.red.name : b.redPlaceholder, 350, 197]]));
+    row([['Bout', 48, 40], ['Blue', 96, 250], ['Red', 350, 197]], true);
+    unit.bouts.forEach((b) => row([[b.number, 48, 40], [b.blue ? b.blue.name : b.bluePlaceholder, 96, 250], [b.red ? b.red.name : b.redPlaceholder, 350, 197]]));
   }
   doc.end();
 }

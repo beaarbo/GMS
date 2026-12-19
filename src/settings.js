@@ -39,14 +39,12 @@ const DEFAULTS = {
   default_bout_courts: '2',
   default_bout_start: '09:00',
   default_bout_minutes: '10',
-  default_bout_rest: '0',
   default_poomsae_format: 'score',
   default_poomsae_cut: '16',
   default_poomsae_judges: '1',
   default_poomsae_courts: '1',
   default_poomsae_start: '09:00',
   default_poomsae_minutes: '5',
-  default_poomsae_rest: '0',
 };
 
 // The /privacy page's starting text (PDPA notification). Plain text, shown like a news
@@ -144,14 +142,16 @@ function loadSettings(db) {
         bout_courts: int(raw.default_bout_courts),
         bout_start: raw.default_bout_start,
         bout_minutes: int(raw.default_bout_minutes),
-        bout_rest_minutes: int(raw.default_bout_rest),
+        // Times aren't shown or asked for any more (start, minutes and rest only set the
+        // running order on each court), so new competitions get no minimum rest.
+        bout_rest_minutes: 0,
         poomsae_format: raw.default_poomsae_format,
         poomsae_cut: int(raw.default_poomsae_cut),
         poomsae_judges: int(raw.default_poomsae_judges),
         poomsae_courts: int(raw.default_poomsae_courts),
         poomsae_start: raw.default_poomsae_start,
         poomsae_minutes: int(raw.default_poomsae_minutes),
-        poomsae_rest_minutes: int(raw.default_poomsae_rest),
+        poomsae_rest_minutes: 0,
       },
     },
   };
@@ -228,7 +228,6 @@ function namesMatch(value, text) {
 // ("Rossi A.") when the organiser chose initials. Used by every public page and screen.
 const forVisitor = (req, data) => (!req.user && req.site.publicNames === 'initials' ? shortenNames(data) : data);
 
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const whole = (text, min, max) => /^\d{1,4}$/.test(String(text ?? '').trim()) && Number(text) >= min && Number(text) <= max;
 
 // Checks the main Settings form. Returns { values, errors } with values as text keyed like DEFAULTS.
@@ -286,16 +285,10 @@ function readCompetitionDefaults(body, { kyorugiAges, poomsaeAges }) {
     default_age_basis: 'year',
     default_max_per_club: text('default_max_per_club', 3),
     default_bout_courts: text('default_bout_courts', 3),
-    default_bout_start: text('default_bout_start', 5),
-    default_bout_minutes: text('default_bout_minutes', 3),
-    default_bout_rest: text('default_bout_rest', 3),
     default_poomsae_format: POOMSAE_FORMATS[body.default_poomsae_format] ? body.default_poomsae_format : 'score',
     default_poomsae_cut: text('default_poomsae_cut', 3),
     default_poomsae_judges: text('default_poomsae_judges', 1),
     default_poomsae_courts: text('default_poomsae_courts', 3),
-    default_poomsae_start: text('default_poomsae_start', 5),
-    default_poomsae_minutes: text('default_poomsae_minutes', 3),
-    default_poomsae_rest: text('default_poomsae_rest', 3),
     default_kyorugi_ages: JSON.stringify(kyorugiAges.map(({ name, min_age, max_age, male, female }) => ({ name, min_age, max_age, male, female }))),
     default_poomsae_ages: JSON.stringify(poomsaeAges.map(({ name, min_age, max_age, family }) => ({ name, min_age, max_age, family }))),
   };
@@ -305,15 +298,9 @@ function readCompetitionDefaults(body, { kyorugiAges, poomsaeAges }) {
   ];
   if (values.default_max_per_club && !whole(values.default_max_per_club, 1, 50)) errors.push('Enter a club limit per division from 1 to 50, or leave it blank for no limit.');
   if (!whole(values.default_bout_courts, 1, 20)) errors.push('Enter from 1 to 20 kyorugi courts.');
-  if (!TIME.test(values.default_bout_start)) errors.push('Enter a valid kyorugi start time.');
-  if (!whole(values.default_bout_minutes, 1, 120)) errors.push('Enter from 1 to 120 minutes per kyorugi bout.');
-  if (!whole(values.default_bout_rest, 0, 240)) errors.push('Enter a kyorugi rest from 0 to 240 minutes.');
   if (!whole(values.default_poomsae_cut, 2, MAX_CUT)) errors.push(`Enter a poomsae cut from 2 to ${MAX_CUT}.`);
   if (!JUDGE_COUNTS.includes(Number(values.default_poomsae_judges))) errors.push('Choose 1, 3, 5 or 7 poomsae judges.');
   if (!whole(values.default_poomsae_courts, 1, 20)) errors.push('Enter from 1 to 20 poomsae courts.');
-  if (!TIME.test(values.default_poomsae_start)) errors.push('Enter a valid poomsae start time.');
-  if (!whole(values.default_poomsae_minutes, 1, 60)) errors.push('Enter from 1 to 60 minutes per poomsae performance or bout.');
-  if (!whole(values.default_poomsae_rest, 0, 120)) errors.push('Enter a poomsae rest from 0 to 120 minutes.');
   return { values, errors };
 }
 

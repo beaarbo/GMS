@@ -26,9 +26,6 @@
     <h2><%= t('Kyorugi schedule') %></h2>
     <div class="form-row">
       <div class="field"><label for="default_bout_courts"><%= t('Courts') %></label><input id="default_bout_courts" name="default_bout_courts" type="number" min="1" max="20" inputmode="numeric" value="<%= values.default_bout_courts %>" required></div>
-      <div class="field"><label for="default_bout_start"><%= t('Start time') %></label><input id="default_bout_start" name="default_bout_start" type="time" value="<%= values.default_bout_start %>" required></div>
-      <div class="field"><label for="default_bout_minutes"><%= t('Minutes per bout') %></label><input id="default_bout_minutes" name="default_bout_minutes" type="number" min="1" max="120" inputmode="numeric" value="<%= values.default_bout_minutes %>" required></div>
-      <div class="field"><label for="default_bout_rest"><%= t('Minimum rest between bouts (minutes)') %></label><input id="default_bout_rest" name="default_bout_rest" type="number" min="0" max="240" inputmode="numeric" value="<%= values.default_bout_rest %>" required></div>
     </div>
   </section>
 
@@ -51,9 +48,6 @@
     </div>
     <div class="form-row">
       <div class="field"><label for="default_poomsae_courts"><%= t('Courts') %></label><input id="default_poomsae_courts" name="default_poomsae_courts" type="number" min="1" max="20" inputmode="numeric" value="<%= values.default_poomsae_courts %>" required></div>
-      <div class="field"><label for="default_poomsae_start"><%= t('Start time') %></label><input id="default_poomsae_start" name="default_poomsae_start" type="time" value="<%= values.default_poomsae_start %>" required></div>
-      <div class="field"><label for="default_poomsae_minutes"><%= t('Minutes per performance or bout') %></label><input id="default_poomsae_minutes" name="default_poomsae_minutes" type="number" min="1" max="60" inputmode="numeric" value="<%= values.default_poomsae_minutes %>" required></div>
-      <div class="field"><label for="default_poomsae_rest"><%= t('Rest between bouts (minutes)') %></label><input id="default_poomsae_rest" name="default_poomsae_rest" type="number" min="0" max="120" inputmode="numeric" value="<%= values.default_poomsae_rest %>" required></div>
     </div>
   </section>
 

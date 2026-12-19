@@ -238,7 +238,7 @@ function layoutBracket(bouts, { slotHeight, top = 0 }) {
     const x = columnX(round);
     const y = (yA + yB) / 2;
     lines.push({ x1: x, y1: yA, x2: x, y2: yB });
-    labels.push({ x, y, number: bout.number, time: bout.time });
+    labels.push({ x, y, number: bout.number });
     if (bout.winner) {
       const endX = round === totalRounds ? END_X : columnX(round + 1);
       winners.push({ name: bout.walkover ? `W.O. ${bout.winner.name}` : bout.winner.name, clubId: bout.winner.clubId, x, endX, y });

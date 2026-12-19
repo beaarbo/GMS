@@ -36,7 +36,7 @@
     <% const panel = (p) => include('../partials/poomsae_performance', { p, competition, back: back(), POOMSAE_PENALTIES, WARNINGS_TO_DISQUALIFY }); %>
     <% const judgeLink = `/admin/competitions/${competition.id}/poomsae/judge/${day}/${court}/1`; %>
     <% if (now && now.kind === 'perform') { %>
-      <h2><%= tLabel(now.name) %> <span class="hint"><%= t('· {time} · {place} of {of} · {title}', { time: now.time, place: now.place, of: now.of, title: now.title }) %></span></h2>
+      <h2><%= tLabel(now.name) %> <span class="hint"><%= t('· {place} of {of} · {title}', { place: now.place, of: now.of, title: now.title }) %></span></h2>
       <p class="sub"><%= tLabel(now.club) %>. <%= tLabel(judges === 1 ? t('Score them on the sheet, then the score saves.') : `The score saves once all ${judges} judges have sent their sheets${judges >= 5 ? t(', dropping the highest and lowest') : ''}.`) %></p>
       <% if (judges === 1) { %><p><a class="btn" href="<%= judgeLink %>"><%= t('Open the score sheet') %></a></p><% } %>
       <%- panel(nowPerformances[0]) %>
@@ -54,7 +54,7 @@
         </form>
       </details>
     <% } else if (now) { const [blueP, redP] = nowPerformances; const tied = blueP.state.result && redP.state.result && !blueP.state.disqualified && !redP.state.disqualified; %>
-      <h2><%= t('Bout {number}', { number: now.number }) %> <span class="hint">· <%= tLabel(now.time) %> · <%= tLabel(now.title) %></span></h2>
+      <h2><%= t('Bout {number}', { number: now.number }) %> <span class="hint">· <%= tLabel(now.title) %></span></h2>
       <p class="sub"><%= t('Both perform and are scored; the higher score wins and moves on.') %></p>
       <% if (judges === 1) { %><p><a class="btn" href="<%= judgeLink %>"><%= t('Open the score sheet') %></a></p><% } %>
       <div class="perf-pair"><%- panel(blueP) %><%- panel(redP) %></div>
@@ -96,7 +96,7 @@
         <h3><%= t('Waiting for a court') %></h3>
         <ul class="sheet-list">
           <% waitingUnits.slice(0, 6).forEach((u) => { %>
-            <li><span><strong><%= tLabel(u.title) %></strong> · <%= tLabel(u.stage === 'list' ? t('performance list') : 'bracket') %><%= tLabel(u.time ? ` · about ${u.time}` : '') %></span>
+            <li><span><strong><%= tLabel(u.title) %></strong> · <%= tLabel(u.stage === 'list' ? t('performance list') : 'bracket') %></span>
               <a href="/admin/competitions/<%= competition.id %>/poomsae/sheet/<%= encodeURIComponent(u.id) %>" target="_blank"><%= t('Division sheet') %></a></li>
           <% }) %>
         </ul>
@@ -118,9 +118,9 @@
       <ol class="overview-list">
         <% next.forEach((i) => { %>
           <% if (i.kind === 'perform') { %>
-            <li><strong><%= tLabel(i.name) %></strong> · <%= tLabel(i.time) %><br><span class="hint"><%= tLabel(i.club) %> · <%= tLabel(i.title) %></span></li>
+            <li><strong><%= tLabel(i.name) %></strong><br><span class="hint"><%= tLabel(i.club) %> · <%= tLabel(i.title) %></span></li>
           <% } else { %>
-            <li><strong><%= t('Bout {number}', { number: i.number }) %></strong> · <%= tLabel(i.time) %><br><span class="blue-text-dark"><%= tLabel(i.blue ? i.blue.name : i.bluePlaceholder) %></span> <%= t('vs') %> <span class="red-text-dark"><%= tLabel(i.red ? i.red.name : i.redPlaceholder) %></span><div class="hint"><%= tLabel(i.title) %></div></li>
+            <li><strong><%= t('Bout {number}', { number: i.number }) %></strong><br><span class="blue-text-dark"><%= tLabel(i.blue ? i.blue.name : i.bluePlaceholder) %></span> <%= t('vs') %> <span class="red-text-dark"><%= tLabel(i.red ? i.red.name : i.redPlaceholder) %></span><div class="hint"><%= tLabel(i.title) %></div></li>
           <% } %>
         <% }) %>
       </ol>

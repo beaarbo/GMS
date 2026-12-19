@@ -44,21 +44,15 @@
           <option value="free"<%= competition.court_mode === 'free' ? ' selected' : '' %>><%= t('As courts free up') %></option>
         </select>
       </div>
-      <%# One start time: the first event's. The second starts on each court once the first has finished there. %>
-      <div class="field"><label for="both-start"><%= t('Start time each day (first event)') %></label><input id="both-start" name="start" type="time" value="<%= competition.court_order === 'poomsae' ? competition.poomsae_start : competition.bout_start %>" required></div>
     </div>
     <h3><%= t('Kyorugi') %></h3>
     <div class="form-row">
       <div class="field"><label for="both-courts"><%= t('Courts') %></label><input id="both-courts" name="courts" type="number" min="1" max="20" value="<%= competition.bout_courts %>" required></div>
-      <div class="field"><label for="both-minutes"><%= t('Minutes per bout') %></label><input id="both-minutes" name="minutes" type="number" min="1" max="120" value="<%= competition.bout_minutes %>" required></div>
-      <div class="field"><label for="both-rest"><%= t('Minimum rest between bouts (minutes)') %></label><input id="both-rest" name="rest" type="number" min="0" max="240" value="<%= competition.bout_rest_minutes %>" required></div>
       <% if (dayCount > 1) { %><%- include('../partials/event_day', { event: 'kyorugi', id: 'both-k-day', choice: wholeDays.kyorugi }) %><% } %>
     </div>
     <h3><%= t('Poomsae') %></h3>
     <div class="form-row">
       <div class="field"><label for="both-p-courts"><%= t('Courts') %></label><input id="both-p-courts" name="p_courts" type="number" min="1" max="20" value="<%= competition.poomsae_courts %>" required></div>
-      <div class="field"><label for="both-p-minutes"><%= t('Minutes per bout') %></label><input id="both-p-minutes" name="p_minutes" type="number" min="1" max="60" value="<%= competition.poomsae_minutes %>" required></div>
-      <div class="field"><label for="both-p-rest"><%= t('Minimum rest between bouts (minutes)') %></label><input id="both-p-rest" name="p_rest" type="number" min="0" max="120" value="<%= competition.poomsae_rest_minutes %>" required></div>
       <div class="field">
         <label for="both-judges"><%= t('Judges') %></label>
         <select id="both-judges" name="judges">
@@ -67,7 +61,7 @@
       </div>
       <% if (dayCount > 1) { %><%- include('../partials/event_day', { event: 'poomsae', id: 'both-p-day', choice: wholeDays.poomsae }) %><% } %>
     </div>
-    <p class="hint"><%= t('Both events share Court 1 and up. The first event starts at the start time; on each court, the event that goes second starts once the first has finished there (or at the start time on a court the first doesn\'t use), and its bout numbers carry on. Draw both events draws what isn\'t drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.') %><% if (dayCount > 1) { %> <%= t('Each event\'s day puts all its divisions on that day; to give divisions their own days, use the Division days cards further down (kyorugi once drawn), and the choice here then shows Custom.') %><% } %></p>
+    <p class="hint"><%= t('Both events share Court 1 and up. On each court, the event that goes second follows the first, and its bout numbers carry on. Draw both events draws what isn\'t drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.') %><% if (dayCount > 1) { %> <%= t('Each event\'s day puts all its divisions on that day; to give divisions their own days, use the Division days cards further down (kyorugi once drawn), and the choice here then shows Custom.') %><% } %></p>
     <div class="actions">
       <% if (toDraw) { %><button class="btn" name="action" value="draw" type="submit"><%= t('Draw both events') %></button><% } %>
       <button class="btn<%= toDraw ? ' secondary' : '' %>" name="action" value="save" type="submit"><%= t('Save schedule') %></button>
@@ -159,21 +153,9 @@
             <option value="free"<%= competition.court_mode === 'free' ? ' selected' : '' %>><%= t('As courts free up') %></option>
           </select>
         </div>
-        <div class="field">
-          <label for="start"><%= t('Start time each day') %></label>
-          <input id="start" name="start" type="time" value="<%= competition.bout_start %>" required>
-        </div>
-        <div class="field">
-          <label for="minutes"><%= t('Minutes per bout') %></label>
-          <input id="minutes" name="minutes" type="number" min="1" max="120" value="<%= competition.bout_minutes %>" required>
-        </div>
-        <div class="field">
-          <label for="rest"><%= t('Minimum rest between bouts (minutes)') %></label>
-          <input id="rest" name="rest" type="number" min="0" max="240" value="<%= competition.bout_rest_minutes %>" required>
-        </div>
         <% if (dayCount > 1) { %><%- include('../partials/event_day', { event: 'kyorugi', id: 'k-day', choice: wholeDays.kyorugi }) %><% } %>
       </div>
-      <p class="hint"><%= t('As courts free up: bouts wait in one running order per day, numbered from 1 with an estimated time, and each court\'s mat loads the next by scanning its TA sheet or tapping Load next ready bout. Minutes per bout covers the whole slot on the court. Rest is counted from the end of an athlete\'s bout to the start of their next one. While a winner rests, the court runs bouts from other divisions, so bout numbers can move between divisions. Use 0 for no minimum.') %></p>
+      <p class="hint"><%= t('As courts free up: bouts wait in one running order per day, numbered from 1, and each court\'s mat loads the next by scanning its TA sheet or tapping Load next ready bout.') %></p>
       <p class="hint"><% if (dayCount > 1) { %><%= t('Kyorugi day: spread the divisions across the competition\'s {dayCount} days, or put them all on one.', { dayCount: dayCount }) %><% if (divisions.length > 0) { %> <%= t('To give a division its own day, use') %> <a href="#division-days"><%= t('Division days') %></a><%= t('; this then shows Custom.') %><% } else { %> <%= t('Once drawn, each division\'s day can be changed in Division days.') %><% } %><% } else { %><%= t('Bouts are all on the competition\'s one day.') %><% } %> <%= t('To change the days,') %> <a href="/admin/competitions/<%= competition.id %>/edit"><%= t('edit the competition') %></a>.</p>
       <div class="actions">
         <% if (divisions.length === 0) { %>

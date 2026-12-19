@@ -1,7 +1,7 @@
 // A coach's own competitors as a printable list: who competes, in which
 // division, on which day and court, their next bout or place in the
-// performance order, its time, the drawn poomsae and how they stand. The rows
-// come from clubCompetitors, so only published stages appear.
+// performance order, the drawn poomsae and how they stand. The rows come from
+// clubCompetitors, so only published stages appear.
 const { PDFDocument } = require('./pdfFonts');
 
 const INK = '#16202e';
@@ -11,12 +11,11 @@ const MARGIN = 36;
 const COLUMNS = [
   ['Athlete', 'name', 120],
   ['Event', 'event', 55],
-  ['Division', 'division', 170],
+  ['Division', 'division', 190],
   ['Day', 'dayLabel', 75],
   ['Court', 'court', 75],
   ['Next', 'next', 80],
-  ['Time', 'time', 40],
-  ['Poomsae', 'poomsae', 90],
+  ['Poomsae', 'poomsae', 110],
   ['Status', 'status', 65],
 ];
 const PAD = 4;
@@ -48,7 +47,7 @@ function writeClubCompetitorsPdf(stream, { competition, clubName, event = null, 
   doc.fillColor(INK).font('Helvetica-Bold').fontSize(16).text(title, MARGIN, MARGIN);
   doc.font('Helvetica').fontSize(10).fillColor(MUTED)
     .text(`${competition.name} · ${competition.venue}, ${dateLabel}`, { lineGap: 2 })
-    .text(`Printed ${printedAt}. Times and next bouts change as results come in: check the live bout list on the day.`);
+    .text(`Printed ${printedAt}. Next bouts change as results come in: check the live bout list on the day.`);
   let y = doc.y + 12;
 
   if (rows.length === 0) {

@@ -89,13 +89,11 @@
         <h3><%= tLabel(d.mode === 'cut' ? t('Final round') : t('Bracket')) %></h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th><%= t('Bout') %></th><th><%= t('When') %></th><th><%= t('Athletes') %></th><th></th></tr></thead>
+            <thead><tr><th><%= t('Bout') %></th><th><%= t('Athletes') %></th><th></th></tr></thead>
             <tbody>
               <% played.forEach((b) => { %>
                 <tr class="<%= b.winner ? 'result-row-done' : '' %>">
-                  <td class="num"><strong><%= tLabel(b.number) %></strong></td>
-                  <td class="nowrap"><%= tLabel(b.time) %></td>
-                  <td>
+                  <td class="num"><strong><%= tLabel(b.number) %></strong></td>                  <td>
                     <form method="post" action="/admin/competitions/<%= competition.id %>/poomsae/bouts/<%= b.id %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
                       <input type="hidden" name="back" value="results"><input type="hidden" name="event" value="<%= event || '' %>">

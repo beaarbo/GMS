@@ -32,7 +32,7 @@
 
   <section class="card mat-now">
     <% if (now) { %>
-      <h2><%= t('Bout {number}', { number: now.number }) %> <span class="hint">· <%= tLabel(now.time) %> · <%= tLabel(now.title) %></span></h2>
+      <h2><%= t('Bout {number}', { number: now.number }) %> <span class="hint">· <%= tLabel(now.title) %></span></h2>
       <% if (taReady.has(now.id)) { %><%- include('../partials/ta_print', { bout: taReady.get(now.id) }) %><% } %>
       <p class="sub"><%= t('Tap the winner. They move into their next bout.') %></p>
       <form method="post" action="/admin/competitions/<%= competition.id %>/results/<%= now.id %>" class="mat-choices">
@@ -86,7 +86,7 @@
       <% if (next.length === 0) { %><p class="empty"><%= tLabel(free ? t('No bout is ready yet.') : t('Nothing else on this court.')) %></p><% } %>
       <ol class="overview-list">
         <% next.forEach((b) => { %>
-          <li><strong><%= t('Bout {number}', { number: b.number }) %></strong> · <%= tLabel(b.time) %><br><span class="blue-text-dark"><%= tLabel(b.blue ? b.blue.name : b.bluePlaceholder) %></span> <%= t('vs') %> <span class="red-text-dark"><%= tLabel(b.red ? b.red.name : b.redPlaceholder) %></span><div class="hint"><%= tLabel(b.title) %></div></li>
+          <li><strong><%= t('Bout {number}', { number: b.number }) %></strong><br><span class="blue-text-dark"><%= tLabel(b.blue ? b.blue.name : b.bluePlaceholder) %></span> <%= t('vs') %> <span class="red-text-dark"><%= tLabel(b.red ? b.red.name : b.redPlaceholder) %></span><div class="hint"><%= tLabel(b.title) %></div></li>
         <% }) %>
       </ol>
     </section>

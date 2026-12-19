@@ -18,19 +18,18 @@
 <%- include('partials/programme_nav') %>
 
 <% if (answers && answers.length > 0) { %>
-  <%# A search: the answer first (next bout, court, time), their divisions below. %>
+  <%# A search: the answer first (next bout and court), their divisions below. %>
   <section class="card" id="answers">
     <h2><%= t('When and where') %></h2>
     <ul class="answers">
       <% answers.forEach((c) => { const waiting = c.next !== '–'; %>
         <li>
           <p><strong><%= c.name %></strong> <span class="hint"><%= c.club %></span></p>
-          <p class="answer"><%= waiting ? [tLabel(c.next), c.court === '–' ? (competition.court_mode === 'free' ? t('Any court') : '') : tLabel(c.court), c.time ? t('about {time}', { time: c.time }) : ''].filter(Boolean).join(' · ') : t(c.status) %></p>
+          <p class="answer"><%= waiting ? [tLabel(c.next), c.court === '–' ? (competition.court_mode === 'free' ? t('Any court') : '') : tLabel(c.court)].filter(Boolean).join(' · ') : t(c.status) %></p>
           <p class="hint"><%= t('Day {n}', { n: tLabel(c.dayLabel) }) %> · <%= c.division %></p>
         </li>
       <% }) %>
     </ul>
-    <p class="hint"><%= t('Times are estimates: come early and listen for calls.') %></p>
   </section>
 <% } %>
 
@@ -52,7 +51,7 @@
       <p class="sub"><%= t('{n} on the bout list, in the order they compete. Their divisions are below.', { n: competitors.length }) %></p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th><%= t('Athlete') %></th><th><%= t('Event') %></th><th><%= t('Division') %></th><th><%= t('Day') %></th><th><%= t('Court') %></th><th><%= t('Next') %></th><th><%= t('Time') %></th><th><%= t('Poomsae') %></th><th><%= t('Status') %></th></tr></thead>
+          <thead><tr><th><%= t('Athlete') %></th><th><%= t('Event') %></th><th><%= t('Division') %></th><th><%= t('Day') %></th><th><%= t('Court') %></th><th><%= t('Next') %></th><th><%= t('Poomsae') %></th><th><%= t('Status') %></th></tr></thead>
           <tbody>
             <% competitors.forEach((c) => { %>
               <tr>
@@ -62,7 +61,6 @@
                 <td class="nowrap"><%= tLabel(c.dayLabel) %></td>
                 <td class="nowrap"><%= tLabel(c.court) %></td>
                 <td class="nowrap"><%= tLabel(c.next) %></td>
-                <td class="nowrap"><%= c.time || '–' %></td>
                 <td><%= c.poomsae ? c.poomsae.join(' · ') : '–' %></td>
                 <td><%= t(c.status) %></td>
               </tr>
@@ -85,12 +83,11 @@
       <h3><%= day && day !== '-' ? t('Day {n}', { n: tLabel(day) }) : t('Day to be set') %></h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th><%= t('Court') %></th><th><%= t('Starts') %></th><th><%= t('Event') %></th><th><%= t('Division') %></th></tr></thead>
+          <thead><tr><th><%= t('Court') %></th><th><%= t('Event') %></th><th><%= t('Division') %></th></tr></thead>
           <tbody>
             <% list.forEach((p) => { %>
               <tr>
                 <td class="nowrap"><%= tLabel(p.courtLabel) %></td>
-                <td class="nowrap"><%= p.start || '–' %></td>
                 <td><%= p.kind === 'list' ? t('{event} order', { event: t(p.event) }) : p.kind === 'bracket' ? t('{event} bracket', { event: t(p.event) }) : t(p.event) %></td>
                 <td><a href="#<%= p.anchor %>"><%= p.title %></a></td>
               </tr>

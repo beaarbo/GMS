@@ -2949,5 +2949,13 @@
   "You already have an account": "Anda sudah mempunyai akaun",
   "Someone tried to make a new account with this email, but you already have one. Log in at {login}, or choose a new password at {reset}.": "Seseorang cuba membuat akaun baharu dengan e-mel ini, tetapi anda sudah mempunyai akaun. Log masuk di {login}, atau pilih kata laluan baharu di {reset}.",
   "We sent an email to {email}. Open the link in it to finish signing up.": "Kami telah menghantar e-mel ke {email}. Buka pautan di dalamnya untuk melengkapkan pendaftaran.",
-  "Only the club's main account can change the affiliate email.": "Hanya akaun utama kelab boleh menukar e-mel gabungan."
+  "Only the club's main account can change the affiliate email.": "Hanya akaun utama kelab boleh menukar e-mel gabungan.",
+  ": on each court, the event that goes second follows the first, and its bout numbers carry on": ": di setiap gelanggang, acara kedua menyusul selepas yang pertama, dan nombor perlawanannya bersambung",
+  "As courts free up: bouts wait in one running order per day, numbered from 1, and each court's mat loads the next by scanning its TA sheet or tapping Load next ready bout.": "Apabila gelanggang kosong: perlawanan menunggu dalam satu susunan setiap hari, bernombor dari 1, dan tikar setiap gelanggang memuatkan yang seterusnya dengan mengimbas helaian TA atau menekan Muat perlawanan sedia seterusnya.",
+  "Both events share Court 1 and up. On each court, the event that goes second follows the first, and its bout numbers carry on. Draw both events draws what isn't drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.": "Kedua-dua acara berkongsi Gelanggang 1 dan ke atas. Di setiap gelanggang, acara kedua menyusul selepas yang pertama, dan nombor perlawanannya bersambung. Cabut kedua-dua acara mencabut apa yang belum dicabut: senarai perlawanan kyorugi (atlet sekelab di separuh bertentangan) dan setiap senarai persembahan serta carta poomsae yang sedia. Untuk mencabut semula, guna tab Kyorugi atau Poomsae.",
+  "Division redrawn with {athletes} athlete.": "Kategori dicabut semula dengan {athletes} atlet.",
+  "Division redrawn with {athletes} athletes.": "Kategori dicabut semula dengan {athletes} atlet.",
+  "Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.": "Poomsae berkongsi Gelanggang 1 dan ke atas dengan kyorugi{value}. Dengan lima hakim atau lebih, markah tertinggi dan terendah dibuang.",
+  "{dayLabel}, court {court}": "{dayLabel}, gelanggang {court}",
+  "· {place} of {of} · {title}": " · ke-{place} daripada {of} · {title}"
 }
