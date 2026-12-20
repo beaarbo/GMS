@@ -51,12 +51,4 @@ router.get('/app/gms.apk', requireRole(['admin', 'organiser', 'official']), (req
   return res.download(APK, 'GMS.apk');
 });
 
-// The print helper for the weigh-in desk PC (tools/print-helper): prints TA sheets as they
-// become ready, with no dialog. A PowerShell script, so nothing else to install but SumatraPDF.
-const PRINT_HELPER = path.join(__dirname, '..', '..', 'tools', 'print-helper', 'gms-print-helper.ps1');
-router.get('/app/gms-print-helper.ps1', requireRole(['admin', 'organiser', 'official']), (req, res) => {
-  res.type('text/plain');
-  return res.download(PRINT_HELPER, 'gms-print-helper.ps1');
-});
-
 module.exports = router;

@@ -57,13 +57,9 @@ test('the site installs as the GMS app, and staff get the Android app from the f
     assert.equal(apk.status, 404);
   }
 
-  // The weigh-in desk's print helper: offered on the same page, staff only.
-  assert.match(page, /href="\/official\/app\/gms-print-helper\.ps1" download>Download the print helper</);
-  const helper = await official.get('/official/app/gms-print-helper.ps1');
-  assert.equal(helper.status, 200);
-  assert.match(helper.headers['content-disposition'], /attachment; filename="gms-print-helper\.ps1"/);
-  assert.match(helper.text, /GMS print helper/);
-  assert.equal((await request(app).get('/official/app/gms-print-helper.ps1')).status, 302);
+  // The print helper is no longer offered for download.
+  assert.doesNotMatch(page, /print-helper/);
+  assert.equal((await official.get('/official/app/gms-print-helper.ps1')).status, 404);
 
   // The app-to-site link file, once the app is built.
   const links = await request(app).get('/.well-known/assetlinks.json');
