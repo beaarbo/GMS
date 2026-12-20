@@ -80,16 +80,20 @@
       <% if (user.role === 'admin') { %>
         <%- link('/admin/clubs', 'Clubs and coaches') %>
         <%- link('/admin/accounts', 'Accounts') %>
-        <%# The site's own tools, used less often, under More. %>
+        <%# The site's own tools, used less often, under More: setting the site up, then
+            keeping it safe, each in order of use. %>
         <% const tools = ['/admin/activity', '/admin/backups', '/admin/email', '/admin/settings', '/admin/system']; %>
         <details class="menu<%= tools.some((path) => currentPath.startsWith(path)) ? ' current' : '' %>">
           <summary><%= t('More') %></summary>
           <div class="menu-list">
-            <%- link('/admin/activity', 'Activity log') %>
-            <%- link('/admin/backups', 'Backups') %>
-            <%- link('/admin/email', 'Email') %>
+            <p class="menu-label"><%= t('Site setup') %></p>
             <%- link('/admin/settings', 'Settings') %>
+            <%- link('/admin/email', 'Email') %>
+            <hr>
+            <p class="menu-label"><%= t('Keep it safe') %></p>
+            <%- link('/admin/backups', 'Backups') %>
             <%- link('/admin/system', 'System') %>
+            <%- link('/admin/activity', 'Activity log') %>
           </div>
         </details>
       <% } %>

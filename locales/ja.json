@@ -2970,5 +2970,7 @@
   "Tick one to call it again.": "もう一度呼び出すにはチェックを入れてください。",
   "Call other bouts": "ほかの試合を呼び出す",
   "Athletes called, please report to the warm-up area.": "呼び出された選手はウォームアップエリアにお越しください。",
-  "Tick the bouts or at least one poomsae category to call.": "呼び出す試合か、品勢の種目を1つ以上選んでください。"
+  "Tick the bouts or at least one poomsae category to call.": "呼び出す試合か、品勢の種目を1つ以上選んでください。",
+  "Site setup": "サイト設定",
+  "Keep it safe": "安全と保守"
 }
