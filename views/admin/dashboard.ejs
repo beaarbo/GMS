@@ -1,10 +1,10 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <div class="page-head">
   <div>
     <h1><%= t('Admin dashboard') %></h1>
     <p class="sub"><%= t('An overview of the whole site: what needs you, totals, and what\'s coming up.') %></p>
   </div>
-  <%- include('../partials/admin_search') %>
+  <%- include('/partials/admin_search') %>
 </div>
 
 <% if (steps) { %>
@@ -86,7 +86,7 @@
         <% upcoming.forEach((c) => { %>
           <li>
             <div class="title-row">
-              <%- include('../partials/comp_logo', { competition: c, size: 'md' }) %>
+              <%- include('/partials/comp_logo', { competition: c, size: 'md' }) %>
               <div>
                 <a class="title-link" href="<%= c.stage.next && c.stage.next.href.startsWith('/admin/') ? c.stage.next.href : `/admin/competitions/${c.id}/registrations` %>"><strong><%= tLabel(c.name) %></strong></a>
                 <span class="badge <%= c.status %>"><%= tLabel(c.stage.label) %></span>
@@ -133,4 +133,4 @@
   </section>
 </div>
 <% } %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

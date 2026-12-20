@@ -1,12 +1,12 @@
-<%- include('../partials/top') %>
-<%- include('../partials/comp_nav', { page: 'overview' }) %>
+<%- include('/partials/top') %>
+<%- include('/partials/comp_nav', { page: 'overview' }) %>
 <%# The competition as a whole. Everything in a data-live-part updates by itself as the competition changes. %>
 <% const base = `/admin/competitions/${competition.id}`; %>
 <% const entryText = (s) => (s.rejected ? t('{approved} approved · {pending} pending · {rejected} rejected', s) : t('{approved} approved · {pending} pending', s)); %>
 <% const bar = (done, total) => `<svg class="stat-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">${done > 0 ? `<rect${done === total ? ' class="full"' : ''} width="${(done / total) * 100}" height="8"></rect>` : ''}</svg>`; %>
 <div class="page-head">
   <div class="title-row">
-    <%- include('../partials/comp_logo', { competition, size: 'md' }) %>
+    <%- include('/partials/comp_logo', { competition, size: 'md', above: true }) %>
     <div>
       <h1><%= competition.name %></h1>
       <p class="sub"><%= tLabel(eventDatesText(competition)) %> · <%= competition.venue %></p>
@@ -91,7 +91,7 @@
         </table>
       </section>
     <% }) %>
-    <% if (medals.table.length > 0) { %><%- include('../partials/medals', { medals: { table: medals.table.slice(0, 5) }, medalTitle: 'Top clubs', medalHint: 'The first five clubs, kyorugi and poomsae together.' }) %><% } %>
+    <% if (medals.table.length > 0) { %><%- include('/partials/medals', { medals: { table: medals.table.slice(0, 5) }, medalTitle: 'Top clubs', medalHint: 'The first five clubs, kyorugi and poomsae together.' }) %><% } %>
   <section class="card">
     <h2><%= t('Recent activity') %></h2>
     <% if (activity.length === 0) { %>
@@ -106,4 +106,4 @@
   </section>
   </div>
 </div>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

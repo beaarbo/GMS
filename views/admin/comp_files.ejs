@@ -1,8 +1,8 @@
-<%- include('../partials/top') %>
-<%- include('../partials/comp_nav', { page: 'files' }) %>
+<%- include('/partials/top') %>
+<%- include('/partials/comp_nav', { page: 'files' }) %>
 <div class="page-head">
   <div class="title-row">
-    <%- include('../partials/comp_logo', { competition, size: 'lg' }) %>
+    <%- include('/partials/comp_logo', { competition, size: 'lg', above: true }) %>
     <div>
       <h1><%= t('Logo and files') %></h1>
       <p class="sub"><%= tLabel(competition.name) %> · <a href="/competitions/<%= competition.id %>"><%= t('View the competition page') %></a></p>
@@ -104,4 +104,4 @@
     <button class="btn" type="submit"><%= t('Attach file') %></button>
   </form>
 </section>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

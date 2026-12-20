@@ -1,11 +1,11 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
     <h1><%= t('Clubs and coaches') %></h1>
     <p class="sub"><%= t('Create clubs and approve the coaches who enter athletes for them. Each club\'s own account approves its coaches too.') %></p>
   </div>
-  <%- include('../partials/admin_search', { scope: 'clubs', placeholder: 'Search clubs and athletes' }) %>
+  <%- include('/partials/admin_search', { scope: 'clubs', placeholder: 'Search clubs and athletes' }) %>
 </div>
 
 <section class="card">
@@ -75,7 +75,7 @@
         <input id="new-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp">
       </div>
     </div>
-    <%- include('../partials/school_levels', { levels: '', legend: t('If the club is a school, its levels') }) %>
+    <%- include('/partials/school_levels', { levels: '', legend: t('If the club is a school, its levels') }) %>
     <p class="hint"><%= t('Creating the club also makes its own account, named like “Acme Admin 1”, which logs in with the affiliate email. Its one-time password is emailed there, and it must choose its own when it first logs in. The account enters the club’s athletes and approves the coaches who apply to join. The WhatsApp number (with its country code) is only shown to admins. The country’s three-letter code (SGP, MAS…) shows beside the club’s athletes on bout lists and results.') %></p>
     <button class="btn" type="submit"><%= t('Create club') %></button>
   </form>
@@ -87,7 +87,7 @@
 
 <% clubs.forEach((club) => { %>
   <section class="card">
-    <h2 class="club-name"><%- include('../partials/club_icon', { clubId: club.id, name: club.name, size: 'md' }) %><%= tLabel(club.name) %><% if (club.country) { %> <span class="badge draft"><%= tLabel(club.country) %></span><% } %><% if (club.school_levels) { %> <span class="badge draft"><%= t('School') %>: <%= schoolLevelsText(club.school_levels, t) %></span><% } %></h2>
+    <h2 class="club-name"><%- include('/partials/club_icon', { clubId: club.id, name: club.name, size: 'md' }) %><%= tLabel(club.name) %><% if (club.country) { %> <span class="badge draft"><%= tLabel(club.country) %></span><% } %><% if (club.school_levels) { %> <span class="badge draft"><%= t('School') %>: <%= schoolLevelsText(club.school_levels, t) %></span><% } %></h2>
     <p class="stats"><a href="/admin/clubs/<%= club.id %>/athletes"><strong><%= club.fighter_count %></strong> <%= tLabel(club.fighter_count === 1 ? t('athlete') : t('athletes')) %></a><span><strong><%= club.coaches.length %></strong> <%= club.coaches.length === 1 ? t('coach') : t('coaches') %></span></p>
     <% if (club.affiliate_email || club.whatsapp) { %>
       <p class="club-contact">
@@ -152,7 +152,7 @@
             </select>
           </div>
         </div>
-        <%- include('../partials/school_levels', { levels: club.school_levels, legend: t('If the club is a school, its levels') }) %>
+        <%- include('/partials/school_levels', { levels: club.school_levels, legend: t('If the club is a school, its levels') }) %>
         <p class="hint"><%= tLabel(club.affiliate_email ? t('The club account logs in with the affiliate email, so changing it changes the account’s login.') : t('Adding an affiliate email makes the club’s own account and emails it a one-time password.')) %></p>
         <div class="actions"><button class="btn secondary small" type="submit"><%= t('Save') %></button></div>
       </form>
@@ -167,4 +167,4 @@
     <% } %>
   </section>
 <% }) %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

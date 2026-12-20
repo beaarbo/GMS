@@ -1,15 +1,15 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/admin/clubs"><%= t('Clubs and coaches') %></a></p>
 <div class="page-head">
   <div>
-    <h1 class="club-name"><%- include('../partials/club_icon', { clubId: club.id, name: club.name, size: 'md' }) %><%= t('{name} athletes', { name: club.name }) %></h1>
+    <h1 class="club-name"><%- include('/partials/club_icon', { clubId: club.id, name: club.name, size: 'md' }) %><%= t('{name} athletes', { name: club.name }) %></h1>
     <p class="sub"><%= tLabel(athletes.length === 1 ? t('{length} athlete', { length: athletes.length }) : t('{length} athletes', { length: athletes.length })) %></p>
   </div>
   <a class="btn" href="/admin/clubs/<%= club.id %>/athletes/new"><%= t('Add athlete') %></a>
 </div>
 
 <% if (athletes.length === 0) { %>
-  <%- include('../partials/empty', { message: 'This club has no athletes yet.' }) %>
+  <%- include('/partials/empty', { message: 'This club has no athletes yet.' }) %>
 <% } else { %>
   <section class="card">
     <div class="table-wrap">
@@ -46,9 +46,9 @@
   </section>
 <% } %>
 
-<%- include('../partials/how_page', { points: [
+<%- include('/partials/how_page', { points: [
   'Admins can add, edit and remove any club’s athletes. The club uploads cards and photos from its own Athletes page.',
   'While an athlete is entered in a competition, only their name can be changed and they can’t be removed. Withdraw or reject the entry first.',
   'Removing an athlete with past entries keeps them in those competitions’ bout lists and results, and deletes their card and photo.',
 ] }) %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

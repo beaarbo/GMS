@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <div class="page-head">
   <div>
     <h1><%= t('Coaches') %></h1>
@@ -81,10 +81,10 @@
   </form>
 </section>
 
-<%- include('../partials/how_page', { points: [
+<%- include('/partials/how_page', { points: [
   'Coaches sign up on the site, then apply to join the club. You get an email and a notice when one does.',
   'An approved coach can add the club\'s athletes and enter them into competitions. Athletes belong to the club, so they stay when a coach is removed.',
   'Admins can approve and remove the club\'s coaches too.',
   'The club\'s main account logs in with the affiliate email, so changing it changes that login, and the old address is told. Only the club\'s accounts and admins see the WhatsApp number.',
 ] }) %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

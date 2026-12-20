@@ -1,5 +1,5 @@
-<%- include('../partials/top') %>
-<%- include('../partials/comp_nav', { page: 'downloads' }) %>
+<%- include('/partials/top') %>
+<%- include('/partials/comp_nav', { page: 'downloads' }) %>
 <% const base = `/admin/competitions/${competition.id}`; const kyorugi = hasKyorugi(competition); const closed = competition.status === 'closed'; %>
 <% const approved = cardClubs.length > 0; const needsDraw = drawn ? null : 'After the bout list is drawn'; %>
 <% const groups = [
@@ -38,7 +38,7 @@
           <% if (notYet) { %>
             <span class="hint"><%= t(notYet) %></span>
           <% } else if (path === 'cards.pdf') { %>
-            <%- include('../partials/cards_download') %>
+            <%- include('/partials/cards_download') %>
           <% } else { %>
             <a class="btn <%= path === 'bouts.pdf' ? '' : 'secondary ' %>small" href="<%= base %>/<%= path %>" aria-label="<%= t('Download {name}', { name: t(name) }) %>"><%= t('Download') %></a>
           <% } %>
@@ -47,4 +47,4 @@
     </ul>
   </section>
 <% }) %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

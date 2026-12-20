@@ -25,6 +25,7 @@ const {
 } = require('./poomsae');
 const { logActivity } = require('./activity');
 const { signalUsers } = require('./live');
+const { cached } = require('./cache');
 const { documentLabel, documentTypeFor } = require('./documents');
 const { loadSettings } = require('./settings');
 
@@ -442,10 +443,10 @@ function drawDivisionPoomsae(db, competition, key, stage, { clear = false, rando
 }
 
 function getEventDates(db, competitionId) {
-  return db
+  return cached(db, `dates:${competitionId}`, () => db
     .prepare('SELECT event_date FROM competition_dates WHERE competition_id = ? ORDER BY event_date')
     .all(competitionId)
-    .map((row) => row.event_date);
+    .map((row) => row.event_date));
 }
 
 // Expects sorted, unique dates. The first becomes the competition's event_date.
@@ -735,7 +736,7 @@ function hasCompetitionLogo(db, competitionId) {
 
 // When each competition's logo last changed, by competition id, for cache-safe links.
 function competitionLogoVersions(db) {
-  return new Map(db.prepare('SELECT competition_id, uploaded_at FROM competition_logos').all().map((r) => [r.competition_id, r.uploaded_at]));
+  return cached(db, 'competition_logos', () => new Map(db.prepare('SELECT competition_id, uploaded_at FROM competition_logos').all().map((r) => [r.competition_id, r.uploaded_at])));
 }
 
 function listCompetitionPhotos(db, competitionId) {
@@ -848,7 +849,7 @@ function deleteClubIcon(db, clubId) {
 // When each club's icon last changed, by club id. Used in icon links so a new
 // icon gets a new address and browsers don't show a cached old one.
 function clubIconVersions(db) {
-  return new Map(db.prepare('SELECT club_id, uploaded_at FROM club_icons').all().map((r) => [r.club_id, r.uploaded_at]));
+  return cached(db, 'club_icons', () => new Map(db.prepare('SELECT club_id, uploaded_at FROM club_icons').all().map((r) => [r.club_id, r.uploaded_at])));
 }
 
 function saveFighterPhoto(db, fighterId, { data, contentType, userId = null }) {
@@ -885,6 +886,22 @@ function hasEntryIn(db, fighterId, statuses) {
       )
       .get(fighterId, ...statuses, fighterId, ...statuses)
   );
+}
+
+// The entry statuses of every athlete of a club, kyorugi and poomsae, in one query:
+// fighter id -> Set of statuses. For lists, where hasEntryIn per athlete would be N+1.
+function entryStatusesByFighter(db, clubId) {
+  const map = new Map();
+  db.prepare(
+    `SELECT DISTINCT r.fighter_id AS id, r.status FROM registrations r JOIN fighters f ON f.id = r.fighter_id WHERE f.club_id = ?
+     UNION
+     SELECT DISTINCT m.fighter_id, e.status FROM poomsae_members m JOIN poomsae_entries e ON e.id = m.entry_id
+       JOIN fighters f ON f.id = m.fighter_id WHERE f.club_id = ?`
+  ).all(clubId, clubId).forEach(({ id, status }) => {
+    if (!map.has(id)) map.set(id, new Set());
+    map.get(id).add(status);
+  });
+  return map;
 }
 
 function hasApprovedRegistration(db, fighterId) {
@@ -957,16 +974,24 @@ function listPoomsaeEntries(db, competitionId, { clubId = null } = {}) {
        ORDER BY ${EVENT_ORDER}, a.min_age, e.gender DESC, b.min_rank, e.id`
     )
     .all(...[competitionId, clubId].filter(Boolean));
-  const members = db.prepare(
+  // Every entry's athletes in one query, grouped by entry below.
+  const byEntry = new Map();
+  db.prepare(
     `SELECT m.entry_id, m.age_at_event, f.id, f.first_name, f.last_name, f.gender, f.belt_rank,
-            (SELECT d.doc_type FROM fighter_documents d WHERE d.fighter_id = f.id) AS document_type,
-            (SELECT d.checked_at FROM fighter_documents d WHERE d.fighter_id = f.id) AS card_checked_at,
-            (SELECT p.uploaded_at FROM fighter_photos p WHERE p.fighter_id = f.id) AS photo_at
-     FROM poomsae_members m JOIN fighters f ON f.id = m.fighter_id
-     WHERE m.entry_id = ? ORDER BY f.last_name, f.first_name`
-  );
+            d.doc_type AS document_type, d.checked_at AS card_checked_at, p.uploaded_at AS photo_at
+     FROM poomsae_members m
+     JOIN poomsae_entries e ON e.id = m.entry_id
+     JOIN fighters f ON f.id = m.fighter_id
+     LEFT JOIN fighter_documents d ON d.fighter_id = f.id
+     LEFT JOIN fighter_photos p ON p.fighter_id = f.id
+     WHERE e.competition_id = ? ${clubId ? 'AND e.club_id = ?' : ''}
+     ORDER BY f.last_name, f.first_name`
+  ).all(...[competitionId, clubId].filter(Boolean)).forEach((a) => {
+    if (!byEntry.has(a.entry_id)) byEntry.set(a.entry_id, []);
+    byEntry.get(a.entry_id).push(a);
+  });
   return entries.map((entry) => {
-    const athletes = members.all(entry.id);
+    const athletes = byEntry.get(entry.id) || [];
     return { ...entry, athletes, names: athletes.map((a) => `${a.first_name} ${a.last_name}`).join(', ') };
   });
 }
@@ -3909,6 +3934,7 @@ module.exports = {
   hasApprovedRegistration,
   hasActiveRegistration,
   hasEntryHistory,
+  entryStatusesByFighter,
   removeFighter,
   listNewsFiles,
   getNewsFile,

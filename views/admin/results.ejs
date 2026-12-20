@@ -1,10 +1,10 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <% const isAdmin = user.role !== 'official'; %>
 <% const showKyorugi = hasKyorugi(competition) && event !== 'poomsae'; %>
 <% const showPoomsae = Boolean(poomsaeDivisions) && event !== 'kyorugi'; %>
 <% const poomsaeOpen = poomsaeDivisions ? poomsaeDivisions.filter((d) => d.approved > 0) : []; %>
 <% const poomsaeDone = poomsaeOpen.filter((d) => d.medalists.gold.length > 0).length; %>
-<%- include('../partials/comp_nav', { page: 'results' }) %>
+<%- include('/partials/comp_nav', { page: 'results' }) %>
 <div class="page-head">
   <div>
     <h1><%= t('Results') %></h1>
@@ -21,7 +21,7 @@
     <% if (hasKyorugi(competition)) { %><span><%= t('Kyorugi: {done} of {total} bouts recorded', { done: done, total: total }) %></span><% } %>
     <% if (poomsaeDivisions) { %><span><%= t('Poomsae: {poomsaeDone} of {length} divisions decided', { poomsaeDone: poomsaeDone, length: poomsaeOpen.length }) %></span><% } %>
   </p>
-  <% if (bothEvents) { %><%- include('../partials/event_tabs', { page: 'results' }) %><% } %>
+  <% if (bothEvents) { %><%- include('/partials/event_tabs', { page: 'results' }) %><% } %>
 </nav>
 
 <% if (mats.length > 0) { %>
@@ -100,7 +100,7 @@
             <tbody>
               <% d.bouts.forEach((bout) => { %>
                 <tr id="bout-<%= bout.id %>" class="<%= bout.winner || bout.noContest ? 'result-row-done' : '' %>">
-                  <td class="num"><strong><%= tLabel(bout.number) %></strong><% if (taReady.has(bout.id)) { %><%- include('../partials/ta_print', { bout: taReady.get(bout.id) }) %><% } %></td>                  <td>
+                  <td class="num"><strong><%= tLabel(bout.number) %></strong><% if (taReady.has(bout.id)) { %><%- include('/partials/ta_print', { bout: taReady.get(bout.id) }) %><% } %></td>                  <td>
                     <form method="post" action="/admin/competitions/<%= competition.id %>/results/<%= bout.id %>">
                       <input type="hidden" name="_csrf" value="<%= csrf %>">
                       <input type="hidden" name="day" value="<%= day %>">
@@ -148,17 +148,17 @@
       </details>
     <% }) %>
 
-    <%- include('../partials/medals', { medals, medalTitle: poomsaeDivisions ? 'Kyorugi medal standings' : 'Medal standings' }) %>
+    <%- include('/partials/medals', { medals, medalTitle: poomsaeDivisions ? 'Kyorugi medal standings' : 'Medal standings' }) %>
   <% } %>
 </section>
 <% } %>
 
-<% if (showPoomsae) { %><%- include('../partials/poomsae_results', { poomsaeDivisions, poomsaeMedals, marks }) %><% } %>
-<%- include('../partials/how_page', { points: [
+<% if (showPoomsae) { %><%- include('/partials/poomsae_results', { poomsaeDivisions, poomsaeMedals, marks }) %><% } %>
+<%- include('/partials/how_page', { points: [
   'Tap the winner. They move into their next bout automatically.',
   'How a bout was won and its score are optional.',
   'To record at one court, open its mat from Record at a mat.',
   'Each division is folded: open it to record its bouts, or choose a day and a court to see them all.',
   isAdmin ? 'Results are public as soon as they\'re recorded, once the bout list is published.' : null,
 ] }) %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

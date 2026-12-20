@@ -1,5 +1,5 @@
-<%- include('../partials/top') %>
-<%- include('../partials/comp_nav', { page: 'stats' }) %>
+<%- include('/partials/top') %>
+<%- include('/partials/comp_nav', { page: 'stats' }) %>
 <% const kyorugi = hasKyorugi(competition); const poomsae = hasPoomsae(competition); %>
 <% const entryText = (s) => (s.rejected ? t('{approved} approved · {pending} pending · {rejected} rejected', s) : t('{approved} approved · {pending} pending', s)); %>
 <div class="page-head">
@@ -60,9 +60,9 @@
   <section class="card">
     <h2><%= t('Kyorugi') %></h2>
     <div class="stat-columns">
-      <div><h3><%= t('Gender') %></h3><%- include('../partials/stat_rows', { rows: stats.kyorugiBy.gender, heading: 'Gender' }) %></div>
-      <div><h3><%= t('Age group') %></h3><%- include('../partials/stat_rows', { rows: stats.kyorugiBy.age, heading: 'Age group' }) %></div>
-      <div><h3><%= t('Belt group') %></h3><%- include('../partials/stat_rows', { rows: stats.kyorugiBy.belt, heading: 'Belt group' }) %></div>
+      <div><h3><%= t('Gender') %></h3><%- include('/partials/stat_rows', { rows: stats.kyorugiBy.gender, heading: 'Gender' }) %></div>
+      <div><h3><%= t('Age group') %></h3><%- include('/partials/stat_rows', { rows: stats.kyorugiBy.age, heading: 'Age group' }) %></div>
+      <div><h3><%= t('Belt group') %></h3><%- include('/partials/stat_rows', { rows: stats.kyorugiBy.belt, heading: 'Belt group' }) %></div>
     </div>
   </section>
 <% } %>
@@ -71,10 +71,10 @@
   <section class="card">
     <h2><%= t('Poomsae') %></h2>
     <div class="stat-columns">
-      <div><h3><%= t('Event') %></h3><%- include('../partials/stat_rows', { rows: stats.poomsaeBy.event, heading: 'Event' }) %></div>
-      <div><h3><%= t('Gender') %></h3><%- include('../partials/stat_rows', { rows: stats.poomsaeBy.gender, heading: 'Gender' }) %></div>
-      <div><h3><%= t('Age group') %></h3><%- include('../partials/stat_rows', { rows: stats.poomsaeBy.age, heading: 'Age group' }) %></div>
-      <div><h3><%= t('Belt group') %></h3><%- include('../partials/stat_rows', { rows: stats.poomsaeBy.belt, heading: 'Belt group' }) %></div>
+      <div><h3><%= t('Event') %></h3><%- include('/partials/stat_rows', { rows: stats.poomsaeBy.event, heading: 'Event' }) %></div>
+      <div><h3><%= t('Gender') %></h3><%- include('/partials/stat_rows', { rows: stats.poomsaeBy.gender, heading: 'Gender' }) %></div>
+      <div><h3><%= t('Age group') %></h3><%- include('/partials/stat_rows', { rows: stats.poomsaeBy.age, heading: 'Age group' }) %></div>
+      <div><h3><%= t('Belt group') %></h3><%- include('/partials/stat_rows', { rows: stats.poomsaeBy.belt, heading: 'Belt group' }) %></div>
     </div>
   </section>
 <% } %>
@@ -82,6 +82,6 @@
 <section class="card">
   <h2><%= t('Entries by day') %></h2>
   <p class="sub"><%= t('Every entry made, including any later rejected, by the day the coach sent it.') %></p>
-  <%- include('../partials/stat_rows', { rows: stats.perDay.map((d) => ({ label: formatDate(d.label), count: d.count })), heading: 'Day' }) %>
+  <%- include('/partials/stat_rows', { rows: stats.perDay.map((d) => ({ label: formatDate(d.label), count: d.count })), heading: 'Day' }) %>
 </section>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

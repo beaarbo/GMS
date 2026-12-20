@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
@@ -8,7 +8,7 @@
   <a class="btn secondary" href="/admin/settings/defaults"><%= t('Competition defaults') %></a>
 </div>
 
-<%- include('../partials/errors') %>
+<%- include('/partials/errors') %>
 
 <section class="card">
   <h2><%= t('Organiser logo') %></h2>
@@ -193,4 +193,4 @@
     <% if (!site.offsiteBackupEmail && !site.documentRetentionDays) { %><p class="empty"><%= t('Set an off-site email or a document limit above, and save, to check them here.') %></p><% } %>
   </div>
 </section>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

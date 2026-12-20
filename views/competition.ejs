@@ -1,8 +1,8 @@
-<%- include('partials/top') %>
+<%- include('/partials/top') %>
 <% const open = isRegistrationOpen(competition); %>
 <div class="page-head">
   <div class="title-row">
-    <%- include('partials/comp_logo', { competition, size: 'lg' }) %>
+    <%- include('/partials/comp_logo', { competition, size: 'lg', above: true }) %>
     <div>
       <h1><%= competition.name %></h1>
       <p class="sub"><%= t(EVENT_TYPES[competition.events]) %> · <%= eventDatesText(competition) %> · <%= competition.venue %></p>
@@ -53,7 +53,7 @@
 <% if (competition.description) { %>
   <section class="card">
     <h2><%= t('About this competition') %></h2>
-    <%- include('partials/news_body', { text: competition.description }) %>
+    <%- include('/partials/news_body', { text: competition.description }) %>
   </section>
 <% } %>
 
@@ -73,7 +73,7 @@
   <section class="card">
     <h2><%= t('Location') %></h2>
     <p class="sub"><%= competition.venue %></p>
-    <%- include('partials/map', { query: competition.map_query, label: competition.venue }) %>
+    <%- include('/partials/map', { query: competition.map_query, label: competition.venue }) %>
   </section>
 <% } %>
 
@@ -154,4 +154,4 @@
     </table>
   </div>
 </details>
-<%- include('partials/bottom') %>
+<%- include('/partials/bottom') %>

@@ -1,8 +1,8 @@
-<%- include('../partials/top') %>
-<%- include('../partials/comp_nav', { page: 'delete' }) %>
+<%- include('/partials/top') %>
+<%- include('/partials/comp_nav', { page: 'delete' }) %>
 <div class="card narrow">
   <div class="title-row">
-    <%- include('../partials/comp_logo', { competition, size: 'md' }) %>
+    <%- include('/partials/comp_logo', { competition, size: 'md', above: true }) %>
     <h1><%= t('Delete {name}?', { name: competition.name }) %></h1>
   </div>
   <% if (error) { %><div class="notice error" role="alert"><%= tLabel(error) %></div><% } %>
@@ -35,4 +35,4 @@
     </div>
   </form>
 </div>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

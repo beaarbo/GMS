@@ -138,7 +138,7 @@ test('a competition needs a logo and description to open, and shows its files', 
   assert.equal(db.prepare('SELECT status FROM competitions WHERE id = ?').get(id).status, 'open');
 
   const page = await visitor.get(`/competitions/${id}`);
-  assert.match(page.text, new RegExp(`<img class="comp-logo lg" loading="lazy" decoding="async" src="/competitions/${id}/logo\\?v=`));
+  assert.match(page.text, new RegExp(`<img class="comp-logo lg" decoding="async" src="/competitions/${id}/logo\\?v=`));
   assert.match(page.text, /<p>Kyorugi only\.<\/p>/);
   assert.match(page.text, /<a href="https:\/\/gms.test\/info"/);
   assert.match(page.text, /Prospectus<\/a>[\s\S]*PDF/);

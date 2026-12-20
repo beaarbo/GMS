@@ -1,8 +1,8 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/admin/news"><%= t('News') %></a></p>
 <div class="card medium">
   <h1><%= tLabel(title) %></h1>
-  <%- include('../partials/errors') %>
+  <%- include('/partials/errors') %>
   <form method="post" action="<%= action %>" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="field">
@@ -57,4 +57,4 @@
     </ul>
   <% } %>
 </div>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

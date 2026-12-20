@@ -1,4 +1,4 @@
-<%- include('partials/top') %>
+<%- include('/partials/top') %>
 <%# The front page: competitions first, then the latest news. %>
 <section class="section">
   <div class="page-head">
@@ -9,7 +9,7 @@
   </div>
 
   <% if (competitions.length === 0) { %>
-    <%- include('partials/empty', past.length > 0 ? { message: t('No competitions are coming up right now.'), href: '#past', label: t('Past results') } : { message: t('No competitions have been posted yet. Check back soon.') }) %>
+    <%- include('/partials/empty', past.length > 0 ? { message: t('No competitions are coming up right now.'), href: '#past', label: t('Past results') } : { message: t('No competitions have been posted yet. Check back soon.') }) %>
   <% } else { %>
     <%# On now: its first day has come (its last hasn't passed, or it would be under Past results). %>
     <% const onNow = competitions.filter((c) => c.event_date <= today()); %>
@@ -17,7 +17,7 @@
     <% [[t('On now'), onNow], [t('Coming up'), comingUp]].filter(([, list]) => list.length > 0).forEach(([heading, list]) => { %>
       <div class="section-head"><h2><%= heading %></h2></div>
       <div class="card-grid">
-        <% list.forEach((c) => { %><%- include('partials/competition_card', { c }) %><% }) %>
+        <% list.forEach((c) => { %><%- include('/partials/competition_card', { c }) %><% }) %>
       </div>
     <% }) %>
   <% } %>
@@ -29,7 +29,7 @@
     <ul class="past-list">
       <% past.forEach((c) => { %>
         <li>
-          <%- include('partials/comp_logo', { competition: c, size: 'sm' }) %>
+          <%- include('/partials/comp_logo', { competition: c, size: 'sm' }) %>
           <div class="past-text">
             <a class="title-link" href="/competitions/<%= c.id %>"><strong><%= c.name %></strong></a>
             <span class="sub"><%= eventDatesText(c) %> · <%= c.venue %></span>
@@ -51,6 +51,6 @@
   <% if (news.length === 0) { %>
     <div class="card"><p class="empty"><%= t('No news yet. Check back soon.') %></p></div>
   <% } %>
-  <% news.forEach((post) => { %><%- include('partials/news_card', { post }) %><% }) %>
+  <% news.forEach((post) => { %><%- include('/partials/news_card', { post }) %><% }) %>
 </section>
-<%- include('partials/bottom') %>
+<%- include('/partials/bottom') %>

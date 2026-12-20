@@ -1,8 +1,8 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <div class="page-head">
   <div class="title-row">
     <a class="club-icon-edit" href="/club/icon" title="<%= t('Change club icon') %>">
-      <%- include('../partials/club_icon', { clubId: user.club_id, name: user.club_name, size: 'lg' }) %>
+      <%- include('/partials/club_icon', { clubId: user.club_id, name: user.club_name, size: 'lg' }) %>
       <span class="club-icon-edit-label"><%= t('Edit') %></span>
     </a>
     <div>
@@ -35,7 +35,7 @@
             <tr>
               <td>
                 <a class="athlete-name" href="/club/fighters/<%= f.id %>/photo" title="<%= f.photo_at ? t('Change photo') : t('Add a photo') %>">
-                  <%- include('../partials/athlete_photo', { url: f.photo_at ? `/club/fighters/${f.id}/photo/file?v=${encodeURIComponent(f.photo_at)}` : null, name: `${f.first_name} ${f.last_name}`, size: 'sm' }) %>
+                  <%- include('/partials/athlete_photo', { url: f.photo_at ? `/club/fighters/${f.id}/photo/file?v=${encodeURIComponent(f.photo_at)}` : null, name: `${f.first_name} ${f.last_name}`, size: 'sm' }) %>
                   <strong><%= f.last_name %>, <%= f.first_name %></strong>
                 </a>
               </td>
@@ -72,4 +72,4 @@
     </div>
   <% } %>
 </section>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

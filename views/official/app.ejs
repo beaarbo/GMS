@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <div class="page-head">
   <div>
     <h1><%= t('GMS Android app') %></h1>
@@ -38,10 +38,10 @@
   <p class="hint"><%= t('It prints each sheet once, like the Weigh-in page\'s Print all not printed yet, so it can run beside a browser. A copy of every sheet stays in its folder for two weeks. To stop it: the same command with') %> <code>-Remove</code> <%= t('instead of') %> <code>-Setup</code><%= t('. The password is saved encrypted for that Windows user only.') %></p>
 </section>
 
-<%- include('../partials/how_page', { points: [
+<%- include('/partials/how_page', { points: [
   'The app needs the internet, like the site. Without a connection it shows a "No connection" page until you try again.',
   'Court screens, mats, judges\' sheets and the weigh-in keep the screen on while they\'re open.',
   'To keep a tablet on one screen, open it in the app and use Android\'s app pinning: turn it on in Settings › Security (or Security and privacy › More security settings) › App pinning, then open Recent apps, tap the GMS icon and choose Pin. Hold Back and Overview (or swipe up and hold) to unpin.',
   'A new app file is only needed if the app\'s name, icon or address changes. Site updates reach the app straight away.',
 ] }) %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

@@ -1,7 +1,7 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <% const kyorugi = hasKyorugi(competition); %>
 <% const poomsaeList = poomsae ? poomsae.divisions : []; %>
-<%- include('../partials/comp_nav', { page: 'divisions' }) %>
+<%- include('/partials/comp_nav', { page: 'divisions' }) %>
 <div class="page-head">
   <div>
     <h1><%= t('Divisions') %></h1>
@@ -9,7 +9,7 @@
   </div>
 </div>
 
-<% if (bothEvents) { %><nav class="card programme-nav" aria-label="<%= t('Divisions by event') %>"><%- include('../partials/event_tabs', { page: 'divisions' }) %></nav><% } %>
+<% if (bothEvents) { %><nav class="card programme-nav" aria-label="<%= t('Divisions by event') %>"><%- include('/partials/event_tabs', { page: 'divisions' }) %></nav><% } %>
 
 <%# Kyorugi first, then poomsae, laid out the same way: one card per division with its approved athletes and a way to change it. %>
 <% if (kyorugi && event !== 'poomsae') { %>
@@ -177,4 +177,4 @@
   <% }) %>
 </section>
 <% } %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

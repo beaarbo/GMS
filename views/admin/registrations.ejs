@@ -1,5 +1,5 @@
-<%- include('../partials/top') %>
-<%- include('../partials/comp_nav', { page: 'registrations' }) %>
+<%- include('/partials/top') %>
+<%- include('/partials/comp_nav', { page: 'registrations' }) %>
 <div class="page-head">
   <div>
     <h1><%= t('Registrations') %></h1>
@@ -86,7 +86,7 @@
             <% registrations.forEach((r) => { %>
               <tr>
                 <td><input type="checkbox" name="ids" value="<%= r.id %>" aria-label="<%= t('Tick {first_name} {last_name}', { first_name: r.first_name, last_name: r.last_name }) %>"></td>
-                <td><span class="athlete-name"><%- include('../partials/athlete_photo', { url: r.photo_at ? `/admin/competitions/${competition.id}/athletes/${r.fighter_id}/photo?v=${encodeURIComponent(r.photo_at)}` : null, name: `${r.first_name} ${r.last_name}`, size: 'sm' }) %><strong><%= tLabel(r.last_name) %>, <%= tLabel(r.first_name) %></strong></span></td>
+                <td><span class="athlete-name"><%- include('/partials/athlete_photo', { url: r.photo_at ? `/admin/competitions/${competition.id}/athletes/${r.fighter_id}/photo?v=${encodeURIComponent(r.photo_at)}` : null, name: `${r.first_name} ${r.last_name}`, size: 'sm' }) %><strong><%= tLabel(r.last_name) %>, <%= tLabel(r.first_name) %></strong></span></td>
                 <td><%= tLabel(r.club_name) %></td>
                 <td><%= tLabel(GENDERS[r.gender]) %> · <%= tLabel(r.age_group) %> · <%= tLabel(r.belt_group) %> · <%= tLabel(r.weight_class) %></td>
                 <td class="hint"><%= t('Age {age_at_event} (born {value})', { age_at_event: r.age_at_event, value: (String(r.date_of_birth).slice(0, 4)) }) %><br><%= t('{value} belt', { value: (beltName(r.belt_rank)) }) %><br>
@@ -122,5 +122,5 @@
 </section>
 <% } %>
 
-<% if (poomsaeEntries) { %><%- include('../partials/poomsae_review', { entries: poomsaeEntries }) %><% } %>
-<%- include('../partials/bottom') %>
+<% if (poomsaeEntries) { %><%- include('/partials/poomsae_review', { entries: poomsaeEntries }) %><% } %>
+<%- include('/partials/bottom') %>

@@ -1,4 +1,4 @@
-<%- include('partials/top') %>
+<%- include('/partials/top') %>
 <div class="page-head">
   <div>
     <h1><%= t('My account') %></h1>
@@ -239,7 +239,7 @@
       <div class="settings-body">
         <% if (errors.club) { %><div class="notice error" role="alert"><%= t(errors.club) %></div><% } %>
         <% if (clubName) { %>
-          <p class="club-name"><%- include('partials/club_icon', { clubId: account.club_id, name: clubName, size: 'md' }) %><span><%= t('You coach for {club}.', { club: clubName }) %> <a href="/club/icon"><%= t('Change club icon') %></a></span></p>
+          <p class="club-name"><%- include('/partials/club_icon', { clubId: account.club_id, name: clubName, size: 'md' }) %><span><%= t('You coach for {club}.', { club: clubName }) %> <a href="/club/icon"><%= t('Change club icon') %></a></span></p>
         <% } else { %>
           <p><%= t('You are not in a club yet.') %></p>
         <% } %>
@@ -253,7 +253,7 @@
             <button class="btn secondary" type="submit"><%= t('Withdraw request') %></button>
           </form>
         <% } else if (confirmFirst) { %>
-          <%- include('partials/confirm_first') %>
+          <%- include('/partials/confirm_first') %>
         <% } else { %>
           <% const others = clubs.filter((c) => c.id !== account.club_id); %>
           <% if (others.length === 0) { %>
@@ -304,4 +304,4 @@
     <% } %>
   <% } %>
 </div>
-<%- include('partials/bottom') %>
+<%- include('/partials/bottom') %>

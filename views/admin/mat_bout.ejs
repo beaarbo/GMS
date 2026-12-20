@@ -1,5 +1,5 @@
-<%- include('../partials/top') %>
-<%- include('../partials/comp_nav', { page: 'results' }) %>
+<%- include('/partials/top') %>
+<%- include('/partials/comp_nav', { page: 'results' }) %>
 <div class="page-head">
   <div>
     <h1><%= t('Bout {number}', { number: bout.number }) %></h1>
@@ -31,4 +31,4 @@
     </div>
   <% } %>
 </section>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

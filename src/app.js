@@ -24,6 +24,7 @@ const publicRoutes = require('./routes/public');
 const authRoutes = require('./routes/auth');
 const clubRoutes = require('./routes/club');
 const coachHomeRoutes = require('./routes/coachHome');
+const { cached } = require('./cache');
 const coachRoutes = require('./routes/coach');
 const accountRoutes = require('./routes/account');
 const adminRoutes = require('./routes/admin');
@@ -149,6 +150,10 @@ function createApp({
   app.locals.live = live;
   app.set('views', path.join(__dirname, '..', 'views'));
   app.set('view engine', 'ejs');
+  // Includes are written from the views folder ('/partials/top'), so EJS finds them from
+  // root without checking the disk on every include: a page with a partial per row made
+  // thousands of file checks per render.
+  app.set('view options', { root: app.get('views') });
   // For templates that build HTML in a string: the same escaping as <%= %>.
   app.locals.escapeHtml = require('ejs').escapeXML;
   app.locals.db = db;
@@ -551,7 +556,7 @@ function createApp({
       return version ? `/club-icons/${clubId}?v=${encodeURIComponent(version)}` : null;
     };
     res.locals.siteLogoUrl = () => {
-      const logo = db.prepare('SELECT uploaded_at FROM site_logo WHERE id = 1').get();
+      const logo = cached(db, 'site_logo', () => db.prepare('SELECT uploaded_at FROM site_logo WHERE id = 1').get() || null);
       return logo ? `/site-logo?v=${encodeURIComponent(logo.uploaded_at)}` : null;
     };
     let logoVersions = null;

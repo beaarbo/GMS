@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <% const isAdmin = user.role === 'admin'; %>
 <% if (isAdmin) { %><p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p><% } %>
 <div class="page-head">
@@ -7,7 +7,7 @@
     <p class="sub"><%= isAdmin ? t('Create competitions, open and close registration, and run each one.') : t('The competitions you organise.') %> <a href="/"><%= t('See the public competitions page') %></a></p>
   </div>
   <div class="actions">
-    <%- include('../partials/admin_search', { action: '/admin/competitions', placeholder: 'Search competitions', q }) %>
+    <%- include('/partials/admin_search', { action: '/admin/competitions', placeholder: 'Search competitions', q }) %>
     <% if (isAdmin) { %><a class="btn" href="/admin/competitions/new"><%= t('New competition') %></a><% } %>
   </div>
 </div>
@@ -23,7 +23,7 @@
   <section class="card" id="competition-<%= c.id %>">
     <div class="page-head">
       <div class="title-row">
-        <%- include('../partials/comp_logo', { competition: c, size: 'md' }) %>
+        <%- include('/partials/comp_logo', { competition: c, size: 'md' }) %>
         <div>
           <h2><%= tLabel(c.name) %> <span class="badge <%= c.status %>"><%= tLabel(c.status === 'draft' && c.announced_at ? t('Announced') : statusLabel(c.status)) %></span></h2>
           <p class="sub"><%= t('{value} · {value2} · {venue} · Registration deadline: {value3}', { value: (EVENT_TYPES[c.events]), value2: (eventDatesText(c)), venue: c.venue, value3: (deadlineText(c)) }) %><% if (isRegistrationOpen(c)) { %> (<%= tLabel(timeLeft(c)) %>)<% } %></p>
@@ -104,4 +104,4 @@
     <% } %>
   </section>
 <% } %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

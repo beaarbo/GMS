@@ -1,7 +1,7 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <div class="page-head">
   <div class="title-row">
-    <% if (user.club_id) { %><%- include('../partials/club_icon', { clubId: user.club_id, name: user.club_name, size: 'lg' }) %><% } %>
+    <% if (user.club_id) { %><%- include('/partials/club_icon', { clubId: user.club_id, name: user.club_name, size: 'lg' }) %><% } %>
     <div>
       <h1><%= user.full_name ? t('Welcome, {name}', { name: user.full_name }) : t('Welcome') %></h1>
       <p class="sub"><%= user.club_id ? user.club_name : t('You are not in a club yet.') %></p>
@@ -18,7 +18,7 @@
 <% } %>
 
 <% if (!user.club_id) { %>
-  <%- include('../partials/empty', { message: t('The club or an admin must approve you before you can enter athletes.'), href: '/coach', label: t('Join a club') }) %>
+  <%- include('/partials/empty', { message: t('The club or an admin must approve you before you can enter athletes.'), href: '/coach', label: t('Join a club') }) %>
 <% } else if (athletes) { %>
   <%# The club's athletes at a glance, with what still needs doing. %>
   <section class="card athletes-summary">
@@ -36,10 +36,10 @@
     <a href="/"><%= t('All competitions') %></a>
   </div>
   <% if (competitions.length === 0) { %>
-    <%- include('../partials/empty', { message: t('No competitions are coming up yet. They appear here once the organiser opens registration.') }) %>
+    <%- include('/partials/empty', { message: t('No competitions are coming up yet. They appear here once the organiser opens registration.') }) %>
   <% } else { %>
     <div class="card-grid">
-      <% competitions.forEach((c) => { %><%- include('../partials/competition_card', { c }) %><% }) %>
+      <% competitions.forEach((c) => { %><%- include('/partials/competition_card', { c }) %><% }) %>
     </div>
   <% } %>
 </section>
@@ -52,6 +52,6 @@
   <% if (news.length === 0) { %>
     <div class="card"><p class="empty"><%= t('No news yet.') %></p></div>
   <% } %>
-  <% news.forEach((post) => { %><%- include('../partials/news_card', { post }) %><% }) %>
+  <% news.forEach((post) => { %><%- include('/partials/news_card', { post }) %><% }) %>
 </section>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

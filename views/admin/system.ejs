@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
@@ -53,9 +53,9 @@
   <% if (database) { %><p class="hint"><%= t('Database file:') %> <code><%= database.file %></code></p><% } %>
 </section>
 
-<%- include('../partials/how_page', { points: [
+<%- include('/partials/how_page', { points: [
   'Problem means act now; Check means it works, but needs attention before it fails.',
   'The version is the code running now. After updating the server (tools/update-site.ps1 on a home server), it changes once the site has restarted.',
   'Backups and off-site copies are set up on Backups and Settings; email on the Email page.',
 ] }) %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

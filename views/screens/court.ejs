@@ -13,8 +13,8 @@
 <body class="screen" data-live-events="/screens/<%= competition.id %>/court/<%= day %>/<%= court %>/events">
 <% const side = (item, color) => { const f = item[color]; return f ? { name: f.name, club: f.club, clubId: f.clubId } : { name: tLabel(item[`${color}Placeholder`] || '') || t('To be decided'), club: '' }; }; %>
 <% const category = (item) => (item.kind ? `${t('Poomsae')} · ${item.title}` : item.title || ''); %>
-<% const icon = (s) => (s.clubId ? include('../partials/club_icon', { clubId: s.clubId, name: String(s.club).replace(/^[A-Z]{3} · /, ''), size: 'md' }) : ''); %>
-<% const pics = (list) => (list ? `<span class="screen-photos">${list.map((p) => include('../partials/athlete_photo', { url: p.url, name: p.name, size: 'xl' })).join('')}</span>` : ''); %>
+<% const icon = (s) => (s.clubId ? include('/partials/club_icon', { clubId: s.clubId, name: String(s.club).replace(/^[A-Z]{3} · /, ''), size: 'md' }) : ''); %>
+<% const pics = (list) => (list ? `<span class="screen-photos">${list.map((p) => include('/partials/athlete_photo', { url: p.url, name: p.name, size: 'xl' })).join('')}</span>` : ''); %>
 
 <header class="screen-head">
   <div>

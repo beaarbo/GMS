@@ -28,7 +28,7 @@ const {
   rejectApplication,
   removeCoach,
   deleteClubIcon,
-  hasEntryHistory,
+  entryStatusesByFighter,
   removeFighter,
   updateFighter,
   listPoomsaeEntries,
@@ -67,6 +67,8 @@ function ownFighter(req, id) {
 router.get('/', (req, res) => {
   const { db } = req.app.locals;
   const clubId = req.user.club_id;
+  const statuses = entryStatusesByFighter(db, clubId);
+  const has = (id, list) => list.some((s) => statuses.get(id)?.has(s));
   res.render('club/dashboard', {
     title: 'Athletes',
     fighters: db
@@ -84,7 +86,7 @@ router.get('/', (req, res) => {
       .all(clubId)
       // Edit and Remove are refused while an athlete has an active entry; kept: removing one
       // with past entries archives them (removeFighter).
-      .map((f) => ({ ...f, entered: hasActiveRegistration(db, f.id), kept: hasEntryHistory(db, f.id) })),
+      .map((f) => ({ ...f, entered: has(f.id, ['pending', 'approved']), kept: has(f.id, ['pending', 'approved', 'rejected']) })),
   });
 });
 

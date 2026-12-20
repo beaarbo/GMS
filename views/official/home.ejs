@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <div class="page-head">
   <div>
     <h1><%= t('Competition day') %></h1>
@@ -7,12 +7,12 @@
 </div>
 
 <% if (competitions.length === 0) { %>
-  <%- include('../partials/empty', { message: 'No competitions are ready yet. They appear here once registration closes.' }) %>
+  <%- include('/partials/empty', { message: 'No competitions are ready yet. They appear here once registration closes.' }) %>
 <% } else { %>
   <% competitions.forEach((c) => { const base = `/admin/competitions/${c.id}`; %>
     <section class="card official-comp">
       <div class="title-row">
-        <%- include('../partials/comp_logo', { competition: c, size: 'md' }) %>
+        <%- include('/partials/comp_logo', { competition: c, size: 'md' }) %>
         <div>
           <h2 class="card-title"><%= tLabel(c.name) %></h2>
           <p class="sub"><%= tLabel(eventDatesText(c)) %> · <%= tLabel(c.venue) %></p>
@@ -64,4 +64,4 @@
     </section>
   <% }) %>
 <% } %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

@@ -1,9 +1,9 @@
-<%- include('partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/news"><%= t('News') %></a></p>
 <article class="card medium">
-  <%- include('partials/news_meta', { post }) %>
+  <%- include('/partials/news_meta', { post }) %>
   <h1><%= post.title %></h1>
-  <%- include('partials/news_body', { text: post.body }) %>
+  <%- include('/partials/news_body', { text: post.body }) %>
   <% if (files.length) { %>
     <h2><%= t('Documents') %></h2>
     <ul class="file-list">
@@ -21,4 +21,4 @@
     </div>
   <% } %>
 </article>
-<%- include('partials/bottom') %>
+<%- include('/partials/bottom') %>

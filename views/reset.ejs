@@ -1,4 +1,4 @@
-<%- include('partials/top') %>
+<%- include('/partials/top') %>
 <div class="card narrow">
   <h1><%= t('Choose a new password') %></h1>
   <% if (error) { %><div class="notice error" role="alert"><%= t(error) %></div><% } %>
@@ -11,4 +11,4 @@
     <button class="btn" type="submit"><%= t('Change password') %></button>
   </form>
 </div>
-<%- include('partials/bottom') %>
+<%- include('/partials/bottom') %>

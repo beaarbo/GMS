@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><% if (scope === 'clubs') { %><a href="/admin/clubs"><%= t('Clubs and coaches') %></a><% } else { %><a href="/admin"><%= t('Admin dashboard') %></a><% } %></p>
 <div class="page-head">
   <div>
@@ -6,12 +6,12 @@
     <p class="sub"><%= t('{value} a club (by name, email or country code) or an athlete (by name).', { value: (scope === 'clubs' ? t('Find') : t('Find a competition (by name or venue),')) }) %></p>
   </div>
 </div>
-<section class="card"><%- include('../partials/admin_search', { q, scope, placeholder: scope === 'clubs' ? 'Search clubs and athletes' : undefined }) %></section>
+<section class="card"><%- include('/partials/admin_search', { q, scope, placeholder: scope === 'clubs' ? 'Search clubs and athletes' : undefined }) %></section>
 
 <% if (results) { %>
   <% const none = !results.competitions.length && !results.clubs.length && !results.athletes.length; %>
   <% if (none) { %>
-    <%- include('../partials/empty', { message: 'Nothing matches. Try part of a name.' }) %>
+    <%- include('/partials/empty', { message: 'Nothing matches. Try part of a name.' }) %>
   <% } %>
 
   <% if (results.competitions.length) { %>
@@ -44,7 +44,7 @@
           <tbody>
             <% results.clubs.forEach((club) => { %>
               <tr>
-                <td><a class="club-name" href="/admin/clubs/<%= club.id %>/athletes"><%- include('../partials/club_icon', { clubId: club.id, name: club.name, size: 'sm' }) %><strong><%= tLabel(club.name) %></strong></a><% if (club.country) { %> <span class="badge draft"><%= tLabel(club.country) %></span><% } %></td>
+                <td><a class="club-name" href="/admin/clubs/<%= club.id %>/athletes"><%- include('/partials/club_icon', { clubId: club.id, name: club.name, size: 'sm' }) %><strong><%= tLabel(club.name) %></strong></a><% if (club.country) { %> <span class="badge draft"><%= tLabel(club.country) %></span><% } %></td>
                 <td><%= tLabel(club.athletes) %></td>
               </tr>
             <% }) %>
@@ -79,4 +79,4 @@
     <p class="hint"><%= t('Showing the first {limit} of each. Type more of the name to narrow it down.', { limit: limit }) %></p>
   <% } %>
 <% } %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

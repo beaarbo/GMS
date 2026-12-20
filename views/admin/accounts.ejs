@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/admin"><%= t('Admin dashboard') %></a></p>
 <div class="page-head">
   <div>
@@ -100,7 +100,7 @@
   <p class="sub"><%= t('A shared login for a desk or court, like "Weigh-in station" or "Court 2 mat": an account name and password, no email. Tick what it can do and which competitions; it can\'t approve entries, draw bout lists or change settings.') %></p>
   <form method="post" action="/admin/accounts/officials">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <%- include('../partials/official_fields', { official: { permissions: Object.keys(officialPermissions), allCompetitions: false }, competitions: officialCompetitions, maxCourts: officialCourts, permissionsList: officialPermissions, editing: false }) %>
+    <%- include('/partials/official_fields', { official: { permissions: Object.keys(officialPermissions), allCompetitions: false }, competitions: officialCompetitions, maxCourts: officialCourts, permissionsList: officialPermissions, editing: false }) %>
     <button class="btn" type="submit"><%= t('Add official station') %></button>
   </form>
 </details>
@@ -178,4 +178,4 @@
     </div>
   <% } %>
 </section>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

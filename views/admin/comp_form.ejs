@@ -1,5 +1,5 @@
-<%- include('../partials/top') %>
-<% if (competition.id) { %><%- include('../partials/comp_nav', { page: 'edit' }) %>
+<%- include('/partials/top') %>
+<% if (competition.id) { %><%- include('/partials/comp_nav', { page: 'edit' }) %>
 <% } else { %><p class="breadcrumb"><a href="/admin/competitions"><%= t('Competitions') %></a></p><% } %>
 <% const registration = locals.registration; %>
 <% if (competition.id && registration) { %>
@@ -51,7 +51,7 @@
 <% } %>
 <div class="card medium">
   <h1><%= tLabel(title) %></h1>
-  <%- include('../partials/errors') %>
+  <%- include('/partials/errors') %>
   <% if (locked) { %><div class="notice info"><%= t('Clubs have registered, so the events, first event day and age rule are locked. You can still add or remove later days.') %></div><% } %>
   <% const creating = action === '/admin/competitions'; %>
   <% if (creating && locals.pastCompetitions && pastCompetitions.length > 0) { %>
@@ -107,8 +107,8 @@
     <%# Each event's day, the same choice as Bout list › Draw and schedule, so it can be set while registration is open. %>
     <% if (competition.id && locals.dayOptions && dayOptions.length > 1 && (hasKyorugi(competition) || hasPoomsae(competition))) { %>
       <div class="form-row">
-        <% if (hasKyorugi(competition)) { %><%- include('../partials/event_day', { event: 'kyorugi', id: 'details-k-day', choice: wholeDays.kyorugi }) %><% } %>
-        <% if (hasPoomsae(competition)) { %><%- include('../partials/event_day', { event: 'poomsae', id: 'details-p-day', choice: wholeDays.poomsae }) %><% } %>
+        <% if (hasKyorugi(competition)) { %><%- include('/partials/event_day', { event: 'kyorugi', id: 'details-k-day', choice: wholeDays.kyorugi }) %><% } %>
+        <% if (hasPoomsae(competition)) { %><%- include('/partials/event_day', { event: 'poomsae', id: 'details-p-day', choice: wholeDays.poomsae }) %><% } %>
       </div>
       <p class="hint"><%= t('Which day each event is on, from the days above. The competition page shows it, so families can plan before the draw. Custom means divisions have their own days, set on the Bout list.') %></p>
     <% } %>
@@ -144,7 +144,7 @@
       </div>
       <p class="hint" data-open-for="local"><%= t("Local goes by each club's country, set by an admin on Clubs and coaches. A club with no country can't enter until it's set.") %></p>
       <div data-open-for="schools">
-        <%- include('../partials/school_levels', { levels: competition.school_levels, legend: t('Schools only: which levels can enter') }) %>
+        <%- include('/partials/school_levels', { levels: competition.school_levels, legend: t('Schools only: which levels can enter') }) %>
         <p class="hint"><%= t('An admin marks which clubs are schools, and their levels, on Clubs and coaches.') %></p>
       </div>
       <% if (locals.invites) { %>
@@ -199,7 +199,7 @@
       <label for="map_query"><%= t('Map location') %> <span class="hint"><%= t('(optional)') %></span></label>
       <input id="map_query" name="map_query" maxlength="300" value="<%= competition.map_query || '' %>" placeholder="<%= t('For example: OCBC Arena, 5 Stadium Drive, Singapore') %>">
       <p class="hint"><%= t('Type the address or place name as you would in Google Maps, or paste a full Google Maps link (open the place in Google Maps on a computer and copy the address bar). The competition page shows it on a small map.') %></p>
-      <% if (competition.map_query) { %><%- include('../partials/map', { query: competition.map_query, label: competition.venue }) %><% } %>
+      <% if (competition.map_query) { %><%- include('/partials/map', { query: competition.map_query, label: competition.venue }) %><% } %>
     </div>
     <div class="field">
       <%# Athletes are added with a birth year only, so age is always counted by year (World
@@ -207,7 +207,7 @@
       <p><strong><%= t('How age is calculated:') %></strong> <%= tLabel(competition.age_basis === 'date' ? t('Exact age on the first event day (kept, as this competition already has entries)') : t('Competition year minus birth year, World Taekwondo’s rule')) %></p>
       <% if (locals.ageRanges && ageRanges.length > 0 && competition.event_date) { %>
         <p class="hint"><%= t('Who each age group takes with the first day in {value} (age groups are set on', { value: (competition.event_date.slice(0, 4)) }) %> <a href="/admin/competitions/<%= competition.id %>/setup"><%= t('Age and weight classes') %></a>):</p>
-        <%- include('../partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: [competition.age_basis || 'year'], basis: competition.age_basis || 'year' }) %>
+        <%- include('/partials/born_ranges', { groups: ageRanges, eventDate: competition.event_date, bases: [competition.age_basis || 'year'], basis: competition.age_basis || 'year' }) %>
       <% } %>
     </div>
     </details>
@@ -218,5 +218,5 @@
     </div>
   </form>
 </div>
-<% if (competition.id && locals.organisers) { %><%- include('../partials/organisers', { competition, organisers }) %><% } %>
-<%- include('../partials/bottom') %>
+<% if (competition.id && locals.organisers) { %><%- include('/partials/organisers', { competition, organisers }) %><% } %>
+<%- include('/partials/bottom') %>

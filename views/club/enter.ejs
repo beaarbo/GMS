@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/"><%= t('Competitions') %></a></p>
 <div class="page-head">
   <div>
@@ -250,6 +250,6 @@
   </div>
 <% } %>
 <% pages.forEach((page) => { %>
-  <%- include('../partials/poomsae_page', { page, highlightClubId: user.club_id }) %>
+  <%- include('/partials/poomsae_page', { page, highlightClubId: user.club_id }) %>
 <% }) %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

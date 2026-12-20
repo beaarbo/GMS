@@ -1,9 +1,9 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <% const isAdmin = user.role !== 'official'; %>
-<%- include('../partials/comp_nav', { page: null }) %>
+<%- include('/partials/comp_nav', { page: null }) %>
 <div class="page-head">
   <div class="title-row">
-    <%- include('../partials/athlete_photo', { url: photoUrl, name: `${fighter.first_name} ${fighter.last_name}`, size: 'lg' }) %>
+    <%- include('/partials/athlete_photo', { url: photoUrl, name: `${fighter.first_name} ${fighter.last_name}`, size: 'lg' }) %>
     <div>
       <h1><%= tLabel(fighter.last_name) %> <%= tLabel(fighter.first_name) %></h1>
       <p class="sub"><%= tLabel(fighter.club) %> · <%= tLabel(competition.name) %></p>
@@ -71,4 +71,4 @@
     <div class="actions"><a class="btn secondary" href="/admin/competitions/<%= competition.id %>/results?event=poomsae"><%= t('Poomsae scores') %></a></div>
   </section>
 <% } %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

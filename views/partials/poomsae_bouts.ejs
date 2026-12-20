@@ -66,7 +66,7 @@
               <% JUDGE_COUNTS.forEach((n) => { %><option value="<%= n %>" <%= competition.poomsae_judges === n ? 'selected' : '' %>><%= tLabel(n === 1 ? t('1: enter the final score') : `${n} judges`) %></option><% }) %>
             </select>
           </div>
-          <% if (dayOptions.length > 1) { %><%- include('event_day', { event: 'poomsae', id: 'p-day', choice: wholeDays.poomsae }) %><% } %>
+          <% if (dayOptions.length > 1) { %><%- include('/partials/event_day', { event: 'poomsae', id: 'p-day', choice: wholeDays.poomsae }) %><% } %>
         </div>
         <p class="hint"><%= t('Poomsae shares Court 1 and up with kyorugi{value}. With five or more judges, the highest and lowest scores are dropped.', { value: (hasKyorugi(competition) ? t(': on each court, the event that goes second follows the first, and its bout numbers carry on') : '') }) %><% if (dayOptions.length > 1) { %> <%= t('Poomsae day puts every division on one day, or spreads them across the days; to give a division its own day, use') %> <a href="#poomsae-days"><%= t('Division days') %></a><%= t(', and this then shows Custom.') %><% } %></p>
         <div class="actions"><button class="btn secondary" type="submit"><%= t('Save schedule') %></button></div>
@@ -87,7 +87,7 @@
           <% } %>
         </div>
       <% } %>
-      <%- include('poomsae_days') %>
+      <%- include('/partials/poomsae_days') %>
     </details><% } %>
 
     <% if (ready.length === 0) { %><section class="card"><p class="empty"><%= t('No approved poomsae entries yet.') %></p></section><% } %>
@@ -176,7 +176,7 @@
           </div>
           <% if (d.bouts) { %>
             <% if (hasList && d.court) { %><p class="stats"><span><%= t('Day:') %> <strong><%= tLabel(dayLabel(d.day)) %></strong></span><span><%= t('Court:') %> <strong><%= tLabel(d.court) %></strong></span></p><% } %>
-            <%- include('bracket', { division: d, highlightClubId: null }) %>
+            <%- include('/partials/bracket', { division: d, highlightClubId: null }) %>
           <% } else if (d.pending > 0) { %>
             <p class="empty"><%= t('Approve or reject the pending entries, then draw the bracket.') %></p>
           <% } else if (d.drawProblem) { %>

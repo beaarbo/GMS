@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
 <div class="card narrow">
   <h1><%= t('Photo of {name}', { name: `${fighter.first_name} ${fighter.last_name}` }) %></h1>
@@ -7,7 +7,7 @@
 
   <% const photoUrl = photoAt ? `/club/fighters/${fighter.id}/photo/file?v=${encodeURIComponent(photoAt)}` : null; %>
   <div class="icon-current">
-    <%- include('../partials/athlete_photo', { url: photoUrl, name: `${fighter.first_name} ${fighter.last_name}`, size: 'lg' }) %>
+    <%- include('/partials/athlete_photo', { url: photoUrl, name: `${fighter.first_name} ${fighter.last_name}`, size: 'lg' }) %>
     <span class="hint"><%= photoAt ? t('Current photo') : t('No photo yet. A photo is optional; until there is one, this plain icon is shown.') %></span>
   </div>
 
@@ -31,4 +31,4 @@
     </form>
   <% } %>
 </div>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

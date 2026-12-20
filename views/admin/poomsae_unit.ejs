@@ -1,5 +1,5 @@
-<%- include('../partials/top') %>
-<%- include('../partials/comp_nav', { page: 'results' }) %>
+<%- include('/partials/top') %>
+<%- include('/partials/comp_nav', { page: 'results' }) %>
 <div class="page-head">
   <div>
     <h1><%= tLabel(unit.title) %></h1>
@@ -31,4 +31,4 @@
     <% if (unit.bouts) { unit.bouts.forEach((b) => { %><li><strong><%= t('Bout {number}', { number: b.number }) %></strong> <%= t('· {value} vs {value2}', { value: (b.blue ? b.blue.name : b.bluePlaceholder), value2: (b.red ? b.red.name : b.redPlaceholder) }) %></li><% }) } %>
   </ol>
 </section>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

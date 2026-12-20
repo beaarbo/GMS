@@ -33,7 +33,7 @@
   <p class="mat-progress"><%= t('{done} of {total} done', { done: done, total: total }) %></p>
 
   <section class="card mat-now">
-    <% const panel = (p) => include('../partials/poomsae_performance', { p, competition, back: back(), POOMSAE_PENALTIES, WARNINGS_TO_DISQUALIFY }); %>
+    <% const panel = (p) => include('/partials/poomsae_performance', { p, competition, back: back(), POOMSAE_PENALTIES, WARNINGS_TO_DISQUALIFY }); %>
     <% const judgeLink = `/admin/competitions/${competition.id}/poomsae/judge/${day}/${court}/1`; %>
     <% if (now && now.kind === 'perform') { %>
       <h2><%= tLabel(now.name) %> <span class="hint"><%= t('· {place} of {of} · {title}', { place: now.place, of: now.of, title: now.title }) %></span></h2>
@@ -160,13 +160,13 @@
     </div>
   </section>
 </div>
-<div class="mat-how"><%- include('../partials/how_page', { points: [
+<div class="mat-how"><%- include('/partials/how_page', { points: [
   'Judges send a World Taekwondo sheet for each poomsae; the score saves, and a bout is decided, once every sheet is in. The court screen updates at once.',
   'Penalties and warnings can be given before or after the sheets are in; the score is worked out again. Two warnings disqualify.',
   'Ties go to presentation (technical skills in freestyle), then the total with every judge\'s marks, then a re-performance.',
   'A score can be changed until the division\'s bracket is drawn.',
   'A bracket result can only be undone while the next bout has no result.',
 ] }) %></div>
-<%- include('../partials/session_warning') %>
+<%- include('/partials/session_warning') %>
 </body>
 </html>

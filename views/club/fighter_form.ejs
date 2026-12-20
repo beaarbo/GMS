@@ -1,8 +1,8 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="<%= locals.home || '/club' %>"><%= locals.homeLabel || t('Athletes') %></a></p>
 <div class="card narrow">
   <h1><%= t(title) %></h1>
-  <%- include('../partials/errors') %>
+  <%- include('/partials/errors') %>
   <form method="post" action="<%= action %>"<%- locals.withFiles ? ' enctype="multipart/form-data"' : '' %>>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <% if (locals.back) { %><input type="hidden" name="back" value="<%= back %>"><% } %>
@@ -70,4 +70,4 @@
     </div>
   </form>
 </div>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

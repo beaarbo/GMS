@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <div class="card narrow">
   <h1><%= t('Join a club') %></h1>
   <% const pending = application && application.status === 'pending'; %>
@@ -23,7 +23,7 @@
       <div class="notice info" role="status"><%= t('You were removed from {club}. You can apply to a club again below.', { club: application.club_name }) %></div>
     <% } %>
     <% if (confirmFirst) { %>
-      <%- include('../partials/confirm_first') %>
+      <%- include('/partials/confirm_first') %>
     <% } else if (clubs.length === 0) { %>
       <p class="empty"><%= t('No clubs have been created yet. Please check back once the organiser has added yours.') %></p>
     <% } else { %>
@@ -42,4 +42,4 @@
     <% } %>
   <% } %>
 </div>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

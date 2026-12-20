@@ -1,5 +1,5 @@
-<%- include('../partials/top') %>
-<%- include('../partials/comp_nav', { page: 'bouts' }) %>
+<%- include('/partials/top') %>
+<%- include('/partials/comp_nav', { page: 'bouts' }) %>
 <div class="page-head">
   <div>
     <h1><%= t('Bout list') %></h1>
@@ -7,7 +7,7 @@
   </div>
 </div>
 
-<% if (bothEvents) { %><nav class="card programme-nav" aria-label="<%= t('Bout list by event') %>"><%- include('../partials/event_tabs', { page: 'bouts' }) %></nav><% } %>
+<% if (bothEvents) { %><nav class="card programme-nav" aria-label="<%= t('Bout list by event') %>"><%- include('/partials/event_tabs', { page: 'bouts' }) %></nav><% } %>
 
 <%# Both events tab: one Draw and schedule card for both events. The Kyorugi and Poomsae tabs keep their own, with Redraw. %>
 <% const showBoth = bothEvents && !event; %>
@@ -48,7 +48,7 @@
     <h3><%= t('Kyorugi') %></h3>
     <div class="form-row">
       <div class="field"><label for="both-courts"><%= t('Courts') %></label><input id="both-courts" name="courts" type="number" min="1" max="20" value="<%= competition.bout_courts %>" required></div>
-      <% if (dayCount > 1) { %><%- include('../partials/event_day', { event: 'kyorugi', id: 'both-k-day', choice: wholeDays.kyorugi }) %><% } %>
+      <% if (dayCount > 1) { %><%- include('/partials/event_day', { event: 'kyorugi', id: 'both-k-day', choice: wholeDays.kyorugi }) %><% } %>
     </div>
     <h3><%= t('Poomsae') %></h3>
     <div class="form-row">
@@ -59,7 +59,7 @@
           <% JUDGE_COUNTS.forEach((n) => { %><option value="<%= n %>" <%= competition.poomsae_judges === n ? 'selected' : '' %>><%= tLabel(n === 1 ? t('1: enter the final score') : `${n} judges`) %></option><% }) %>
         </select>
       </div>
-      <% if (dayCount > 1) { %><%- include('../partials/event_day', { event: 'poomsae', id: 'both-p-day', choice: wholeDays.poomsae }) %><% } %>
+      <% if (dayCount > 1) { %><%- include('/partials/event_day', { event: 'poomsae', id: 'both-p-day', choice: wholeDays.poomsae }) %><% } %>
     </div>
     <p class="hint"><%= t('Both events share Court 1 and up. On each court, the event that goes second follows the first, and its bout numbers carry on. Draw both events draws what isn\'t drawn yet: the kyorugi bout list (same-club athletes in opposite halves) and every ready poomsae performance list and bracket. To redraw, use the Kyorugi or Poomsae tab.') %><% if (dayCount > 1) { %> <%= t('Each event\'s day puts all its divisions on that day; to give divisions their own days, use the Division days cards further down (kyorugi once drawn), and the choice here then shows Custom.') %><% } %></p>
     <div class="actions">
@@ -67,8 +67,8 @@
       <button class="btn<%= toDraw ? ' secondary' : '' %>" name="action" value="save" type="submit"><%= t('Save schedule') %></button>
     </div>
   </form>
-  <%- include('../partials/kyorugi_days') %>
-  <% if (competition.status === 'closed') { %><%- include('../partials/poomsae_days') %><% } %>
+  <%- include('/partials/kyorugi_days') %>
+  <% if (competition.status === 'closed') { %><%- include('/partials/poomsae_days') %><% } %>
 </details>
 <% } %>
 
@@ -153,7 +153,7 @@
             <option value="free"<%= competition.court_mode === 'free' ? ' selected' : '' %>><%= t('As courts free up') %></option>
           </select>
         </div>
-        <% if (dayCount > 1) { %><%- include('../partials/event_day', { event: 'kyorugi', id: 'k-day', choice: wholeDays.kyorugi }) %><% } %>
+        <% if (dayCount > 1) { %><%- include('/partials/event_day', { event: 'kyorugi', id: 'k-day', choice: wholeDays.kyorugi }) %><% } %>
       </div>
       <p class="hint"><%= t('As courts free up: bouts wait in one running order per day, numbered from 1, and each court\'s mat loads the next by scanning its TA sheet or tapping Load next ready bout.') %></p>
       <p class="hint"><% if (dayCount > 1) { %><%= t('Kyorugi day: spread the divisions across the competition\'s {dayCount} days, or put them all on one.', { dayCount: dayCount }) %><% if (divisions.length > 0) { %> <%= t('To give a division its own day, use') %> <a href="#division-days"><%= t('Division days') %></a><%= t('; this then shows Custom.') %><% } else { %> <%= t('Once drawn, each division\'s day can be changed in Division days.') %><% } %><% } else { %><%= t('Bouts are all on the competition\'s one day.') %><% } %> <%= t('To change the days,') %> <a href="/admin/competitions/<%= competition.id %>/edit"><%= t('edit the competition') %></a>.</p>
@@ -168,7 +168,7 @@
         <% } %>
       </div>
     </form>
-    <%- include('../partials/kyorugi_days') %>
+    <%- include('/partials/kyorugi_days') %>
   </details>
 <% } %>
 
@@ -215,7 +215,7 @@
       </p>
       </div>
     </summary>
-    <%- include('../partials/bracket', { division, highlightClubId: null }) %>
+    <%- include('/partials/bracket', { division, highlightClubId: null }) %>
     <details class="division-edit">
       <summary><%= t('Change this division') %></summary>
       <% if (divisionHasResults) { %>
@@ -263,5 +263,5 @@
 </section>
 <% } %>
 
-<% if (poomsae && event !== 'kyorugi') { %><%- include('../partials/poomsae_bouts', { poomsae }) %><% } %>
-<%- include('../partials/bottom') %>
+<% if (poomsae && event !== 'kyorugi') { %><%- include('/partials/poomsae_bouts', { poomsae }) %><% } %>
+<%- include('/partials/bottom') %>

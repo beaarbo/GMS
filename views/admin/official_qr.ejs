@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <div class="qr-page">
   <p class="breadcrumb"><a href="/admin/accounts/officials/<%= official.id %>"><%= t('Back to {value}', { value: (official.account_name || official.full_name) }) %></a></p>
   <div class="notice info"><%= t('This QR is shown only now. Print it, or scan it from this screen, before leaving the page. Anyone holding it can log in as this station, so keep the card at the station.') %></div>
@@ -16,4 +16,4 @@
     <p class="hint"><%= t('Scan with the phone\'s camera to log in.') %></p>
   </section>
 </div>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

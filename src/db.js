@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
+const { watchWrites } = require('./cache');
 const { DEFAULT_POOMSAE_AGE_GROUPS, defaultDesignated } = require('./poomsae');
 
 const SCHEMA = `
@@ -1427,9 +1428,26 @@ function migrateOrganiserRole(db) {
 }
 
 // Safe on old databases: only tables that don't exist yet are created.
+// Indexes for the lookups pages make by competition, athlete, club and day. Made after the
+// migrations, since some columns come from them; IF NOT EXISTS makes this a no-op once built.
+const INDEXES = `
+CREATE INDEX IF NOT EXISTS idx_registrations_fighter ON registrations(fighter_id);
+CREATE INDEX IF NOT EXISTS idx_bout_calls_day ON bout_calls(competition_id, day);
+CREATE INDEX IF NOT EXISTS idx_age_groups_competition ON age_groups(competition_id);
+CREATE INDEX IF NOT EXISTS idx_belt_groups_competition ON belt_groups(competition_id);
+CREATE INDEX IF NOT EXISTS idx_weight_classes_competition ON weight_classes(competition_id);
+CREATE INDEX IF NOT EXISTS idx_poomsae_age_groups_competition ON poomsae_age_groups(competition_id);
+CREATE INDEX IF NOT EXISTS idx_competition_photos ON competition_photos(competition_id);
+CREATE INDEX IF NOT EXISTS idx_users_club ON users(club_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_club_applications_club ON club_applications(club_id, status);
+CREATE INDEX IF NOT EXISTS idx_fighters_club_name ON fighters(club_id, last_name, first_name);
+`;
+
 function initialise(db) {
   db.exec(SCHEMA);
   migrate(db);
+  db.exec(INDEXES);
 }
 
 function openDb(file) {
@@ -1442,6 +1460,8 @@ function openDb(file) {
   // A write that meets another waits up to 5 s instead of failing at once.
   db.pragma('busy_timeout = 5000');
   db.pragma('foreign_keys = ON');
+  // Counts writes, so cache.js can keep rarely changing reads between them.
+  watchWrites(db);
   initialise(db);
   return db;
 }

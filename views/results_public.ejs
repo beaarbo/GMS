@@ -1,4 +1,4 @@
-<%- include('partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/competitions/<%= competition.id %>"><%= competition.name %></a></p>
 <div class="page-head">
   <div>
@@ -7,11 +7,11 @@
   </div>
 </div>
 
-<%- include('partials/programme_nav') %>
+<%- include('/partials/programme_nav') %>
 
 <% if (staff) { %><div class="notice info"><%= t("You see every decided division. Visitors and coaches see only what you've published.") %></div><% } %>
 
-<%- include('partials/medals', { medals: { table }, highlightClubId, medalHint: t('Kyorugi and poomsae together. In a bracket, both losing semifinalists get bronze; ranked poomsae gives 1st, 2nd and 3rd, shared on equal scores.') }) %>
+<%- include('/partials/medals', { medals: { table }, highlightClubId, medalHint: t('Kyorugi and poomsae together. In a bracket, both losing semifinalists get bronze; ranked poomsae gives 1st, 2nd and 3rd, shared on equal scores.') }) %>
 
 <% ['Kyorugi', 'Poomsae'].forEach((event) => { const list = divisions.filter((d) => d.event === event); %>
   <% if (list.length > 0) { %>
@@ -35,4 +35,4 @@
     </section>
   <% } %>
 <% }) %>
-<%- include('partials/bottom') %>
+<%- include('/partials/bottom') %>

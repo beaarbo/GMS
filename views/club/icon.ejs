@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
 <div class="card narrow">
   <h1><%= t('Club icon') %></h1>
@@ -6,7 +6,7 @@
   <% if (error) { %><div class="notice error" role="alert"><%= t(error) %></div><% } %>
 
   <div class="icon-current">
-    <%- include('../partials/club_icon', { clubId: user.club_id, name: user.club_name, size: 'lg' }) %>
+    <%- include('/partials/club_icon', { clubId: user.club_id, name: user.club_name, size: 'lg' }) %>
     <span class="hint"><%= hasIcon ? t('Current icon') : t("No icon yet, so the club's initials are shown.") %></span>
   </div>
 
@@ -30,4 +30,4 @@
     </form>
   <% } %>
 </div>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

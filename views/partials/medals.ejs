@@ -12,7 +12,7 @@
         <tbody>
           <% medals.table.forEach((row) => { %>
             <tr<%- ownClub && ownClub === row.clubId ? ' class="own-row"' : '' %>>
-              <td><span class="club-name"><%- include('club_icon', { clubId: row.clubId, name: row.club, size: 'sm' }) %><strong><%= row.club %></strong></span></td>
+              <td><span class="club-name"><%- include('/partials/club_icon', { clubId: row.clubId, name: row.club, size: 'sm' }) %><strong><%= row.club %></strong></span></td>
               <td class="medal-count"><%= row.gold %></td>
               <td class="medal-count"><%= row.silver %></td>
               <td class="medal-count"><%= row.bronze %></td>

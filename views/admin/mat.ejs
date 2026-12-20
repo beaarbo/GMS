@@ -33,7 +33,7 @@
   <section class="card mat-now">
     <% if (now) { %>
       <h2><%= t('Bout {number}', { number: now.number }) %> <span class="hint">· <%= tLabel(now.title) %></span></h2>
-      <% if (taReady.has(now.id)) { %><%- include('../partials/ta_print', { bout: taReady.get(now.id) }) %><% } %>
+      <% if (taReady.has(now.id)) { %><%- include('/partials/ta_print', { bout: taReady.get(now.id) }) %><% } %>
       <p class="sub"><%= t('Tap the winner. They move into their next bout.') %></p>
       <form method="post" action="/admin/competitions/<%= competition.id %>/results/<%= now.id %>" class="mat-choices">
         <%- back(now.id) %>
@@ -109,12 +109,12 @@
     </section>
   </div>
 </main>
-<div class="mat-how"><%- include('../partials/how_page', { points: [
+<div class="mat-how"><%- include('/partials/how_page', { points: [
   'Tap the winner. They move into their next bout, and the court screen updates at once.',
   'How the bout was won and the score are optional: choose them first, then tap the winner.',
   'A result can only be undone while the next bout has no result.',
   'Walkovers from the weigh-in can\'t be changed here: undo the weigh-in instead.',
 ] }) %></div>
-<%- include('../partials/session_warning') %>
+<%- include('/partials/session_warning') %>
 </body>
 </html>

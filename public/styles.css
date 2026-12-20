@@ -1125,6 +1125,10 @@ html.screen-page { font-size: clamp(16px, 1.15vw, 30px); }
 .tick-box { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 2px solid var(--line-strong); border-radius: 6px; font-size: 1.25rem; font-weight: 700; line-height: 1; }
 .tick.ticked { border-color: var(--ok); color: var(--ok); font-weight: 600; }
 .tick.ticked .tick-box { background: var(--ok-fill); border-color: var(--ok-fill); color: #fff; }
+/* While a weigh-in step is sent in the background (public/app.js stayInPlace): the tick has
+   already flipped, so it stays clear; any other step greys its row until the answer comes. */
+.tick:disabled { cursor: progress; }
+[data-stay-forms] [aria-busy="true"] { opacity: 0.55; transition: opacity 0.15s; }
 /* Athletes › Upload documents and photos. */
 .batch-drop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-4); border: 2px dashed var(--line-strong); border-radius: var(--radius); cursor: pointer; }
 .batch-drop.dragging { border-color: var(--chung); background: var(--chung-soft); }

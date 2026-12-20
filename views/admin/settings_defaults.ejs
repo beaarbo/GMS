@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/admin/settings"><%= t('Settings') %></a></p>
 <div class="page-head">
   <div>
@@ -7,7 +7,7 @@
   </div>
 </div>
 
-<%- include('../partials/errors') %>
+<%- include('/partials/errors') %>
 
 <form method="post" action="/admin/settings/defaults">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -54,13 +54,13 @@
   <section class="card">
     <h2><%= t('Kyorugi age groups and weight classes') %></h2>
     <p class="sub"><%= t('Pick a World Taekwondo category for each row, or Custom to type your own. List limits in increasing order.') %> <strong>-45</strong> <%= t('means up to and including 45 kg, and') %> <strong>+78</strong> <%= t('is the open class above 78 kg. To remove a row, set it to Custom and clear its fields.') %></p>
-    <%- include('../partials/kyorugi_age_rows', { rows: ageRows }) %>
+    <%- include('/partials/kyorugi_age_rows', { rows: ageRows }) %>
   </section>
 
   <section class="card">
     <h2><%= t('Poomsae age groups') %></h2>
     <p class="sub"><%= t('Each group covers ages from its minimum to its maximum. A pair or team goes by its oldest athlete. World Taekwondo uses different groups for individuals, for pairs and teams, and for freestyle; an event with no groups of its own uses the individual ones. Clear a row\'s fields to remove it.') %></p>
-    <%- include('../partials/poomsae_age_rows', { rows: poomsaeRows }) %>
+    <%- include('/partials/poomsae_age_rows', { rows: poomsaeRows }) %>
   </section>
 
   <div class="actions">
@@ -68,4 +68,4 @@
     <a class="btn secondary" href="/admin/settings"><%= t('Cancel') %></a>
   </div>
 </form>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

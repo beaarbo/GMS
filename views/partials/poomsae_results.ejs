@@ -129,5 +129,5 @@
       <% } %>
     </section>
   <% }) %>
-  <% if (decided.length > 0) { %><%- include('medals', { medals: poomsaeMedals, medalTitle: 'Poomsae medal standings', medalHint: 'Ranked divisions give 1st, 2nd and 3rd, shared on equal scores. In a bracket, each losing semifinalist gets bronze.' }) %><% } %>
+  <% if (decided.length > 0) { %><%- include('/partials/medals', { medals: poomsaeMedals, medalTitle: 'Poomsae medal standings', medalHint: 'Ranked divisions give 1st, 2nd and 3rd, shared on equal scores. In a bracket, each losing semifinalist gets bronze.' }) %><% } %>
 </section>

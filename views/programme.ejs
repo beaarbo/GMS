@@ -1,4 +1,4 @@
-<%- include('partials/top') %>
+<%- include('/partials/top') %>
 <% const pdfQuery = new URLSearchParams(Object.entries({ event: filters.event, club: filters.clubId ? 'mine' : null }).filter(([, v]) => v)).toString(); %>
 <% const clearSearch = `/competitions/${competition.id}/bouts${filters.event ? `?event=${filters.event}` : ''}`; %>
 <p class="breadcrumb"><a href="/competitions/<%= competition.id %>"><%= competition.name %></a></p>
@@ -15,7 +15,7 @@
   <% } %>
 </div>
 
-<%- include('partials/programme_nav') %>
+<%- include('/partials/programme_nav') %>
 
 <% if (answers && answers.length > 0) { %>
   <%# A search: the answer first (next bout and court), their divisions below. %>
@@ -73,7 +73,7 @@
 <% } %>
 
 <% if (parts.length === 0) { %>
-  <% if (!competitors) { %><%- include('partials/empty', filters.q ? { message: t('No one called "{q}" is on the published bout list.', { q: filters.q }), href: clearSearch, label: t('Show everyone') } : { message: t('Nothing is published for these filters yet.'), href: `/competitions/${competition.id}/bouts`, label: t('Show everything') }) %><% } %>
+  <% if (!competitors) { %><%- include('/partials/empty', filters.q ? { message: t('No one called "{q}" is on the published bout list.', { q: filters.q }), href: clearSearch, label: t('Show everyone') } : { message: t('Nothing is published for these filters yet.'), href: `/competitions/${competition.id}/bouts`, label: t('Show everything') }) %><% } %>
 <% } else { %>
   <% const days = [...new Set(parts.map((p) => p.dayLabel || ''))]; %>
   <% if (!competitors && !answers) { %>
@@ -101,10 +101,10 @@
 
   <% parts.forEach((p) => { %>
     <% if (p.kind === 'kyorugi') { %>
-      <%- include('partials/kyorugi_division', { division: p, highlightClubId, anchor: p.anchor }) %>
+      <%- include('/partials/kyorugi_division', { division: p, highlightClubId, anchor: p.anchor }) %>
     <% } else { %>
-      <%- include('partials/poomsae_page', { page: p, highlightClubId, anchor: p.anchor }) %>
+      <%- include('/partials/poomsae_page', { page: p, highlightClubId, anchor: p.anchor }) %>
     <% } %>
   <% }) %>
 <% } %>
-<%- include('partials/bottom') %>
+<%- include('/partials/bottom') %>

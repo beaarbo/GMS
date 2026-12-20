@@ -1,4 +1,4 @@
-<%- include('partials/top') %>
+<%- include('/partials/top') %>
 <div class="page-head">
   <div>
     <h1><%= t('News') %></h1>
@@ -16,5 +16,5 @@
   <div class="card"><p class="empty"><%= t('No news yet. Check back soon.') %></p></div>
 <% } %>
 
-<% posts.forEach((post) => { %><%- include('partials/news_card', { post }) %><% }) %>
-<%- include('partials/bottom') %>
+<% posts.forEach((post) => { %><%- include('/partials/news_card', { post }) %><% }) %>
+<%- include('/partials/bottom') %>

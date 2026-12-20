@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="<%= listPath %>"><%= user.role === 'admin' ? t('Accounts') : t('Station logins') %></a></p>
 <div class="page-head">
   <div>
@@ -11,7 +11,7 @@
   <h2><%= t('Account') %></h2>
   <form method="post" action="/admin/accounts/officials/<%= official.id %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <%- include('../partials/official_fields', { official, competitions, maxCourts, permissionsList, editing: true }) %>
+    <%- include('/partials/official_fields', { official, competitions, maxCourts, permissionsList, editing: true }) %>
     <div class="actions">
       <button class="btn" type="submit"><%= t('Save') %></button>
       <a class="btn secondary" href="<%= listPath %>"><%= t('Cancel') %></a>
@@ -40,4 +40,4 @@
     <% } %>
   </div>
 </section>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

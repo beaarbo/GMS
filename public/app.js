@@ -1231,6 +1231,30 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
     setTimeout(() => item.remove(), 6000);
   };
 
+  // Optimistic UI: a tick ([data-optimistic-tick], the weigh-in's inspection) shows its new
+  // state as soon as it's tapped; the answer's fresh copy of the page then confirms it, or
+  // puts the real state back with the server's message. Returns how to undo the flip.
+  const flipTick = (form) => {
+    const button = form.querySelector('button.tick');
+    const input = form.querySelector('input[name="inspected"]');
+    if (!button || !input) return () => {};
+    const before = { value: input.value, html: button.innerHTML, pressed: button.getAttribute('aria-pressed'), label: button.getAttribute('aria-label') };
+    const on = input.value === '1';
+    button.classList.toggle('ticked', on);
+    button.setAttribute('aria-pressed', String(on));
+    button.setAttribute('aria-label', on ? form.dataset.labelOn : form.dataset.labelOff);
+    const [box, text] = button.querySelectorAll('span');
+    if (box) box.textContent = on ? '✓' : '';
+    if (text) text.textContent = on ? form.dataset.textOn : form.dataset.textOff;
+    return () => {
+      input.value = before.value;
+      button.innerHTML = before.html;
+      button.classList.toggle('ticked', !on);
+      button.setAttribute('aria-pressed', before.pressed);
+      button.setAttribute('aria-label', before.label);
+    };
+  };
+
   document.addEventListener('submit', async (event) => {
     const form = event.target;
     if (event.defaultPrevented || !form.closest('[data-stay-forms]') || form.method.toLowerCase() !== 'post' || form.target || form.matches('[data-print-pdf]')) return;
@@ -1239,6 +1263,10 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
     // The button pressed says what to do (Check, Keep, Move, Disqualify...).
     if (event.submitter && event.submitter.name) body.append(event.submitter.name, event.submitter.value);
     form.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    const undoFlip = form.matches('[data-optimistic-tick]') ? flipTick(form) : null;
+    // Any other step greys its row until the answer comes, so a tap is seen at once.
+    const row = undoFlip ? null : form.closest('tr, li');
+    if (row) row.setAttribute('aria-busy', 'true');
     stay.busy += 1;
     try {
       // The attribute, not form.action: these forms have a button named "action", which hides it.
@@ -1258,8 +1286,11 @@ document.querySelectorAll('[data-score-sheet]').forEach((sheet) => {
       page.querySelectorAll('main > .notice').forEach(say);
       document.dispatchEvent(new CustomEvent('live:updated'));
     } catch (error) {
+      // Sent the plain way instead: with the form as it was, not as the flip left it.
+      if (undoFlip) undoFlip();
       form.submit();
     } finally {
+      if (row) row.removeAttribute('aria-busy');
       stay.busy -= 1;
       form.querySelectorAll('button').forEach((button) => { button.disabled = false; });
     }

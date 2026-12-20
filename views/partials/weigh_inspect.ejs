@@ -1,7 +1,8 @@
-<%# The inspection tick, apart from the weigh-in result: one tap ticks it, another clears it. Needs r, action, canEdit, kept. %>
+<%# The inspection tick, apart from the weigh-in result: one tap ticks it, another clears it. With JavaScript the tick shows at once
+     (data-optimistic-tick, public/app.js stayInPlace) and the server's answer confirms it. Needs r, action, canEdit, kept. %>
 <% const name = `${r.first_name} ${r.last_name}`; %>
 <% if (canEdit) { %>
-  <form method="post" action="<%= action %>/inspection"<%- r.inspected_at ? ` data-confirm="Clear the inspection of ${escapeHtml(name)}?"` : '' %>>
+  <form method="post" action="<%= action %>/inspection"<%- r.inspected_at ? ` data-confirm="Clear the inspection of ${escapeHtml(name)}?"` : '' %> data-optimistic-tick data-text-on="<%= t('Inspected') %>" data-text-off="<%= t('Inspect') %>" data-label-on="<%= t('{name} passed inspection. Clear it', { name }) %>" data-label-off="<%= t('Mark {name} as inspected', { name }) %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>"><%- kept %>
     <input type="hidden" name="inspected" value="<%= r.inspected_at ? '0' : '1' %>">
     <button class="tick<%= r.inspected_at ? ' ticked' : '' %>" type="submit" aria-pressed="<%= r.inspected_at ? 'true' : 'false' %>" aria-label="<%= r.inspected_at ? t('{name} passed inspection. Clear it', { name }) : t('Mark {name} as inspected', { name }) %>">

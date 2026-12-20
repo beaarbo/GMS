@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <p class="breadcrumb"><a href="/club"><%= t('Athletes') %></a></p>
 <div class="page-head">
   <div>
@@ -12,7 +12,7 @@
 
 <% const documentAccept = { any: 'image/jpeg,image/png,image/webp,application/pdf', images: 'image/jpeg,image/png,image/webp', pdf: 'application/pdf' }[site.documentTypes]; %>
 <% if (fighters.length === 0) { %>
-  <%- include('../partials/empty', { message: t('Add your athletes first. Their documents and photos come after.'), href: '/club/fighters/new', label: t('Add athlete') }) %>
+  <%- include('/partials/empty', { message: t('Add your athletes first. Their documents and photos come after.'), href: '/club/fighters/new', label: t('Add athlete') }) %>
 <% } else { %>
   <form method="post" action="/club/fighters/upload" enctype="multipart/form-data" class="batch-upload" data-batch-upload data-max-files="<%= maxFiles %>" data-max-bytes="<%= maxBytes %>"
     data-text-who="<%= t('Who {file} belongs to') %>" data-text-choose="<%= t('Choose the athlete…') %>" data-text-leave="<%= t('Leave out') %>"
@@ -72,4 +72,4 @@
     </section>
   </form>
 <% } %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

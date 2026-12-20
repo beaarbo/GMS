@@ -1,6 +1,7 @@
 // Site settings an admin changes on the Settings page, stored as text in
 // site_settings. Anything never saved keeps its default, so a new site behaves
 // as before. Secrets (email keys, the session secret) stay environment variables.
+const { cached } = require('./cache');
 const { DEFAULT_AGE_GROUPS, validateSetup, DEFAULT_BELT_GROUPS } = require('./divisions');
 const { DEFAULT_POOMSAE_AGE_GROUPS, validatePoomsaeAgeGroups, POOMSAE_FORMATS, JUDGE_COUNTS, MAX_CUT } = require('./poomsae');
 
@@ -105,7 +106,7 @@ const int = (text) => (text === '' || text === null || text === undefined ? null
 // Every setting, typed, with defaults filled in.
 function loadSettings(db) {
   const raw = { ...DEFAULTS };
-  db.prepare('SELECT key, value FROM site_settings').all().forEach((row) => {
+  cached(db, 'site_settings', () => db.prepare('SELECT key, value FROM site_settings').all()).forEach((row) => {
     if (row.key in raw) raw[row.key] = row.value;
   });
   return {

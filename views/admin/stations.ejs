@@ -1,4 +1,4 @@
-<%- include('../partials/top') %>
+<%- include('/partials/top') %>
 <%# An organiser's station logins: the officials' accounts made only for competitions they run. %>
 <div class="page-head">
   <div>
@@ -42,9 +42,9 @@
     <h2><%= t('Add a station login') %></h2>
     <form method="post" action="/admin/accounts/officials">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <%- include('../partials/official_fields', { official: { permissions: Object.keys(permissionsList), allCompetitions: false }, competitions, maxCourts, permissionsList, editing: false }) %>
+      <%- include('/partials/official_fields', { official: { permissions: Object.keys(permissionsList), allCompetitions: false }, competitions, maxCourts, permissionsList, editing: false }) %>
       <button class="btn" type="submit"><%= t('Add official station') %></button>
     </form>
   </section>
 <% } %>
-<%- include('../partials/bottom') %>
+<%- include('/partials/bottom') %>

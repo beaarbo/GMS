@@ -7,7 +7,7 @@
 <% const entered = e ? e.pending + e.approved + e.rejected : 0; %>
 <article class="card">
   <div class="title-row">
-    <%- include('comp_logo', { competition: c, size: 'md' }) %>
+    <%- include('/partials/comp_logo', { competition: c, size: 'md' }) %>
     <span class="badge <%= cardOpen ? 'open' : 'closed' %>"><%= c.finished ? t('Finished') : cardOpen ? `${t('Open')} · ${timeLeft(c)}` : c.status === 'draft' ? t('Registration opens soon') : t('Registration closed') %></span>
   </div>
   <h3 class="card-title"><a class="title-link" href="/competitions/<%= c.id %>"><%= c.name %></a></h3>
