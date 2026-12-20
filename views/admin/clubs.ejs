@@ -46,6 +46,22 @@
   <% } %>
 </section>
 
+<% if (waitingForLogin.length > 0) { %>
+  <section class="card" id="send-logins">
+    <h2><%= t('Clubs waiting for their login') %></h2>
+    <p><%= waitingForLogin.length === 1 ? t('1 club has no club account yet:') : t('{n} clubs have no club account yet:', { n: waitingForLogin.length }) %> <%= waitingForLogin.slice(0, 8).map((c) => c.name).join(', ') %><%= waitingForLogin.length > 8 ? t(' and {n} more', { n: waitingForLogin.length - 8 }) : '' %>.</p>
+    <% if (mailReady) { %>
+      <form method="post" action="/admin/clubs/send-logins" data-confirm="<%= t('Email a login to each of these clubs now?') %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn" type="submit"><%= t('Send logins') %></button>
+      </form>
+      <p class="hint"><%= t('Each club gets its own account, which logs in with the affiliate email, and a one-time password by email. It must choose its own password when it first logs in.') %></p>
+    <% } else { %>
+      <p class="hint"><%= t('Logins are sent by email, so set up email first:') %> <a href="/admin/email"><%= t('Email') %></a></p>
+    <% } %>
+  </section>
+<% } %>
+
 <section class="card">
   <h2><%= t('Add a club') %></h2>
   <form method="post" action="/admin/clubs" enctype="multipart/form-data">
@@ -79,6 +95,7 @@
     <p class="hint"><%= t('Creating the club also makes its own account, named like “Acme Admin 1”, which logs in with the affiliate email. Its one-time password is emailed there, and it must choose its own when it first logs in. The account enters the club’s athletes and approves the coaches who apply to join. The WhatsApp number (with its country code) is only shown to admins. The country’s three-letter code (SGP, MAS…) shows beside the club’s athletes on bout lists and results.') %></p>
     <button class="btn" type="submit"><%= t('Create club') %></button>
   </form>
+  <p class="hint"><%= t('Adding many clubs?') %> <a href="/admin/clubs/import"><%= t('Import them from a spreadsheet') %></a></p>
 </section>
 
 <% if (clubs.length === 0) { %>

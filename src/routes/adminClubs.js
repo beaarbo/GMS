@@ -6,6 +6,7 @@ const { clean, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_E
 const { COUNTRY_OPTIONS, readCountry } = require('../countries');
 const { readSchoolLevels, schoolLevelsText } = require('../entryRule');
 const { detectIconType } = require('../documents');
+const { MAX_CLUB_ROWS, ImportError, readRows, previewClubImport, clubTemplateXlsx, clubTemplateCsv, CLUB_COLUMNS } = require('../clubImport');
 
 const router = express.Router();
 router.use(requireRole('admin'));
@@ -64,6 +65,8 @@ router.get('/', (req, res) => {
     .all();
   res.render('admin/clubs', {
     title: 'Clubs and coaches',
+    waitingForLogin: clubsWaitingForLogin(db),
+    mailReady: req.app.locals.notify.mailer.configured,
     countries: COUNTRY_OPTIONS,
     applications: db
       .prepare(
@@ -100,6 +103,155 @@ router.post('/', wrap(async (req, res) => {
   req.logActivity('club.created', `Created club ${values.name}${values.country ? ` (${values.country})` : ''}`);
   req.flash('success', req.t('{name} created. Coaches can now apply to join it.', { name: (values.name) }));
   await openClubAccount(req, clubId);
+  return res.redirect('/admin/clubs');
+}));
+
+// ---- Importing many clubs from a spreadsheet (src/clubImport.js) ----
+
+// Club names and emails already in use, so the import can skip or refuse them.
+function clubsInUse(db) {
+  return {
+    names: db.prepare('SELECT name FROM clubs').all().map((c) => c.name),
+    emails: [
+      ...db.prepare('SELECT email FROM users WHERE email IS NOT NULL').all().map((u) => u.email),
+      ...db.prepare("SELECT affiliate_email FROM clubs WHERE affiliate_email != ''").all().map((c) => c.affiliate_email),
+    ],
+  };
+}
+
+// Clubs with an affiliate email but no club account yet: imported without sending logins,
+// or made before club accounts. Each gets its account and login from Send logins.
+function clubsWaitingForLogin(db) {
+  return db.prepare(
+    `SELECT c.id, c.name, c.affiliate_email FROM clubs c
+     WHERE c.affiliate_email != '' AND NOT EXISTS (SELECT 1 FROM users u WHERE u.club_admin = 1 AND u.club_id = c.id)
+     ORDER BY c.name`
+  ).all();
+}
+
+// Makes each club's account and emails its one-time password. Only with email set up: a
+// password nobody receives is no use. Returns { sent, failed } club names.
+async function sendClubLogins(req, clubs) {
+  const { db, notify } = req.app.locals;
+  const sent = [];
+  const failed = [];
+  for (const club of clubs) {
+    if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(club.affiliate_email)) {
+      failed.push(club.name);
+      continue;
+    }
+    const account = await createClubAdmin(db, club.id);
+    if (!account) { failed.push(club.name); continue; }
+    await sendClubAccountInvite(notify, { email: club.affiliate_email, name: account.name, club: club.name, password: account.password });
+    sent.push(club.name);
+  }
+  if (sent.length > 0) req.logActivity('club.account_created', `Sent club account logins to ${sent.length} club${sent.length === 1 ? '' : 's'}: ${sent.join(', ')}`);
+  return { sent, failed };
+}
+
+function loginsSent(req, n) {
+  return n === 1
+    ? req.t('Login emailed to 1 club. It must choose its own password when it first logs in.')
+    : req.t('Logins emailed to {n} clubs. Each must choose its own password when it first logs in.', { n });
+}
+
+function clubImportPage(req, res, status = 200, error = null) {
+  return res.status(status).render('admin/clubs_import', { title: 'Import clubs', error, maxRows: MAX_CLUB_ROWS, columns: CLUB_COLUMNS });
+}
+
+router.get('/import', (req, res) => clubImportPage(req, res));
+
+router.get('/import/template.xlsx', wrap(async (req, res) => {
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="club-import-template.xlsx"');
+  res.send(await clubTemplateXlsx());
+}));
+
+router.get('/import/template.csv', (req, res) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="club-import-template.csv"');
+  res.send(clubTemplateCsv());
+});
+
+// Step 1: read the sheet and show what would be imported. Nothing is saved yet.
+router.post('/import', wrap(async (req, res) => {
+  if (req.uploadError) return clubImportPage(req, res, 400, req.uploadError);
+  if (!req.file) return clubImportPage(req, res, 400, 'Choose an .xlsx or .csv file to upload.');
+  let preview;
+  try {
+    preview = previewClubImport(await readRows(req.file.buffer), { existing: clubsInUse(req.app.locals.db) });
+  } catch (error) {
+    if (error instanceof ImportError) return clubImportPage(req, res, 400, error.message);
+    throw error;
+  }
+  return res.render('admin/clubs_import_preview', {
+    title: 'Check the import',
+    entries: preview.entries,
+    readyCount: preview.ready.length,
+    readyJson: JSON.stringify(preview.ready),
+    mailReady: req.app.locals.notify.mailer.configured,
+    schoolLevelsText,
+  });
+}));
+
+// Step 2: save the clubs the admin confirmed. They come back from the browser, so they go
+// through the same checks again, against the clubs on the site now.
+router.post('/import/confirm', wrap(async (req, res) => {
+  const { db } = req.app.locals;
+  let submitted;
+  try {
+    submitted = JSON.parse(req.body.rows || '[]');
+  } catch {
+    submitted = null;
+  }
+  if (!Array.isArray(submitted) || submitted.length === 0 || submitted.length > MAX_CLUB_ROWS) {
+    req.flash('error', 'Nothing was imported. Upload the sheet again.');
+    return res.redirect('/admin/clubs/import');
+  }
+  const text = (v) => (typeof v === 'string' ? v : '');
+  const rows = [
+    CLUB_COLUMNS.map((c) => c.title),
+    ...submitted.map((c) => (c && typeof c === 'object' ? [text(c.name), text(c.country), text(c.affiliate_email), text(c.whatsapp), text(c.school_levels)] : [])),
+  ];
+  let ready;
+  try {
+    ({ ready } = previewClubImport(rows, { existing: clubsInUse(db) }));
+  } catch {
+    ready = [];
+  }
+  if (ready.length === 0) {
+    req.flash('error', 'No clubs were imported. They are already on the site, or the rows were not valid.');
+    return res.redirect('/admin/clubs');
+  }
+  const made = [];
+  db.transaction(() => ready.forEach((club) => made.push({ id: createClub(db, club), name: club.name, affiliate_email: club.affiliate_email })))();
+  const plural = (n) => `${n} club${n === 1 ? '' : 's'}`;
+  req.logActivity('club.imported', `Imported ${plural(made.length)} from a spreadsheet: ${made.map((c) => c.name).join(', ')}`);
+  const skipped = submitted.length - made.length;
+  req.flash('success', (made.length === 1 ? req.t('1 club imported.') : req.t('{n} clubs imported.', { n: made.length }))
+    + (skipped > 0 ? ` ${req.t('{n} skipped because they were already on the site or not valid.', { n: skipped })}` : ''));
+
+  const sendNow = req.body.send_logins === '1' && req.app.locals.notify.mailer.configured;
+  if (sendNow) {
+    const { sent, failed } = await sendClubLogins(req, made);
+    if (sent.length > 0) req.flash('success', loginsSent(req, sent.length));
+    if (failed.length > 0) req.flash('error', req.t('No login could be made for: {names}.', { names: failed.join(', ') }));
+  } else {
+    req.flash('info', 'Their club accounts are made when you send their logins: use Send logins below when you are ready.');
+  }
+  return res.redirect('/admin/clubs');
+}));
+
+// Every club still waiting for its login gets its account and an email.
+router.post('/send-logins', wrap(async (req, res) => {
+  if (!req.app.locals.notify.mailer.configured) {
+    req.flash('error', 'Set up email first: logins are sent by email.');
+    return res.redirect('/admin/clubs');
+  }
+  const { sent, failed } = await sendClubLogins(req, clubsWaitingForLogin(req.app.locals.db));
+  if (sent.length > 0) req.flash('success', loginsSent(req, sent.length));
+  if (failed.length > 0) req.flash('error', req.t('No login could be made for: {names}.', { names: failed.join(', ') }));
+  if (sent.length === 0 && failed.length === 0) req.flash('info', 'No clubs are waiting for their login.');
   return res.redirect('/admin/clubs');
 }));
 

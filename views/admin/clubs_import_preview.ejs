@@ -1,0 +1,69 @@
+<%- include('/partials/top') %>
+<p class="breadcrumb"><a href="/admin/clubs/import"><%= t('Import clubs') %></a></p>
+<div class="page-head">
+  <div>
+    <h1><%= t('Check the import') %></h1>
+    <p class="sub"><%= t('Nothing has been saved yet.') %></p>
+  </div>
+</div>
+
+<% const problems = entries.filter((e) => e.errors.length > 0).length; %>
+<% const duplicates = entries.filter((e) => e.duplicate).length; %>
+<section class="card">
+  <% if (readyCount > 0) { %>
+    <div class="notice info">
+      <%= readyCount === 1 ? t('1 club will be added.') : t('{n} clubs will be added.', { n: readyCount }) %>
+      <% if (problems > 0) { %><%= problems === 1 ? t('1 row has problems and will be skipped.') : t('{n} rows have problems and will be skipped.', { n: problems }) %><% } %>
+      <% if (duplicates > 0) { %><%= t('{n} already on the site and will be skipped.', { n: duplicates }) %><% } %>
+    </div>
+    <form method="post" action="/admin/clubs/import/confirm">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="rows" value="<%= readyJson %>">
+      <% if (mailReady) { %>
+        <label class="check"><input type="checkbox" name="send_logins" value="1"> <%= t('Email each club its login now') %></label>
+        <p class="hint"><%= t('Each club gets its own account, which logs in with the affiliate email. Leave this unticked to send the logins later with Send logins on Clubs and coaches.') %></p>
+      <% } else { %>
+        <p class="hint"><%= t("Email isn't set up, so no logins are sent yet. Each club gets its account when you send logins from Clubs and coaches, once email is working.") %></p>
+      <% } %>
+      <div class="actions">
+        <button class="btn" type="submit"><%= readyCount === 1 ? t('Import 1 club') : t('Import {n} clubs', { n: readyCount }) %></button>
+        <a class="btn secondary" href="/admin/clubs/import"><%= t('Upload a different file') %></a>
+      </div>
+    </form>
+  <% } else { %>
+    <div class="notice error" role="alert"><%= t('No rows can be imported. Fix the problems below in your sheet and upload it again.') %></div>
+    <div class="actions"><a class="btn" href="/admin/clubs/import"><%= t('Upload again') %></a></div>
+  <% } %>
+</section>
+
+<section class="card">
+  <h2><%= t('Rows in the sheet') %></h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th class="num"><%= t('Row') %></th><th><%= t('Club name') %></th><th><%= t('Country') %></th><th><%= t('Affiliate email') %></th><th><%= t('WhatsApp') %></th><th><%= t('School levels') %></th><th><%= t('Status') %></th></tr></thead>
+      <tbody>
+        <% entries.forEach((e) => { const c = e.club; %>
+          <tr>
+            <td class="num"><%= e.row %></td>
+            <td><strong><%= c.name || '?' %></strong></td>
+            <td><%= c.country || e.shown.country %></td>
+            <td><%= c.affiliate_email %></td>
+            <td class="nowrap"><%= c.whatsapp || e.shown.whatsapp %></td>
+            <td><%= c.school_levels ? schoolLevelsText(c.school_levels, t) : e.shown.school_levels %></td>
+            <td>
+              <% if (e.errors.length > 0) { %>
+                <span class="badge rejected"><%= t('Skipped') %></span>
+                <% e.errors.forEach((message) => { %><div class="hint"><%= t(message) %></div><% }) %>
+              <% } else if (e.duplicate) { %>
+                <span class="badge closed"><%= t('Already on the site') %></span>
+              <% } else { %>
+                <span class="badge approved"><%= t('Ready') %></span>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('/partials/bottom') %>

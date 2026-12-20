@@ -36,4 +36,16 @@ function readCountry(value) {
   return COUNTRIES[code] ? code : '';
 }
 
-module.exports = { COUNTRY_OPTIONS, readCountry };
+// A spreadsheet's country: the three-letter code or the country's name, in any case.
+// Blank gives '' (no country); anything else not known gives null.
+function countryCode(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return '';
+  const code = readCountry(text);
+  if (code) return code;
+  const name = text.toLowerCase().replace(/['’]/g, '');
+  const match = Object.entries(COUNTRIES).find(([, n]) => n.toLowerCase().replace(/['’]/g, '') === name);
+  return match ? match[0] : null;
+}
+
+module.exports = { COUNTRY_OPTIONS, readCountry, countryCode };
