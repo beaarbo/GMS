@@ -89,6 +89,16 @@ test('My club on the bout list lists only the coach\'s own competitors, kyorugi 
   assert.doesNotMatch(found, /<h2>Running order<\/h2>/);
   assert.doesNotMatch((await request(app).get(`/competitions/${id}/bouts?q=nobody`)).text, /id="answers"/);
 
+  // Either name order finds both events, though kyorugi shows "Lee Ana" and poomsae "Ana Lee".
+  for (const q of ['Ana Lee', 'Lee Ana', 'lee, ana']) {
+    const both = (await request(app).get(`/competitions/${id}/bouts?q=${encodeURIComponent(q)}`)).text;
+    const list = both.slice(both.indexOf('id="answers"'), both.indexOf('</ul>', both.indexOf('id="answers"')));
+    assert.match(list, /Lee Ana<\/strong>/, `${q}: kyorugi`);
+    assert.match(list, /Ana Lee<\/strong>/, `${q}: poomsae`);
+    assert.doesNotMatch(list, /Dee/, `${q}: nobody else`);
+  }
+  assert.doesNotMatch((await request(app).get(`/competitions/${id}/bouts?q=${encodeURIComponent('Ana Nobody')}`)).text, /id="answers"/, 'every word must match');
+
   // With initials only, a visitor can't find (or be shown) the full name.
   saveSettings(db, { public_names: 'initials' });
   app.locals.live.notify(id);

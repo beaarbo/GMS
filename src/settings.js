@@ -215,13 +215,17 @@ function shortenNames(value) {
 }
 
 // Whether a page's data shows an athlete (an object with a club beside its name, as
-// shortenNames finds them) whose name or club contains text, ignoring case. Run it on
-// the data after forVisitor, so a search only ever matches what's shown.
+// shortenNames finds them) whose name and club contain every word of text, in any order
+// (kyorugi shows "Tan Ethan", poomsae "Ethan Tan"), ignoring case. Run it on the data
+// after forVisitor, so a search only ever matches what's shown.
 function namesMatch(value, text) {
   if (Array.isArray(value)) return value.some((item) => namesMatch(item, text));
   if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return false;
-  if (typeof value.name === 'string' && 'club' in value
-    && `${value.name} ${value.club || ''}`.toLowerCase().includes(text)) return true;
+  if (typeof value.name === 'string' && 'club' in value) {
+    const shown = `${value.name} ${value.club || ''}`.toLowerCase();
+    const words = text.split(/[\s,]+/).filter(Boolean);
+    if (words.length > 0 && words.every((word) => shown.includes(word))) return true;
+  }
   return Object.values(value).some((item) => namesMatch(item, text));
 }
 
