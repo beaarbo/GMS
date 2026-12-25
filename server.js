@@ -4,6 +4,7 @@ const { openDb } = require('./src/db');
 const { createApp } = require('./src/app');
 const { createMailer } = require('./src/mailer');
 const { createPush } = require('./src/push');
+const { domainTakesMail } = require('./src/emailCheck');
 const { ensureAdmin, cleanUpDocuments, cleanUpOldAthletes, cleanUpActivityLog } = require('./src/services');
 const { sendDeadlineReminders, sendClubAccountReminders } = require('./src/notifications');
 const { sendOffsite, offsiteConfig, encryptionKey } = require('./src/offsite');
@@ -172,7 +173,10 @@ async function main() {
     process.exit(1);
   }, 500);
 
-  createApp({ db, sessionSecret, production, mailer, push, publicUrl, backups, trustProxy, restart }).listen(port, () => {
+  createApp({
+    db, sessionSecret, production, mailer, push, publicUrl, backups, trustProxy, restart,
+    domainTakesMail: production ? (domain) => domainTakesMail(domain) : undefined,
+  }).listen(port, () => {
     console.log(`Game Management System running on http://localhost:${port}`);
   });
 }

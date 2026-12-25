@@ -160,7 +160,7 @@ function sendOrganiserInvite(ctx, { email, name, competition, password, invitedB
 
 // A club's own account, made by an admin: its one-time password, sent to the club's
 // affiliate email alone. It must choose its own password when it first logs in.
-// Resolves true once sent.
+// Resolves false when it couldn't be sent, like the other invites.
 function sendClubAccountInvite(ctx, { email, name, club, password }) {
   const site = loadSettings(ctx.db).siteName;
   return sendEach(ctx, [personByEmail(ctx.db, email)], (t) => ({

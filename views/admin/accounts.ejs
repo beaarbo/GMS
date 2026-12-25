@@ -129,7 +129,7 @@
                   <% if (a.type === 'admin') { %><span class="badge open"><%= tLabel(a.owner ? t('Main admin') : t('Admin')) %></span><% if (a.must_change_password) { %><span class="badge pending"><%= t('Hasn\'t logged in yet') %></span><% } %>
                   <% } else if (a.type === 'organiser') { %><span class="badge open"><%= t('Organiser') %></span><% if (a.must_change_password) { %><span class="badge pending"><%= t('Hasn\'t logged in yet') %></span><% } %>
                   <% } else if (a.type === 'official') { %><span class="badge open"><%= t('Official') %></span><% if (a.expired) { %><span class="badge rejected" title="<%= t('Its competitions have ended. Add one still to come under Edit to renew it.') %>"><%= t('Expired') %></span><% } %>
-                  <% } else if (a.type === 'coach') { %><span class="badge approved"><%= t('Coach') %></span>
+                  <% } else if (a.type === 'coach') { %><span class="badge approved"><%= t('Coach') %></span><% if (a.must_change_password && !a.last_login_at) { %><span class="badge pending"><%= t('Hasn\'t logged in yet') %></span><% } %>
                   <% } else if (a.type === 'pending') { %><span class="badge pending"><%= t('Awaiting approval') %></span>
                   <% } else { %><span class="badge draft"><%= t('No club') %></span><% } %><% if (a.email_unconfirmed) { %> <span class="badge pending"><%= t('Email not confirmed') %></span><% } %>
                 </div>

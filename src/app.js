@@ -133,6 +133,9 @@ function createApp({
   mailer = createMailer({ production }),
   // Phone notifications (src/push.js); off unless the VAPID keys are given.
   push = createPush(),
+  // Whether a domain takes email (src/emailCheck.js). server.js gives the real look-up in
+  // production; without it (tests, development) every domain passes.
+  domainTakesMail = async () => true,
   publicUrl = 'http://localhost:3000',
   // { dir, keep }: where backups go and how many to keep. No dir, no backups.
   backups = { dir: null },
@@ -145,6 +148,7 @@ function createApp({
   const app = express();
   app.locals.backups = backups;
   app.locals.restart = restart;
+  app.locals.domainTakesMail = domainTakesMail;
   app.locals.production = production;
   const live = createLiveUpdates();
   app.locals.live = live;

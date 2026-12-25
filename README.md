@@ -102,6 +102,8 @@ The site emails people about:
 
 If a message fails to send, the error is logged and the page carries on. To find out why emails aren't arriving, open **Email** in the admin menu: it shows the current settings (never the password) and sends a test email, showing the mail server's answer and what to change. For Gmail, use an App Password rather than your normal password, with `SMTP_HOST=smtp.gmail.com` and `SMTP_PORT=587`.
 
+Wherever an account gets an email (sign-up, My account, admins, organisers, coaches, clubs and the club import), the address is checked first: a misspelt provider is refused with a suggestion ("Did you mean ana@gmail.com?"), and so is a domain that doesn't exist or takes no email. Only the part after the @ is looked up, and if the look-up fails the address is let through. This can't spot a wrong name at a real domain: coaches who sign up prove theirs with the link, and **Accounts** shows **Hasn't logged in yet** for invited admins, organisers and club accounts. If an invite can't be sent, the page says so.
+
 ## Registration deadlines
 
 Each competition has a deadline date and closing time, set by the admin and shown to coaches with the time left. Registration closes by itself when the time passes, using the server's time zone (`TZ`). To reopen it, edit the competition to set a later deadline, then click **Reopen registration**.

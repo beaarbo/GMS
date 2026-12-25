@@ -2,7 +2,7 @@
 const express = require('express');
 const { createClub, createClubAdmin, resetClubAdminPassword, saveClubIcon, approveApplication, rejectApplication, removeCoach, setUserEmail, hasActiveRegistration, hasEntryHistory, updateFighter, removeFighter } = require('../services');
 const { notifyApplicationApproved, notifyApplicationRejected, notifyCoachRemoved, sendClubAccountInvite } = require('../notifications');
-const { clean, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_ERROR, consentGiven } = require('./helpers');
+const { clean, emailError, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_ERROR, consentGiven } = require('./helpers');
 const { COUNTRY_OPTIONS, readCountry } = require('../countries');
 const { readSchoolLevels, schoolLevelsText } = require('../entryRule');
 const { detectIconType } = require('../documents');
@@ -19,8 +19,7 @@ function readClub(body, { requireContact = true } = {}) {
   const values = { name: clean(body.name), country: readCountry(body.country), affiliate_email: email, whatsapp: readWhatsapp(whatsappText) || '', school_levels: readSchoolLevels(body.school_levels) };
   const errors = [];
   if (!values.name) errors.push('Enter a club name.');
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Enter a valid affiliate email.');
-  else if (!email && requireContact) errors.push("Enter the club's affiliate email. The club's own account logs in with it.");
+  if (!email && requireContact) errors.push("Enter the club's affiliate email. The club's own account logs in with it.");
   if (whatsappText && !values.whatsapp) errors.push('Enter the WhatsApp number with its country code, for example +65 9123 4567.');
   else if (!whatsappText && requireContact) errors.push("Enter the club's WhatsApp number.");
   return { values, errors };
@@ -44,11 +43,15 @@ async function openClubAccount(req, clubId, email = null) {
   await deliverPassword(req, { email: login, name: account.name, club: club.name, password: account.password });
 }
 
+// The accounts exist, so what's left is sending each a password again.
+const loginsNotSent = (req, clubs) => req.t('The club account was made, but its login email didn\'t send for: {names}. Check the address and the Email page, then use Send a new password.', { names: clubs.join(', ') });
+
 async function deliverPassword(req, { email, name, club, password }) {
   const { notify } = req.app.locals;
   if (notify.mailer.configured) {
-    await sendClubAccountInvite(notify, { email, name, club, password });
-    req.flash('success', req.t('{name} logs in with {email}. Its one-time password was emailed there; it must choose its own when it first logs in.', { name: (name), email: (email) }));
+    const sent = await sendClubAccountInvite(notify, { email, name, club, password });
+    if (sent === false) req.flash('error', loginsNotSent(req, [club]));
+    else req.flash('success', req.t('{name} logs in with {email}. Its one-time password was emailed there; it must choose its own when it first logs in.', { name: (name), email: (email) }));
   } else {
     req.flash('success', req.t('{name} logs in with {email} and the one-time password {password}. Email isn\'t set up, so pass it on yourself; it isn\'t shown again. It must choose its own password when it first logs in.', { name: (name), email: (email), password: (password) }));
   }
@@ -89,6 +92,8 @@ router.get('/', (req, res) => {
 router.post('/', wrap(async (req, res) => {
   const { db } = req.app.locals;
   const { values, errors } = readClub(req.body);
+  const badEmail = values.affiliate_email && await emailError(req, values.affiliate_email, 'Enter a valid affiliate email.');
+  if (badEmail) errors.push(badEmail);
   if (nameTaken(db, values.name)) errors.push('A club with this name already exists.');
   if (emailTaken(db, values.affiliate_email)) errors.push('That affiliate email already has an account on the site. Use another email for the club account.');
   if (req.uploadError) errors.push(req.uploadError);
@@ -130,11 +135,13 @@ function clubsWaitingForLogin(db) {
 }
 
 // Makes each club's account and emails its one-time password. Only with email set up: a
-// password nobody receives is no use. Returns { sent, failed } club names.
+// password nobody receives is no use. Returns { sent, failed, unsent } club names; unsent
+// ones have their account, but the email didn't go.
 async function sendClubLogins(req, clubs) {
   const { db, notify } = req.app.locals;
   const sent = [];
   const failed = [];
+  const unsent = [];
   for (const club of clubs) {
     if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(club.affiliate_email)) {
       failed.push(club.name);
@@ -142,17 +149,24 @@ async function sendClubLogins(req, clubs) {
     }
     const account = await createClubAdmin(db, club.id);
     if (!account) { failed.push(club.name); continue; }
-    await sendClubAccountInvite(notify, { email: club.affiliate_email, name: account.name, club: club.name, password: account.password });
-    sent.push(club.name);
+    const emailed = await sendClubAccountInvite(notify, { email: club.affiliate_email, name: account.name, club: club.name, password: account.password });
+    (emailed === false ? unsent : sent).push(club.name);
   }
   if (sent.length > 0) req.logActivity('club.account_created', `Sent club account logins to ${sent.length} club${sent.length === 1 ? '' : 's'}: ${sent.join(', ')}`);
-  return { sent, failed };
+  if (unsent.length > 0) req.logActivity('club.account_created', `Created club accounts whose login email didn't send: ${unsent.join(', ')}`);
+  return { sent, failed, unsent };
 }
 
 function loginsSent(req, n) {
   return n === 1
     ? req.t('Login emailed to 1 club. It must choose its own password when it first logs in.')
     : req.t('Logins emailed to {n} clubs. Each must choose its own password when it first logs in.', { n });
+}
+
+// The emails among these that can't work, each with what's wrong.
+async function badEmails(req, emails) {
+  const checked = await Promise.all(emails.map(async (email) => [email, await emailError(req, email)]));
+  return new Map(checked.filter(([, problem]) => problem));
 }
 
 function clubImportPage(req, res, status = 200, error = null) {
@@ -184,6 +198,9 @@ router.post('/import', wrap(async (req, res) => {
     if (error instanceof ImportError) return clubImportPage(req, res, 400, error.message);
     throw error;
   }
+  const bad = await badEmails(req, preview.ready.map((c) => c.affiliate_email));
+  preview.entries.filter((e) => !e.duplicate && bad.has(e.club.affiliate_email)).forEach((e) => e.errors.push(bad.get(e.club.affiliate_email)));
+  preview.ready = preview.ready.filter((c) => !bad.has(c.affiliate_email));
   return res.render('admin/clubs_import_preview', {
     title: 'Check the import',
     entries: preview.entries,
@@ -213,9 +230,12 @@ router.post('/import/confirm', wrap(async (req, res) => {
     CLUB_COLUMNS.map((c) => c.title),
     ...submitted.map((c) => (c && typeof c === 'object' ? [text(c.name), text(c.country), text(c.affiliate_email), text(c.whatsapp), text(c.school_levels)] : [])),
   ];
+  // Looked up first, so nothing waits between checking for clubs already here and saving.
+  const bad = await badEmails(req, rows.slice(1).map((row) => clean(row[2], 254).toLowerCase()));
   let ready;
   try {
     ({ ready } = previewClubImport(rows, { existing: clubsInUse(db) }));
+    ready = ready.filter((c) => !bad.has(c.affiliate_email));
   } catch {
     ready = [];
   }
@@ -233,9 +253,10 @@ router.post('/import/confirm', wrap(async (req, res) => {
 
   const sendNow = req.body.send_logins === '1' && req.app.locals.notify.mailer.configured;
   if (sendNow) {
-    const { sent, failed } = await sendClubLogins(req, made);
+    const { sent, failed, unsent } = await sendClubLogins(req, made);
     if (sent.length > 0) req.flash('success', loginsSent(req, sent.length));
     if (failed.length > 0) req.flash('error', req.t('No login could be made for: {names}.', { names: failed.join(', ') }));
+    if (unsent.length > 0) req.flash('error', loginsNotSent(req, unsent));
   } else {
     req.flash('info', 'Their club accounts are made when you send their logins: use Send logins below when you are ready.');
   }
@@ -248,10 +269,11 @@ router.post('/send-logins', wrap(async (req, res) => {
     req.flash('error', 'Set up email first: logins are sent by email.');
     return res.redirect('/admin/clubs');
   }
-  const { sent, failed } = await sendClubLogins(req, clubsWaitingForLogin(req.app.locals.db));
+  const { sent, failed, unsent } = await sendClubLogins(req, clubsWaitingForLogin(req.app.locals.db));
   if (sent.length > 0) req.flash('success', loginsSent(req, sent.length));
   if (failed.length > 0) req.flash('error', req.t('No login could be made for: {names}.', { names: failed.join(', ') }));
-  if (sent.length === 0 && failed.length === 0) req.flash('info', 'No clubs are waiting for their login.');
+  if (unsent.length > 0) req.flash('error', loginsNotSent(req, unsent));
+  if (sent.length === 0 && failed.length === 0 && unsent.length === 0) req.flash('info', 'No clubs are waiting for their login.');
   return res.redirect('/admin/clubs');
 }));
 
@@ -262,6 +284,9 @@ router.post('/:id(\\d+)', wrap(async (req, res) => {
   if (!club) return notFound(res);
   // A club made before affiliate emails may stay without them; once it has them, they stay.
   const { values, errors } = readClub(req.body, { requireContact: Boolean(club.affiliate_email) });
+  const badEmail = values.affiliate_email && values.affiliate_email !== club.affiliate_email
+    && await emailError(req, values.affiliate_email, 'Enter a valid affiliate email.');
+  if (badEmail) errors.push(badEmail);
   // The club's main account logs in with the affiliate email; any others keep their own.
   const main = club.affiliate_email ? db.prepare('SELECT id FROM users WHERE club_admin = 1 AND club_id = ? AND email = ?').get(id, club.affiliate_email) : null;
   const hasAccount = Boolean(db.prepare('SELECT 1 FROM users WHERE club_admin = 1 AND club_id = ?').get(id));
@@ -297,7 +322,8 @@ router.post('/:id(\\d+)/accounts', wrap(async (req, res) => {
   const club = db.prepare('SELECT * FROM clubs WHERE id = ?').get(Number(req.params.id));
   if (!club) return notFound(res);
   const email = clean(req.body.email, 254).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) req.flash('error', 'Enter a valid email for the new club account.');
+  const badEmail = await emailError(req, email, 'Enter a valid email for the new club account.');
+  if (badEmail) req.flash('error', badEmail);
   else if (emailTaken(db, email)) req.flash('error', 'That email already has an account on the site. Use another email for the club account.');
   else await openClubAccount(req, club.id, email);
   return res.redirect('/admin/clubs');

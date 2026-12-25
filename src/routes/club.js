@@ -47,7 +47,7 @@ const { documentLabel, documentTypeFor, acceptedDocument, acceptedDocumentText, 
 const { sheet, sendXlsx } = require('../exports');
 const { writeBoutListPdf } = require('../boutlistPdf');
 const bcrypt = require('bcryptjs');
-const { clean, toArray, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_ERROR, consentGiven, passwordCheckLimiter } = require('./helpers');
+const { clean, emailError, toArray, requireRole, notFound, wrap, readWhatsapp, readFighter, CONSENT_ERROR, consentGiven, passwordCheckLimiter } = require('./helpers');
 const { COLUMNS, MAX_IMPORT_ROWS, ImportError, readRows, previewImport, duplicateKey, templateXlsx, templateCsv } = require('../athleteImport');
 
 const router = express.Router();
@@ -196,9 +196,10 @@ router.post('/details', clubAdminOnly, passwordCheckLimiter, wrap(async (req, re
   const email = clean(req.body.affiliate_email, 254).toLowerCase();
   const whatsapp = readWhatsapp(req.body.whatsapp);
   const fail = (message) => { req.flash('error', message); return res.redirect(back); };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Enter a valid affiliate email.');
   if (!whatsapp) return fail('Enter the WhatsApp number with its country code, for example +65 9123 4567.');
   const emailChanged = email !== club.affiliate_email;
+  const badEmail = emailChanged && await emailError(req, email, 'Enter a valid affiliate email.');
+  if (badEmail) return fail(badEmail);
   if (emailChanged) {
     const main = db.prepare('SELECT id FROM users WHERE club_admin = 1 AND club_id = ? AND email = ?').get(club.id, club.affiliate_email);
     // It moves the main account's login, so only that account (with its password) may.

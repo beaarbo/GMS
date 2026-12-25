@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
 const { applyToClub, deleteCoachAccount, setUserEmail, PASSWORD_COST } = require('../services');
 const { notifyAdminsOfApplication, notifyAccountChange, sendEmailConfirmation, notifyAccountDeleted, personByEmail, EMAIL_KINDS } = require('../notifications');
 const { newSecret, verifyCode, otpauthUrl, groupSecret, newRecoveryCodes, hashRecoveryCode } = require('../totp');
-const { clean, passwordError, wrap, homeFor, mustConfirmEmail, passwordCheckLimiter } = require('./helpers');
+const { clean, emailError, passwordError, wrap, homeFor, mustConfirmEmail, passwordCheckLimiter } = require('./helpers');
 const { listSessions, endSessions, deviceText, createEmailConfirmation } = require('../logins');
 
 const router = express.Router();
@@ -89,8 +89,9 @@ router.post(
     const { db, notify } = req.app.locals;
     const email = clean(req.body.email).toLowerCase();
     const values = { email };
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return render(req, res, 400, { email: 'Enter a valid email address.' }, values);
     if (email === req.user.email.toLowerCase()) return render(req, res, 400, { email: 'That is already your email.' }, values);
+    const badEmail = await emailError(req, email);
+    if (badEmail) return render(req, res, 400, { email: badEmail }, values);
     if (db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(email, req.user.id)) {
       return render(req, res, 400, { email: 'An account with this email already exists.' }, values);
     }

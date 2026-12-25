@@ -4,7 +4,7 @@ const rateLimit = require('express-rate-limit');
 const { officialExpired, createCoachAccount, createPasswordReset, findPasswordReset, completePasswordReset, PASSWORD_COST, loginQrUser, stationPath } = require('../services');
 const { sendPasswordReset, sendEmailConfirmation, notifyNewDevice, notifyAccountExists } = require('../notifications');
 const { logActivity } = require('../activity');
-const { clean, wrap, homeFor, afterLogin, passwordError } = require('./helpers');
+const { clean, wrap, emailError, homeFor, afterLogin, passwordError } = require('./helpers');
 const { codeStep, hashRecoveryCode } = require('../totp');
 const {
   attemptKey, takeAttempt, forgiveAttempt, clearAttempts, isBackground,
@@ -279,7 +279,8 @@ router.post(
     const errors = [];
     if (!values.full_name) errors.push('Enter your full name.');
     if (!values.phone) errors.push('Enter a contact number.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.push('Enter a valid email address.');
+    const badEmail = await emailError(req, values.email);
+    if (badEmail) errors.push(badEmail);
     const weak = passwordError(password, [values.full_name, values.email]);
     if (weak) errors.push(weak);
     const taken = Boolean(db.prepare('SELECT 1 FROM users WHERE email = ?').get(values.email));

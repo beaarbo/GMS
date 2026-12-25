@@ -3009,5 +3009,10 @@
   "WhatsApp number needs its country code, for example +65 9123 4567.": "WhatsApp 号码需要包含国家代码，例如 +65 9123 4567。",
   "School levels must be Primary, Secondary, Tertiary or University, or blank.": "学校级别必须是小学、中学、高等教育或大学，或者留空。",
   "That club is on an earlier row too.": "该俱乐部在前面的行中也出现过。",
-  "The sheet has a header row but no clubs under it.": "表格有标题行，但下面没有俱乐部。"
+  "The sheet has a header row but no clubs under it.": "表格有标题行，但下面没有俱乐部。",
+  "{email} looks misspelt. Did you mean {meant}?": "{email} 似乎拼写有误。您是想输入 {meant} 吗？",
+  "{domain} can't receive email. Check the spelling of {email}.": "{domain} 无法接收电子邮件。请检查 {email} 的拼写。",
+  "The account for {name} was made, but the email to {email} didn't send. Check the address and the Email page. Once email works, they can choose a password with Forgot password on the login page.": "已为 {name} 创建账户，但发送到 {email} 的邮件未能送出。请检查该地址和“电子邮件”页面。邮件恢复正常后，对方可在登录页面使用“忘记密码”来设置密码。",
+  "{name} now organises this competition too, but the email to {email} didn't send. Tell them yourself, and check the Email page.": "{name} 现在也负责组织这场比赛，但发送到 {email} 的邮件未能送出。请自行通知对方，并检查“电子邮件”页面。",
+  "The club account was made, but its login email didn't send for: {names}. Check the address and the Email page, then use Send a new password.": "俱乐部账户已创建，但以下俱乐部的登录邮件未能送出：{names}。请检查地址和“电子邮件”页面，然后使用“发送新密码”。"
 }

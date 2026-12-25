@@ -3009,5 +3009,10 @@
   "WhatsApp number needs its country code, for example +65 9123 4567.": "WhatsApp 番号には国番号が必要です。例: +65 9123 4567。",
   "School levels must be Primary, Secondary, Tertiary or University, or blank.": "学校の段階は小学校、中学校、高等教育、大学のいずれか、または空欄にしてください。",
   "That club is on an earlier row too.": "そのクラブは前の行にもあります。",
-  "The sheet has a header row but no clubs under it.": "シートに見出し行はありますが、その下にクラブがありません。"
+  "The sheet has a header row but no clubs under it.": "シートに見出し行はありますが、その下にクラブがありません。",
+  "{email} looks misspelt. Did you mean {meant}?": "{email} はつづりが間違っているようです。{meant} ではありませんか？",
+  "{domain} can't receive email. Check the spelling of {email}.": "{domain} はメールを受信できません。{email} のつづりを確認してください。",
+  "The account for {name} was made, but the email to {email} didn't send. Check the address and the Email page. Once email works, they can choose a password with Forgot password on the login page.": "{name} さんのアカウントを作成しましたが、{email} へのメールを送信できませんでした。アドレスとメールのページを確認してください。メールが使えるようになれば、ログインページの「パスワードを忘れた場合」からパスワードを設定できます。",
+  "{name} now organises this competition too, but the email to {email} didn't send. Tell them yourself, and check the Email page.": "{name} さんはこの大会の主催者にもなりましたが、{email} へのメールを送信できませんでした。直接お知らせのうえ、メールのページを確認してください。",
+  "The club account was made, but its login email didn't send for: {names}. Check the address and the Email page, then use Send a new password.": "クラブアカウントを作成しましたが、次のクラブのログインメールを送信できませんでした：{names}。アドレスとメールのページを確認してから、「新しいパスワードを送る」を使ってください。"
 }

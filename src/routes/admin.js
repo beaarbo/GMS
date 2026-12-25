@@ -113,7 +113,7 @@ const { writeBoutListPdf } = require('../boutlistPdf');
 const { writePaperPack, runningOrders, athletesByClub } = require('../paperPack');
 const { entriesSheets, placingsSheets, sendXlsx } = require('../exports');
 const { cardAthletes, cardClubs, writeAthleteCards } = require('../athleteCards');
-const { clean, toArray, requireRole, requireOwner, notFound, wrap, passwordError, readSetup, readBeltEvents, readPoomsaeAges } = require('./helpers');
+const { clean, emailError, toArray, requireRole, requireOwner, notFound, wrap, passwordError, readSetup, readBeltEvents, readPoomsaeAges } = require('./helpers');
 const { createDemoCompetition, removeDemoData, loadDemo } = require('../demo');
 const { resultsPath, poomsaeDrawSummary, readPoomsaeSchedule, drawReadyPoomsae, addUnitQr } = require('./competitionDay');
 const { createBackup, pruneBackups, listBackups } = require('../backups');
@@ -528,8 +528,9 @@ router.post('/competitions/:id(\\d+)/organisers', admin, wrap(async (req, res) =
   const { db, notify } = req.app.locals;
   const values = { full_name: clean(req.body.full_name, 100), email: clean(req.body.email).toLowerCase() };
   const back = organisersPath(req.competition);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-    req.flash('error', 'Enter a valid email address.');
+  const badEmail = await emailError(req, values.email);
+  if (badEmail) {
+    req.flash('error', badEmail);
     return res.redirect(back);
   }
   if (!notify.mailer.configured && req.app.locals.production) {
@@ -541,8 +542,14 @@ router.post('/competitions/:id(\\d+)/organisers', admin, wrap(async (req, res) =
     req.flash('error', result.error);
     return res.redirect(back);
   }
-  await sendOrganiserInvite(notify, { email: values.email, name: result.name, competition: req.competition, password: result.password, invitedBy: req.user.full_name || req.user.email });
+  const sent = await sendOrganiserInvite(notify, { email: values.email, name: result.name, competition: req.competition, password: result.password, invitedBy: req.user.full_name || req.user.email });
   req.logActivity('account.organiser_added', `Made ${result.name} (${values.email}) an organiser of ${req.competition.name}`, req.competition.id);
+  if (sent === false) {
+    req.flash('error', result.password
+      ? req.t('The account for {name} was made, but the email to {email} didn\'t send. Check the address and the Email page. Once email works, they can choose a password with Forgot password on the login page.', { name: result.name, email: values.email })
+      : req.t('{name} now organises this competition too, but the email to {email} didn\'t send. Tell them yourself, and check the Email page.', { name: result.name, email: values.email }));
+    return res.redirect(back);
+  }
   req.flash('success', req.t(result.password
     ? '{name} now organises this competition. Their one-time password was emailed to {email}; they\'ll choose their own when they first log in.'
     : '{name} now organises this competition too, and was told at {email}.', { name: result.name, email: values.email }));
@@ -1848,7 +1855,8 @@ router.post('/accounts/coaches', wrap(async (req, res) => {
   const errors = [];
   if (!values.full_name) errors.push('Enter the coach\'s name.');
   if (!values.phone) errors.push('Enter the coach\'s contact number.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.push('Enter a valid email address.');
+  const badEmail = await emailError(req, values.email);
+  if (badEmail) errors.push(badEmail);
   else if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(values.email)) errors.push('An account with this email already exists.');
   const weak = passwordError(password, [values.full_name, values.email]);
   if (weak) errors.push(weak);
@@ -1876,7 +1884,8 @@ router.post('/accounts/admins', requireOwner, wrap(async (req, res) => {
   const values = { full_name: clean(req.body.full_name, 100), email: clean(req.body.email).toLowerCase() };
   const errors = [];
   if (!values.full_name) errors.push('Enter the new admin\'s name.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.push('Enter a valid email address.');
+  const badEmail = await emailError(req, values.email);
+  if (badEmail) errors.push(badEmail);
   else if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(values.email)) errors.push('An account with this email already exists.');
   // In development an unset mailer prints the email to the console instead.
   if (!notify.mailer.configured && req.app.locals.production) errors.push('Email isn\'t set up, so the one-time password can\'t be sent. Set it up first (see the Email page).');
@@ -1885,8 +1894,12 @@ router.post('/accounts/admins', requireOwner, wrap(async (req, res) => {
     return res.redirect('/admin/accounts?type=admin');
   }
   const { password } = await createSubAdmin(db, values);
-  await sendAdminInvite(notify, { email: values.email, name: values.full_name, password, invitedBy: req.user.full_name || req.user.email });
+  const sent = await sendAdminInvite(notify, { email: values.email, name: values.full_name, password, invitedBy: req.user.full_name || req.user.email });
   req.logActivity('account.admin_added', `Added the admin ${values.full_name} (${values.email})`);
+  if (sent === false) {
+    req.flash('error', req.t('The account for {name} was made, but the email to {email} didn\'t send. Check the address and the Email page. Once email works, they can choose a password with Forgot password on the login page.', { name: values.full_name, email: values.email }));
+    return res.redirect('/admin/accounts?type=admin');
+  }
   req.flash('success', req.t('{full_name} is now an admin. Their one-time password was emailed to {email}; they\'ll choose their own when they first log in.', { full_name: (values.full_name), email: (values.email) }));
   return res.redirect('/admin/accounts?type=admin');
 }));

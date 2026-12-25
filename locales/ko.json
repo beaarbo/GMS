@@ -3009,5 +3009,10 @@
   "WhatsApp number needs its country code, for example +65 9123 4567.": "WhatsApp 번호에 국가 코드가 필요합니다. 예: +65 9123 4567.",
   "School levels must be Primary, Secondary, Tertiary or University, or blank.": "학교 과정은 초등, 중등, 고등교육, 대학 중 하나이거나 비워 두어야 합니다.",
   "That club is on an earlier row too.": "그 클럽은 앞의 행에도 있습니다.",
-  "The sheet has a header row but no clubs under it.": "시트에 머리글 행은 있지만 그 아래에 클럽이 없습니다."
+  "The sheet has a header row but no clubs under it.": "시트에 머리글 행은 있지만 그 아래에 클럽이 없습니다.",
+  "{email} looks misspelt. Did you mean {meant}?": "{email} 주소의 철자가 잘못된 것 같습니다. {meant}을(를) 입력하려고 하셨나요?",
+  "{domain} can't receive email. Check the spelling of {email}.": "{domain}은(는) 이메일을 받을 수 없습니다. {email}의 철자를 확인하세요.",
+  "The account for {name} was made, but the email to {email} didn't send. Check the address and the Email page. Once email works, they can choose a password with Forgot password on the login page.": "{name}님의 계정을 만들었지만 {email}(으)로 이메일을 보내지 못했습니다. 주소와 이메일 페이지를 확인하세요. 이메일이 정상 작동하면 로그인 페이지의 비밀번호 찾기로 비밀번호를 정할 수 있습니다.",
+  "{name} now organises this competition too, but the email to {email} didn't send. Tell them yourself, and check the Email page.": "{name}님이 이제 이 대회도 운영하지만 {email}(으)로 이메일을 보내지 못했습니다. 직접 알려 주고 이메일 페이지를 확인하세요.",
+  "The club account was made, but its login email didn't send for: {names}. Check the address and the Email page, then use Send a new password.": "클럽 계정을 만들었지만 다음 클럽의 로그인 이메일을 보내지 못했습니다: {names}. 주소와 이메일 페이지를 확인한 다음 새 비밀번호 보내기를 사용하세요."
 }

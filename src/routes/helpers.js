@@ -2,9 +2,21 @@ const { DEFAULT_BELT_GROUPS, WT_KYORUGI_GROUPS, BELTS, GENDERS, readBirthYear } 
 const { passwordError } = require('../passwords');
 const rateLimit = require('express-rate-limit');
 const { isBackground } = require('../logins');
+const { EMAIL_SHAPE, domainOf, meantEmail } = require('../emailCheck');
 
 function clean(value, maxLength = 200) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+// What's wrong with a new email address, in the reader's language, or null. Use it wherever
+// an account gets an email; invalid is the message for one that isn't an address at all.
+async function emailError(req, email, invalid = 'Enter a valid email address.') {
+  if (!EMAIL_SHAPE.test(email)) return invalid;
+  const meant = meantEmail(email);
+  if (meant) return req.t('{email} looks misspelt. Did you mean {meant}?', { email, meant });
+  const domain = domainOf(email);
+  if (await req.app.locals.domainTakesMail(domain)) return null;
+  return req.t('{domain} can\'t receive email. Check the spelling of {email}.', { domain, email });
 }
 
 function toArray(value) {
@@ -195,4 +207,4 @@ const passwordCheckLimiter = rateLimit({
   },
 });
 
-module.exports = { passwordCheckLimiter, CONSENT_ERROR, consentGiven, readFighter, readWhatsapp, clean, toArray, requireRole, organiserGate, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readBeltEvents, readPoomsaeAges };
+module.exports = { emailError, passwordCheckLimiter, CONSENT_ERROR, consentGiven, readFighter, readWhatsapp, clean, toArray, requireRole, organiserGate, requireOwner, homeFor, afterLogin, passwordError, mustConfirmEmail, notFound, wrap, readSetup, readBeltEvents, readPoomsaeAges };

@@ -3009,5 +3009,10 @@
   "WhatsApp number needs its country code, for example +65 9123 4567.": "Nombor WhatsApp perlu kod negaranya, contohnya +65 9123 4567.",
   "School levels must be Primary, Secondary, Tertiary or University, or blank.": "Peringkat sekolah mesti Rendah, Menengah, Tertiari atau Universiti, atau kosong.",
   "That club is on an earlier row too.": "Kelab itu juga ada pada baris sebelumnya.",
-  "The sheet has a header row but no clubs under it.": "Helaian ada baris tajuk tetapi tiada kelab di bawahnya."
+  "The sheet has a header row but no clubs under it.": "Helaian ada baris tajuk tetapi tiada kelab di bawahnya.",
+  "{email} looks misspelt. Did you mean {meant}?": "{email} nampaknya salah eja. Adakah anda maksudkan {meant}?",
+  "{domain} can't receive email. Check the spelling of {email}.": "{domain} tidak boleh menerima e-mel. Semak ejaan {email}.",
+  "The account for {name} was made, but the email to {email} didn't send. Check the address and the Email page. Once email works, they can choose a password with Forgot password on the login page.": "Akaun untuk {name} telah dibuat, tetapi e-mel kepada {email} tidak dapat dihantar. Semak alamat itu dan halaman E-mel. Setelah e-mel berfungsi, mereka boleh memilih kata laluan dengan Lupa kata laluan di halaman log masuk.",
+  "{name} now organises this competition too, but the email to {email} didn't send. Tell them yourself, and check the Email page.": "{name} kini turut menganjurkan pertandingan ini, tetapi e-mel kepada {email} tidak dapat dihantar. Beritahu mereka sendiri, dan semak halaman E-mel.",
+  "The club account was made, but its login email didn't send for: {names}. Check the address and the Email page, then use Send a new password.": "Akaun kelab telah dibuat, tetapi e-mel log masuknya tidak dapat dihantar untuk: {names}. Semak alamat dan halaman E-mel, kemudian gunakan Hantar kata laluan baharu."
 }

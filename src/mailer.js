@@ -107,7 +107,8 @@ async function sendViaApi(provider, apiKey, sender, { to, subject, text, attachm
   }
 }
 
-// send() never rejects: a mail problem must not break the page the user is on.
+// send() never rejects: a mail problem must not break the page the user is on. It resolves
+// false when the email certainly wasn't sent.
 // test() is for the admin's email check, so it reports what went wrong instead.
 // An API key (Brevo or Resend) wins over SMTP settings when both are set.
 // senderName(), when given, returns the name to send as (the Settings page),
@@ -139,6 +140,7 @@ function createMailer({
       async send(message) {
         const result = await sendViaApi(apiProvider, apiKey, currentSender(), message, fetchImpl);
         if (!result.ok) logger.error(`Email failed: "${message.subject}" to ${message.to}: ${result.error}`);
+        return result.ok;
       },
     };
   }
@@ -183,8 +185,10 @@ function createMailer({
     async send({ to, subject, text, attachments }) {
       try {
         await transport.sendMail({ from: smtpFrom(), to, subject, text, attachments });
+        return true;
       } catch (error) {
         logger.error(`Email failed: "${subject}" to ${to}: ${error.message}`);
+        return false;
       }
     },
   };
