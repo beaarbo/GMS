@@ -3014,5 +3014,7 @@
   "{domain} can't receive email. Check the spelling of {email}.": "{domain} はメールを受信できません。{email} のつづりを確認してください。",
   "The account for {name} was made, but the email to {email} didn't send. Check the address and the Email page. Once email works, they can choose a password with Forgot password on the login page.": "{name} さんのアカウントを作成しましたが、{email} へのメールを送信できませんでした。アドレスとメールのページを確認してください。メールが使えるようになれば、ログインページの「パスワードを忘れた場合」からパスワードを設定できます。",
   "{name} now organises this competition too, but the email to {email} didn't send. Tell them yourself, and check the Email page.": "{name} さんはこの大会の主催者にもなりましたが、{email} へのメールを送信できませんでした。直接お知らせのうえ、メールのページを確認してください。",
-  "The club account was made, but its login email didn't send for: {names}. Check the address and the Email page, then use Send a new password.": "クラブアカウントを作成しましたが、次のクラブのログインメールを送信できませんでした：{names}。アドレスとメールのページを確認してから、「新しいパスワードを送る」を使ってください。"
+  "The club account was made, but its login email didn't send for: {names}. Check the address and the Email page, then use Send a new password.": "クラブアカウントを作成しましたが、次のクラブのログインメールを送信できませんでした：{names}。アドレスとメールのページを確認してから、「新しいパスワードを送る」を使ってください。",
+  "Demo clubs entered in another competition were kept: {count}.": "別の大会にエントリーしているデモ道場は残しました：{count}件。",
+  "This is the demo competition, so its demo clubs, their coaches and athletes are deleted too. A demo club entered in another competition is kept.": "これはデモ大会なので、デモ道場とそのコーチ・選手も削除されます。別の大会にエントリーしているデモ道場は残ります。"
 }

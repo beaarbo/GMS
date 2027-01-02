@@ -340,6 +340,7 @@ router.post('/demo/remove', requireOwner, (req, res) => {
   else {
     req.logActivity('demo.removed', 'Removed the demo competition with its clubs, coaches and athletes');
     req.flash('success', 'Demo competition removed, with its clubs, coaches and athletes.');
+    if (result.kept) req.flash('info', req.t('Demo clubs entered in another competition were kept: {count}.', { count: result.kept }));
   }
   return res.redirect('/admin/competitions');
 });
@@ -846,6 +847,7 @@ router.post('/competitions/:id(\\d+)/files/:fileId(\\d+)/delete', (req, res) => 
 // A competition with entries goes only after registration closes, with its name
 // typed to confirm, and after a backup. An empty draft goes with one click.
 const emptyDraft = (db, competition) => competition.status === 'draft' && countRegistrations(db, competition.id) === 0;
+const isDemo = (db, competition) => loadDemo(db)?.competitionId === competition.id;
 
 router.get('/competitions/:id(\\d+)/delete', admin, (req, res) => {
   const { db, backups } = req.app.locals;
@@ -857,6 +859,7 @@ router.get('/competitions/:id(\\d+)/delete', admin, (req, res) => {
     title: 'Delete competition',
     competition: req.competition,
     footprint: competitionFootprint(db, req.competition.id),
+    demo: isDemo(db, req.competition),
     backupsOn: Boolean(backups && backups.dir),
     error: null,
   });
@@ -882,6 +885,7 @@ router.post('/competitions/:id(\\d+)/delete', admin, wrap(async (req, res) => {
       title: 'Delete competition',
       competition,
       footprint: competitionFootprint(db, competition.id),
+      demo: isDemo(db, competition),
       backupsOn: Boolean(backups && backups.dir),
       error: 'The name you typed doesn\'t match, so nothing was deleted.',
     });
@@ -898,13 +902,16 @@ router.post('/competitions/:id(\\d+)/delete', admin, wrap(async (req, res) => {
     }
   }
   const footprint = competitionFootprint(db, competition.id);
-  deleteCompetition(db, competition.id);
+  const demo = isDemo(db, competition);
+  const kept = demo ? removeDemoData(db).kept : 0;
+  if (!demo) deleteCompetition(db, competition.id);
   req.logActivity(
     'competition.deleted',
-    `Deleted ${competition.name} with ${footprint.registrations} registrations and ${footprint.results} results${backupName ? `, after backup ${backupName}` : ''}`,
+    `Deleted ${competition.name} with ${footprint.registrations} registrations and ${footprint.results} results${demo ? ', and its demo clubs, coaches and athletes' : ''}${backupName ? `, after backup ${backupName}` : ''}`,
     competition.id
   );
   req.flash('success', `${competition.name} was deleted.${backupName ? ` A backup was made first: ${backupName}.` : ''}`);
+  if (kept) req.flash('info', req.t('Demo clubs entered in another competition were kept: {count}.', { count: kept }));
   return res.redirect('/admin/competitions');
 }));
 

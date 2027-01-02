@@ -4,7 +4,8 @@ const request = require('supertest');
 const bcrypt = require('bcryptjs');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
-const { ensureAdmin } = require('../src/services');
+const { ensureAdmin, createClub, createCompetition } = require('../src/services');
+const { createDemoCompetition } = require('../src/demo');
 
 const PASSWORD = 'test-password-123';
 
@@ -72,4 +73,39 @@ test('the main admin creates a published demo competition in one click, and remo
   assert.deepEqual([count('competitions'), count('clubs'), count('fighters'), db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'coach'").get().n], [0, 0, 0, 0]);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'").get().n, 2, 'admins stay');
   assert.match((await admin.get('/admin/competitions')).text, />Create demo competition</);
+});
+
+test('deleting the demo competition itself removes its clubs too, but not one entered elsewhere', async () => {
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const app = createApp({ db, sessionSecret: 'test-secret', mailer: { configured: true, send: async () => {} } });
+  const admin = await login(app, 'admin@test.test');
+  const { competitionId } = await createDemoCompetition(db);
+  const realClub = createClub(db, { name: 'Real Club' });
+  const count = (table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+
+  // One demo athlete is also entered in a real competition.
+  const real = createCompetition(db, { name: 'Real Open', venue: 'Hall', event_date: '2030-01-05', registration_deadline: '2029-12-01' });
+  const entry = db.prepare('SELECT * FROM registrations WHERE competition_id = ?').get(competitionId);
+  const own = (table) => db.prepare(`SELECT MIN(id) AS id FROM ${table} WHERE competition_id = ?`).get(real).id;
+  const ageGroup = own('age_groups');
+  const copy = { ...entry, competition_id: real, age_group_id: ageGroup, belt_group_id: own('belt_groups'), weight_class_id: db.prepare('SELECT MIN(id) AS id FROM weight_classes WHERE age_group_id = ?').get(ageGroup).id, entered_weight_class_id: null };
+  delete copy.id;
+  const columns = Object.keys(copy);
+  db.prepare(`INSERT INTO registrations (${columns.join(',')}) VALUES (${columns.map((c) => `@${c}`).join(',')})`).run(copy);
+
+  const page = (await admin.get(`/admin/competitions/${competitionId}/delete`)).text;
+  assert.match(page, /its demo clubs, their coaches and athletes are deleted too/);
+  const _csrf = page.match(/name="_csrf" value="([^"]+)"/)[1];
+  const remove = (confirm_name) => admin.post(`/admin/competitions/${competitionId}/delete`).type('form').send({ _csrf, confirm_name });
+  assert.equal((await remove('wrong')).status, 400);
+  assert.equal(count('clubs'), 21, 'a wrong name deletes nothing');
+
+  await remove(db.prepare('SELECT name FROM competitions WHERE id = ?').get(competitionId).name);
+  assert.deepEqual(db.prepare('SELECT id FROM clubs ORDER BY id').all().map((c) => c.id), [entry.club_id, realClub].sort((a, b) => a - b));
+  assert.deepEqual(db.prepare('SELECT competition_id FROM registrations').all(), [{ competition_id: real }], 'the real entry stays');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'coach'").get().n, 0);
+  const after = (await admin.get('/admin/competitions')).text;
+  assert.match(after, /Demo clubs entered in another competition were kept: 1\./);
+  assert.match(after, />Create demo competition</, 'a new demo can be made');
 });

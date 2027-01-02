@@ -14,7 +14,7 @@
     <li><strong><%= tLabel(footprint.bouts) %></strong> <%= tLabel(footprint.bouts === 1 ? t('bout and') : t('bouts and')) %> <strong><%= tLabel(footprint.results) %></strong> <%= tLabel(footprint.results === 1 ? t('recorded result, and the medal standings') : t('recorded results, and the medal standings')) %></li>
     <li><%= t('Its divisions, dates, logo and') %> <strong><%= tLabel(footprint.files) %></strong> <%= tLabel(footprint.files === 1 ? t('attached file') : t('attached files')) %></li>
   </ul>
-  <p class="sub"><%= t('Athletes stay with their clubs, with their documents, and the activity log keeps its record of what happened.') %></p>
+  <p class="sub"><%= demo ? t('This is the demo competition, so its demo clubs, their coaches and athletes are deleted too. A demo club entered in another competition is kept.') : t('Athletes stay with their clubs, with their documents, and the activity log keeps its record of what happened.') %></p>
 
   <% if (backupsOn) { %>
     <div class="notice info"><%= t('A backup of the whole database is made first. To undo, restore that backup (see Backups).') %></div>

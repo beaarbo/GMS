@@ -268,18 +268,22 @@ async function createDemoCompetition(db) {
 }
 
 // Deletes everything the demo made: its competition, clubs (and their athletes) and coaches.
+// A demo club entered in another competition since is kept (`kept` counts them), or its
+// entries there would go with it.
 function removeDemoData(db) {
   const demo = loadDemo(db);
   if (!demo) return { ok: false, error: 'There is no demo competition to remove.' };
-  db.transaction(() => {
+  const kept = db.transaction(() => {
     if (demo.competitionId && db.prepare('SELECT 1 FROM competitions WHERE id = ?').get(demo.competitionId)) deleteCompetition(db, demo.competitionId);
     const list = (ids) => ids.map(() => '?').join(',') || 'NULL';
     db.prepare(`DELETE FROM users WHERE role = 'coach' AND id IN (${list(demo.userIds)})`).run(...demo.userIds);
-    // A demo athlete entered in a real competition since would block this; that's left to the admin.
-    db.prepare(`DELETE FROM clubs WHERE id IN (${list(demo.clubIds)})`).run(...demo.clubIds);
+    db.prepare(`DELETE FROM clubs WHERE id IN (${list(demo.clubIds)})
+      AND NOT EXISTS (SELECT 1 FROM registrations r WHERE r.club_id = clubs.id)
+      AND NOT EXISTS (SELECT 1 FROM poomsae_entries e WHERE e.club_id = clubs.id)`).run(...demo.clubIds);
     db.prepare('DELETE FROM site_settings WHERE key = ?').run(KEY);
+    return db.prepare(`SELECT COUNT(*) AS n FROM clubs WHERE id IN (${list(demo.clubIds)})`).get(...demo.clubIds).n;
   })();
-  return { ok: true };
+  return { ok: true, kept };
 }
 
 module.exports = { createDemoCompetition, removeDemoData, loadDemo, png, sampleCard, giveSampleCards };
