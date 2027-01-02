@@ -5,7 +5,8 @@ const MAX_TITLE = 150;
 const MAX_BODY = 10000;
 const AUDIENCES = { public: 'Everyone', members: 'Coaches and organisers only' };
 
-function readPost(body) {
+// A draft needs only a title: the rest can be written later.
+function readPost(body, { draft = false } = {}) {
   const text = (value, max) => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim().slice(0, max + 1) : '');
   const values = {
     title: text(body.title, MAX_TITLE),
@@ -16,8 +17,8 @@ function readPost(body) {
   const errors = [];
   if (!values.title) errors.push('Enter a title.');
   else if (values.title.length > MAX_TITLE) errors.push(`Keep the title to ${MAX_TITLE} characters.`);
-  if (!values.body) errors.push('Write the post.');
-  else if (values.body.length > MAX_BODY) errors.push(`Keep the post to ${MAX_BODY} characters.`);
+  if (!values.body && !draft) errors.push('Write the post.');
+  if (values.body.length > MAX_BODY) errors.push(`Keep the post to ${MAX_BODY} characters.`);
   if (!values.audience) errors.push('Choose who can see the post.');
   return { values, errors };
 }

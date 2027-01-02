@@ -1,4 +1,5 @@
 <%- include('/partials/top') %>
+<% const published = editing && !post.draft; %>
 <p class="breadcrumb"><a href="/admin/news"><%= t('News') %></a></p>
 <div class="card medium">
   <h1><%= tLabel(title) %></h1>
@@ -32,13 +33,17 @@
     </fieldset>
     <div class="field">
       <label class="check"><input type="checkbox" name="pinned" value="1" <%= post.pinned ? 'checked' : '' %>> <%= t('Pin to the top of the News page') %></label>
-      <label class="check"><input type="checkbox" name="email_coaches" value="1" <%= post.email_coaches ? 'checked' : '' %>> <%= tLabel(editing ? t('Email the updated post to every coach') : t('Email this post to every coach')) %></label>
-      <p class="hint"><%= t('Each coach gets their own email with the post\'s text and a link to it.{value}', { value: (editing ? t(' Leave this unticked for small fixes, so coaches aren\'t emailed again.') : '') }) %></p>
+      <label class="check"><input type="checkbox" name="email_coaches" value="1" <%= post.email_coaches ? 'checked' : '' %>> <%= tLabel(published ? t('Email the updated post to every coach') : t('Email this post to every coach')) %></label>
+      <p class="hint"><%= t('Each coach gets their own email with the post\'s text and a link to it.{value}', { value: (published ? t(' Leave this unticked for small fixes, so coaches aren\'t emailed again.') : '') }) %></p>
     </div>
+    <%# Save draft comes first, so Enter in a box keeps a draft instead of publishing it. %>
     <div class="actions">
-      <button class="btn" type="submit"><%= tLabel(editing ? t('Save changes') : t('Publish')) %></button>
+      <% if (!published) { %><button class="btn secondary" type="submit" name="draft" value="1" formnovalidate><%= t('Save draft') %></button><% } %>
+      <button class="btn" type="submit"><%= tLabel(published ? t('Save changes') : t('Publish')) %></button>
+      <% if (post.draft && post.id) { %><a class="btn secondary" href="/news/<%= post.id %>"><%= t('View saved draft') %></a><% } %>
       <a class="btn secondary" href="/admin/news"><%= t('Cancel') %></a>
     </div>
+    <% if (!published) { %><p class="hint"><%= t('Only admins can see a draft. Coaches are emailed only when you publish, so tick the email box then.') %></p><% } %>
   </form>
   <%# Attached documents, each removed on its own; outside the post's form, as forms can't nest. %>
   <% if (files.length) { %>

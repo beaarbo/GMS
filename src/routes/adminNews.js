@@ -1,4 +1,4 @@
-// Admins write, edit and delete news posts.
+// Admins write, edit and delete news posts, and keep drafts that only admins see until published.
 const express = require('express');
 const { listNews, getNews, createNews, updateNews, deleteNews, listNewsFiles, getNewsFile, addNewsFile, deleteNewsFile } = require('../services');
 const { detectAttachmentType, safeFilename, MAX_NEWS_FILES } = require('../documents');
@@ -10,10 +10,11 @@ const router = express.Router();
 router.use(requireRole('admin'));
 
 const EMPTY = { title: '', body: '', audience: 'public', pinned: 0 };
+const findPost = (req) => getNews(req.app.locals.db, req.params.id, { drafts: true });
 
 function form(res, { post = EMPTY, action, errors = [], status = 200, editing = false }) {
   return res.status(status).render('admin/news_form', {
-    title: editing ? 'Edit news post' : 'New news post',
+    title: !editing ? 'New news post' : post.draft ? 'Edit draft' : 'Edit news post',
     post,
     action,
     errors,
@@ -44,7 +45,7 @@ function saveFiles(req, newsId, files) {
 }
 
 router.get('/', (req, res) => {
-  res.render('admin/news', { title: 'News', posts: listNews(req.app.locals.db, { signedIn: true, limit: 500 }) });
+  res.render('admin/news', { title: 'News', posts: listNews(req.app.locals.db, { signedIn: true, drafts: true, limit: 500 }) });
 });
 
 router.get('/new', (req, res) => form(res, { action: '/admin/news' }));
@@ -61,18 +62,27 @@ function emailCoaches(req, post) {
 
 const emailedText = (n) => (n > 0 ? ` It's being emailed to ${n} coach${n === 1 ? '' : 'es'}.` : '');
 
+// The form's Save draft button sends draft=1. Coaches are never emailed about a draft.
+function draftSaved(req, res, id, title, attached) {
+  req.logActivity('news.draft_saved', `Saved news draft: ${title}${attached}`);
+  req.flash('success', 'Draft saved. Only admins can see it until you publish it.');
+  return res.redirect(`/admin/news/${id}/edit`);
+}
+
 router.post('/', (req, res) => {
-  const { values, errors } = readPost(req.body);
+  const draft = req.body.draft === '1';
+  const { values, errors } = readPost(req.body, { draft });
   const upload = readFiles(req);
   errors.push(...upload.errors);
   if (errors.length > 0) return form(res, { post: { ...values, email_coaches: req.body.email_coaches === '1' }, action: '/admin/news', errors, status: 400 });
   const { db } = req.app.locals;
   let attached = '';
   const id = db.transaction(() => {
-    const newId = createNews(db, values, req.user.id);
+    const newId = createNews(db, { ...values, draft: draft ? 1 : 0 }, req.user.id);
     attached = saveFiles(req, newId, upload.files);
     return newId;
   })();
+  if (draft) return draftSaved(req, res, id, values.title, attached);
   const emailed = emailCoaches(req, { ...values, id });
   req.logActivity('news.posted', `Posted news: ${values.title}${attached}${emailed ? `, emailed to ${emailed} coaches` : ''}`);
   req.flash('success', req.t('News post published.{value}', { value: (emailedText(emailed)) }));
@@ -80,35 +90,39 @@ router.post('/', (req, res) => {
 });
 
 router.get('/:id(\\d+)/edit', (req, res) => {
-  const post = getNews(req.app.locals.db, req.params.id);
+  const post = findPost(req);
   if (!post) return notFound(res);
   return form(res, { post, action: `/admin/news/${post.id}`, editing: true });
 });
 
 router.post('/:id(\\d+)', (req, res) => {
   const { db } = req.app.locals;
-  const post = getNews(db, req.params.id);
+  const post = findPost(req);
   if (!post) return notFound(res);
-  const { values, errors } = readPost(req.body);
+  const draft = req.body.draft === '1';
+  const { values, errors } = readPost(req.body, { draft });
+  // Another admin may have published it while this form was open.
+  if (draft && !post.draft) errors.push('This post has already been published, so it can\'t be saved as a draft. Save changes updates it for everyone who can see it.');
   const upload = readFiles(req, listNewsFiles(db, post.id).length);
   errors.push(...upload.errors);
   if (errors.length > 0) {
-    return form(res, { post: { ...values, id: post.id }, action: `/admin/news/${post.id}`, errors, status: 400, editing: true });
+    return form(res, { post: { ...values, id: post.id, draft: post.draft }, action: `/admin/news/${post.id}`, errors, status: 400, editing: true });
   }
   let attached = '';
   db.transaction(() => {
-    updateNews(db, post.id, values);
+    updateNews(db, post.id, { ...values, draft: draft ? 1 : 0 });
     attached = saveFiles(req, post.id, upload.files);
   })();
+  if (draft) return draftSaved(req, res, post.id, values.title, attached);
   const emailed = emailCoaches(req, { ...values, id: post.id });
-  req.logActivity('news.updated', `Updated news: ${values.title}${attached}${emailed ? `, emailed to ${emailed} coaches` : ''}`);
-  req.flash('success', req.t('News post updated.{value}', { value: (emailedText(emailed)) }));
+  req.logActivity(post.draft ? 'news.posted' : 'news.updated', `${post.draft ? 'Posted' : 'Updated'} news: ${values.title}${attached}${emailed ? `, emailed to ${emailed} coaches` : ''}`);
+  req.flash('success', req.t(post.draft ? 'News post published.{value}' : 'News post updated.{value}', { value: (emailedText(emailed)) }));
   return res.redirect(`/news/${post.id}`);
 });
 
 router.post('/:id(\\d+)/files/:fileId(\\d+)/delete', (req, res) => {
   const { db } = req.app.locals;
-  const post = getNews(db, req.params.id);
+  const post = findPost(req);
   const file = post && getNewsFile(db, post.id, req.params.fileId);
   if (!file) return notFound(res);
   deleteNewsFile(db, post.id, file.id);
@@ -119,10 +133,10 @@ router.post('/:id(\\d+)/files/:fileId(\\d+)/delete', (req, res) => {
 
 router.post('/:id(\\d+)/delete', (req, res) => {
   const { db } = req.app.locals;
-  const post = getNews(db, req.params.id);
+  const post = findPost(req);
   if (post && deleteNews(db, post.id)) {
-    req.logActivity('news.deleted', `Deleted news: ${post.title}`);
-    req.flash('success', 'News post deleted.');
+    req.logActivity('news.deleted', `Deleted news${post.draft ? ' draft' : ''}: ${post.title}`);
+    req.flash('success', post.draft ? 'Draft deleted.' : 'News post deleted.');
   }
   return res.redirect('/admin/news');
 });

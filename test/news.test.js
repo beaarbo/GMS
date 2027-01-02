@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const request = require('supertest');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
-const { ensureAdmin } = require('../src/services');
+const { ensureAdmin, createCoachAccount } = require('../src/services');
 const { readPost, formatBody, summary } = require('../src/news');
 
 const PASSWORD = 'test-password-123';
@@ -148,4 +148,53 @@ test('a competition link shared on WhatsApp or Facebook previews its logo, name,
   // The image the preview names must load for someone without an account.
   const image = page.match(/og:image" content="https:\/\/gms\.test([^"]+)"/)[1].replace(/&amp;/g, '&');
   assert.equal((await request(app).get(image)).status, 200);
+});
+
+test('a draft is kept for admins only, edited, then published as new', async () => {
+  const db = openDb(':memory:');
+  await ensureAdmin(db, 'admin@test.test', PASSWORD);
+  const coachId = await createCoachAccount(db, { full_name: 'Cara Coach', phone: '', email: 'coach@test.test', password: PASSWORD });
+  assert.ok(coachId);
+  const sent = [];
+  const app = createApp({ db, sessionSecret: 'test-secret', publicUrl: 'https://gms.test', mailer: { configured: true, send: async (m) => { sent.push(m); } } });
+  const admin = await login(app, 'admin@test.test');
+  const coach = await login(app, 'coach@test.test');
+  const row = () => db.prepare('SELECT * FROM news_posts').get();
+  const save = async (id, fields) => admin.post(`/admin/news/${id}`).type('form').send({ _csrf: await csrfFrom(admin, '/admin/news/new'), audience: 'public', ...fields });
+
+  // Only a title is needed, and the email tick does nothing yet.
+  assert.equal((await publish(admin, { title: '', body: 'x', audience: 'public', draft: '1' })).status, 400);
+  const saved = await publish(admin, { title: 'Secret plans', body: '', audience: 'public', draft: '1', email_coaches: '1' });
+  const { id } = row();
+  assert.equal(saved.headers.location, `/admin/news/${id}/edit`);
+  await admin.post(`/admin/news/${id}`).field('_csrf', await csrfFrom(admin, '/admin/news/new')).field('title', 'Secret plans').field('body', 'Half written').field('audience', 'public').field('draft', '1')
+    .attach('files', Buffer.from('%PDF-1.4\n%%EOF'), 'rules.pdf');
+  const file = db.prepare('SELECT id FROM news_files').get();
+
+  // Visitors and coaches can't find it anywhere, nor its document; admins can.
+  for (const agent of [request(app), coach]) {
+    for (const path of ['/', '/news', '/home']) assert.doesNotMatch((await agent.get(path)).text, /Secret plans/);
+    assert.equal((await agent.get(`/news/${id}`)).status, 404);
+    assert.equal((await agent.get(`/news/${id}/files/${file.id}`)).status, 404);
+  }
+  assert.match((await admin.get(`/news/${id}`)).text, /This is a draft/);
+  assert.match((await admin.get('/admin/news')).text, /badge draft/);
+  assert.match((await admin.get(`/admin/news/${id}/edit`)).text, /Half written[\s\S]*Save draft[\s\S]*Publish/);
+  assert.doesNotMatch((await admin.get('/admin')).text, /href="\/news\/\d+"/);
+  assert.equal(sent.length, 0);
+
+  // Publishing needs the whole post, dates it now, and only then emails coaches.
+  db.prepare("UPDATE news_posts SET created_at = '2020-01-01 00:00:00'").run();
+  assert.equal((await save(id, { body: '', title: 'Secret plans' })).status, 400);
+  assert.equal(row().draft, 1);
+  await save(id, { title: 'Our plans', body: 'All written', email_coaches: '1' });
+  assert.deepEqual([row().draft, row().updated_at, row().created_at > '2026'], [0, null, true]);
+  assert.match((await request(app).get('/news')).text, /Our plans/);
+  await new Promise((resolve) => { setTimeout(resolve, 50); });
+  assert.equal(sent.length, 1);
+
+  // A published post can't slip back to a draft from a form left open.
+  assert.equal((await save(id, { title: 'Our plans', body: 'Old text', draft: '1' })).status, 400);
+  assert.deepEqual([row().draft, row().body], [0, 'All written']);
+  assert.doesNotMatch((await admin.get(`/admin/news/${id}/edit`)).text, /Save draft/);
 });

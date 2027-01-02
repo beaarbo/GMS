@@ -1332,6 +1332,15 @@ function migrate(db) {
   if (db.pragma('user_version', { simple: true }) < 54) migrateTotpLastStep(db);
   if (db.pragma('user_version', { simple: true }) < 55) migrateNoRest(db);
   if (db.pragma('user_version', { simple: true }) < 56) migrateCallBatches(db);
+  if (db.pragma('user_version', { simple: true }) < 57) migrateNewsDrafts(db);
+}
+
+// v57: a news post can be kept as a draft, which only admins see, until it's published.
+function migrateNewsDrafts(db) {
+  db.transaction(() => {
+    addColumnIfMissing(db, 'news_posts', 'draft', 'INTEGER NOT NULL DEFAULT 0');
+    db.pragma('user_version = 57');
+  })();
 }
 
 // v56: one press of Call next can call a bout range and several poomsae categories together;

@@ -779,32 +779,35 @@ function deleteCompetitionFile(db, competitionId, fileId) {
 
 const NEWS_SELECT =`SELECT n.*, u.full_name AS author FROM news_posts n LEFT JOIN users u ON u.id = n.author_id`;
 
-// Pinned posts first, then newest. Visitors only see public posts.
-function listNews(db, { signedIn, limit = 50 }) {
+// Pinned posts first, then newest. Visitors only see public posts. Drafts (first) are left
+// out unless asked for, which only admins' pages do.
+function listNews(db, { signedIn, drafts = false, limit = 50 }) {
   return db
-    .prepare(`${NEWS_SELECT} ${signedIn ? '' : "WHERE n.audience = 'public'"} ORDER BY n.pinned DESC, n.created_at DESC, n.id DESC LIMIT ?`)
+    .prepare(`${NEWS_SELECT} WHERE ${drafts ? '1' : 'n.draft = 0'} ${signedIn ? '' : "AND n.audience = 'public'"} ORDER BY n.draft DESC, n.pinned DESC, n.created_at DESC, n.id DESC LIMIT ?`)
     .all(limit);
 }
 
-function getNews(db, id, { signedIn = true } = {}) {
+function getNews(db, id, { signedIn = true, drafts = false } = {}) {
   const post = db.prepare(`${NEWS_SELECT} WHERE n.id = ?`).get(id);
-  if (!post || (!signedIn && post.audience !== 'public')) return null;
+  if (!post || (post.draft && !drafts) || (!signedIn && post.audience !== 'public')) return null;
   return post;
 }
 
 function createNews(db, values, authorId) {
   return Number(
     db
-      .prepare('INSERT INTO news_posts (title, body, audience, pinned, author_id) VALUES (@title, @body, @audience, @pinned, @authorId)')
-      .run({ ...values, authorId }).lastInsertRowid
+      .prepare('INSERT INTO news_posts (title, body, audience, pinned, draft, author_id) VALUES (@title, @body, @audience, @pinned, @draft, @authorId)')
+      .run({ draft: 0, ...values, authorId }).lastInsertRowid
   );
 }
 
+// A draft's date is when it was last saved, then when it's published, so a post that waited
+// as a draft isn't listed as old or marked as edited.
 function updateNews(db, id, values) {
   return (
     db
-      .prepare("UPDATE news_posts SET title = @title, body = @body, audience = @audience, pinned = @pinned, updated_at = datetime('now') WHERE id = @id")
-      .run({ ...values, id }).changes > 0
+      .prepare("UPDATE news_posts SET title = @title, body = @body, audience = @audience, pinned = @pinned, draft = @draft, created_at = CASE WHEN draft = 1 THEN datetime('now') ELSE created_at END, updated_at = CASE WHEN draft = 1 THEN NULL ELSE datetime('now') END WHERE id = @id")
+      .run({ draft: 0, ...values, id }).changes > 0
   );
 }
 

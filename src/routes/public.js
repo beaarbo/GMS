@@ -93,15 +93,18 @@ router.get('/news', (req, res) => {
   res.render('news', { title: 'News', posts: listNews(req.app.locals.db, { signedIn: Boolean(req.user), limit: 100 }) });
 });
 
+// Admins can also open a draft, to see how it will look.
+const readableNews = (req) => getNews(req.app.locals.db, req.params.id, { signedIn: Boolean(req.user), drafts: req.user?.role === 'admin' });
+
 router.get('/news/:id(\\d+)', (req, res) => {
-  const post = getNews(req.app.locals.db, req.params.id, { signedIn: Boolean(req.user) });
+  const post = readableNews(req);
   if (!post) return notFound(res);
   return res.render('news_post', { title: post.title, post, files: listNewsFiles(req.app.locals.db, post.id) });
 });
 
 // A post's documents follow the post: one for coaches and organisers is 404 to visitors.
 router.get('/news/:id(\\d+)/files/:fileId(\\d+)', (req, res) => {
-  const post = getNews(req.app.locals.db, req.params.id, { signedIn: Boolean(req.user) });
+  const post = readableNews(req);
   const file = post && getNewsFile(req.app.locals.db, post.id, req.params.fileId);
   if (!file) return notFound(res);
   return sendAttachment(res, file);

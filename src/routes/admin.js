@@ -276,7 +276,7 @@ router.get('/', (req, res) => {
       coaches: count("SELECT COUNT(*) AS n FROM users WHERE role = 'coach' AND club_id IS NOT NULL"),
       officials: count("SELECT COUNT(*) AS n FROM users WHERE role = 'official'"),
       athletes: count('SELECT COUNT(*) AS n FROM fighters WHERE archived_at IS NULL'),
-      news: count('SELECT COUNT(*) AS n FROM news_posts'),
+      news: count('SELECT COUNT(*) AS n FROM news_posts WHERE draft = 0'),
     },
     upcoming: competitions.filter((c) => c.status !== 'draft' && c.last_day && c.last_day >= today()).sort((a, b) => a.event_date.localeCompare(b.event_date)).slice(0, 4)
       .map((c) => ({ ...c, stage: competitionStage(db, c) })),

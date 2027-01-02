@@ -3016,5 +3016,14 @@
   "{name} now organises this competition too, but the email to {email} didn't send. Tell them yourself, and check the Email page.": "{name} さんはこの大会の主催者にもなりましたが、{email} へのメールを送信できませんでした。直接お知らせのうえ、メールのページを確認してください。",
   "The club account was made, but its login email didn't send for: {names}. Check the address and the Email page, then use Send a new password.": "クラブアカウントを作成しましたが、次のクラブのログインメールを送信できませんでした：{names}。アドレスとメールのページを確認してから、「新しいパスワードを送る」を使ってください。",
   "Demo clubs entered in another competition were kept: {count}.": "別の大会にエントリーしているデモ道場は残しました：{count}件。",
-  "This is the demo competition, so its demo clubs, their coaches and athletes are deleted too. A demo club entered in another competition is kept.": "これはデモ大会なので、デモ道場とそのコーチ・選手も削除されます。別の大会にエントリーしているデモ道場は残ります。"
+  "This is the demo competition, so its demo clubs, their coaches and athletes are deleted too. A demo club entered in another competition is kept.": "これはデモ大会なので、デモ道場とそのコーチ・選手も削除されます。別の大会にエントリーしているデモ道場は残ります。",
+  "Save draft": "下書きを保存",
+  "Edit draft": "下書きを編集",
+  "View saved draft": "保存した下書きを見る",
+  "Saved {date}": "{date} に保存",
+  "Draft deleted.": "下書きを削除しました。",
+  "Draft saved. Only admins can see it until you publish it.": "下書きを保存しました。公開するまで管理者だけが見られます。",
+  "Only admins can see a draft. Coaches are emailed only when you publish, so tick the email box then.": "下書きは管理者だけが見られます。コーチへのメールは公開時にだけ送られるので、そのときにメールの欄にチェックを入れてください。",
+  "This is a draft. Only admins can see it until it is published.": "これは下書きです。公開されるまで管理者だけが見られます。",
+  "This post has already been published, so it can't be saved as a draft. Save changes updates it for everyone who can see it.": "この投稿はすでに公開されているため、下書きとして保存できません。変更を保存すると、閲覧できる全員に反映されます。"
 }

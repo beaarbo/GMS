@@ -97,7 +97,7 @@ The site emails people about:
 - **Registration decisions:** each club gets one summary per review action, with rejection reasons.
 - **Deadline reminders:** every approved coach gets one when a deadline is within 3 days. Moving the deadline allows another. With documents required, each coach's reminder also names their own club's athletes who have no card yet (they can't be entered until it's uploaded) and any whose entry there was rejected over their card.
 - **Bout lists:** coaches with athletes in the draw hear when it's published.
-- **News:** every coach, when the admin ticks **Email this post to every coach** while publishing or editing a post.
+- **News:** every coach, when the admin ticks **Email this post to every coach** while publishing or editing a post. Saving a draft never emails anyone.
 - **Division moves:** an athlete's coaches, when the admin moves them into another division.
 
 If a message fails to send, the error is logged and the page carries on. To find out why emails aren't arriving, open **Email** in the admin menu: it shows the current settings (never the password) and sends a test email, showing the mail server's answer and what to change. For Gmail, use an App Password rather than your normal password, with `SMTP_HOST=smtp.gmail.com` and `SMTP_PORT=587`.
@@ -271,7 +271,7 @@ Each club can have a country, set on **Clubs and coaches** (chosen from a list).
 ## Deleting things
 
 - **Competitions:** an empty draft has a **Delete** button on the admin **Competitions** page. A competition with entries can be deleted once registration is closed: **Delete** opens a page listing what will go (registrations, bouts, results, files), and you type its name to confirm. A backup is made first, so it can be restored. Athletes stay with their clubs.
-- **News posts:** **Delete** on Admin → News.
+- **News posts and drafts:** **Delete** on Admin → News.
 - **Accounts:** on **Accounts**, coaches can be deleted (their club keeps its athletes and entries) and officials removed. Admin accounts can't be deleted.
 - **Clubs** with no coaches or athletes, and **athletes** never entered in a competition, can also be deleted.
 

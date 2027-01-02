@@ -3016,5 +3016,14 @@
   "{name} now organises this competition too, but the email to {email} didn't send. Tell them yourself, and check the Email page.": "{name} kini turut menganjurkan pertandingan ini, tetapi e-mel kepada {email} tidak dapat dihantar. Beritahu mereka sendiri, dan semak halaman E-mel.",
   "The club account was made, but its login email didn't send for: {names}. Check the address and the Email page, then use Send a new password.": "Akaun kelab telah dibuat, tetapi e-mel log masuknya tidak dapat dihantar untuk: {names}. Semak alamat dan halaman E-mel, kemudian gunakan Hantar kata laluan baharu.",
   "Demo clubs entered in another competition were kept: {count}.": "Kelab demo yang menyertai pertandingan lain dikekalkan: {count}.",
-  "This is the demo competition, so its demo clubs, their coaches and athletes are deleted too. A demo club entered in another competition is kept.": "Ini pertandingan demo, jadi kelab demo, jurulatih dan atletnya turut dipadam. Kelab demo yang menyertai pertandingan lain dikekalkan."
+  "This is the demo competition, so its demo clubs, their coaches and athletes are deleted too. A demo club entered in another competition is kept.": "Ini pertandingan demo, jadi kelab demo, jurulatih dan atletnya turut dipadam. Kelab demo yang menyertai pertandingan lain dikekalkan.",
+  "Save draft": "Simpan draf",
+  "Edit draft": "Edit draf",
+  "View saved draft": "Lihat draf yang disimpan",
+  "Saved {date}": "Disimpan {date}",
+  "Draft deleted.": "Draf dipadam.",
+  "Draft saved. Only admins can see it until you publish it.": "Draf disimpan. Hanya admin boleh melihatnya sehingga anda menerbitkannya.",
+  "Only admins can see a draft. Coaches are emailed only when you publish, so tick the email box then.": "Hanya admin boleh melihat draf. Jurulatih dihantar e-mel hanya apabila anda menerbitkannya, jadi tandakan kotak e-mel ketika itu.",
+  "This is a draft. Only admins can see it until it is published.": "Ini ialah draf. Hanya admin boleh melihatnya sehingga ia diterbitkan.",
+  "This post has already been published, so it can't be saved as a draft. Save changes updates it for everyone who can see it.": "Berita ini sudah diterbitkan, jadi ia tidak boleh disimpan sebagai draf. Simpan perubahan akan mengemas kininya untuk semua yang boleh melihatnya."
 }

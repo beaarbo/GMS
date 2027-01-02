@@ -3016,5 +3016,14 @@
   "{name} now organises this competition too, but the email to {email} didn't send. Tell them yourself, and check the Email page.": "{name}님이 이제 이 대회도 운영하지만 {email}(으)로 이메일을 보내지 못했습니다. 직접 알려 주고 이메일 페이지를 확인하세요.",
   "The club account was made, but its login email didn't send for: {names}. Check the address and the Email page, then use Send a new password.": "클럽 계정을 만들었지만 다음 클럽의 로그인 이메일을 보내지 못했습니다: {names}. 주소와 이메일 페이지를 확인한 다음 새 비밀번호 보내기를 사용하세요.",
   "Demo clubs entered in another competition were kept: {count}.": "다른 대회에 참가한 데모 도장은 남겨 두었습니다: {count}개.",
-  "This is the demo competition, so its demo clubs, their coaches and athletes are deleted too. A demo club entered in another competition is kept.": "데모 대회이므로 데모 도장과 코치, 선수도 함께 삭제됩니다. 다른 대회에 참가한 데모 도장은 남습니다."
+  "This is the demo competition, so its demo clubs, their coaches and athletes are deleted too. A demo club entered in another competition is kept.": "데모 대회이므로 데모 도장과 코치, 선수도 함께 삭제됩니다. 다른 대회에 참가한 데모 도장은 남습니다.",
+  "Save draft": "초안 저장",
+  "Edit draft": "초안 수정",
+  "View saved draft": "저장된 초안 보기",
+  "Saved {date}": "{date} 저장됨",
+  "Draft deleted.": "초안을 삭제했습니다.",
+  "Draft saved. Only admins can see it until you publish it.": "초안을 저장했습니다. 게시하기 전까지 관리자만 볼 수 있습니다.",
+  "Only admins can see a draft. Coaches are emailed only when you publish, so tick the email box then.": "초안은 관리자만 볼 수 있습니다. 코치에게는 게시할 때만 이메일이 가므로, 그때 이메일 항목을 선택하세요.",
+  "This is a draft. Only admins can see it until it is published.": "초안입니다. 게시되기 전까지 관리자만 볼 수 있습니다.",
+  "This post has already been published, so it can't be saved as a draft. Save changes updates it for everyone who can see it.": "이미 게시된 글이라 초안으로 저장할 수 없습니다. 변경 사항을 저장하면 이 글을 볼 수 있는 모든 사람에게 반영됩니다."
 }
